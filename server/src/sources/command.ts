@@ -10,6 +10,7 @@
 import { exec } from "node:child_process";
 import { redact } from "../redact.ts";
 import { dayKey, type Source } from "./types.ts";
+import { tr } from "../i18n.ts";
 
 const MARK = /^<!--\s*zaevis:date\s+(\d{4}-\d{2}-\d{2})\s*-->\s*$/;
 
@@ -48,11 +49,11 @@ export function commandSource(name: string, command: string, description?: strin
         .replaceAll("{to}", to.toISOString());
       const stdout = await new Promise<string>((resolve, reject) => {
         exec(cmd, { shell: process.platform === "win32" ? process.env.ComSpec || "cmd.exe" : process.env.SHELL || "/bin/sh", maxBuffer: 32 * 1024 * 1024, timeout: 10 * 60_000 }, (err, so, se) =>
-          err ? reject(new Error(`명령 실패: ${String(se || err.message).trim().split("\n").slice(-2).join(" ")}`)) : resolve(so),
+          err ? reject(new Error(tr("명령 실패", "Command failed") + `: ${String(se || err.message).trim().split("\n").slice(-2).join(" ")}`)) : resolve(so),
         );
       });
       const days = splitByDate(redact(stdout), dayKey(to));
-      return { days, note: `${Object.keys(days).length}일치` };
+      return { days, note: ((n) => tr(`${n}일치`, `${n} day(s)`))(Object.keys(days).length) };
     },
   };
 }

@@ -6,6 +6,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { redact } from "./redact.ts";
+import { tr } from "./i18n.ts";
 
 export type AsrMode = "live" | "meeting";
 export type AsrPriority = "high" | "low";
@@ -373,10 +374,10 @@ export class AsrSession {
   }
 
   async pushAudio(pcm: Buffer): Promise<{ events: AsrEvent[]; partial: string; text: string }> {
-    if (this.closed || this.aborted) throw new Error("세션이 이미 끝났습니다");
+    if (this.closed || this.aborted) throw new Error(tr("세션이 이미 끝났습니다", "The session has already ended"));
     this.touchedAt = Date.now();
     if (this.chunker.tMs + pcmDurationMs(pcm.length) > this.policy.maxDurationMs) {
-      throw new Error("녹음이 너무 깁니다");
+      throw new Error(tr("녹음이 너무 깁니다", "The recording is too long"));
     }
     const before = this.events.length;
     let guard = 0;

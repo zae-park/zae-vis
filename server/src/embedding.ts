@@ -10,6 +10,7 @@ import { type ChildProcess } from "node:child_process";
 import { spawnBin } from "./spawnbin.ts";
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
+import { tr } from "./i18n.ts";
 
 export type EmbeddingState = "off" | "starting" | "ready" | "failed";
 
@@ -74,7 +75,7 @@ export class EmbeddingDaemon {
   start(): Promise<EmbeddingStatus> {
     if (this.status.state === "ready" || this.status.state === "starting") return this.starting ?? Promise.resolve(this.current);
     if (!this.binary) {
-      this.status = { enabled: true, state: "failed", available: false, error: "minsync 실행 파일을 찾지 못했습니다 (앱 설치본에 포함되어 있어야 합니다)." };
+      this.status = { enabled: true, state: "failed", available: false, error: tr("minsync 실행 파일을 찾지 못했습니다 (앱 설치본에 포함되어 있어야 합니다).", "The minsync binary was not found (it should ship with the app).") };
       return Promise.resolve(this.current);
     }
     this.status = { enabled: true, state: "starting", available: true, startedAt: new Date().toISOString() };
@@ -142,7 +143,7 @@ export class EmbeddingDaemon {
         }
       });
       child.on("error", (err) => {
-        this.status = { enabled: true, state: "failed", available: true, error: `minsync serve 실행 실패: ${err.message}` };
+        this.status = { enabled: true, state: "failed", available: true, error: tr(`minsync serve 실행 실패: ${err.message}`, `minsync serve failed to start: ${err.message}`) };
         this.child = null;
         finish();
       });
@@ -168,9 +169,9 @@ export class EmbeddingDaemon {
         this.child = null;
         if (this.status.state === "ready" && !this.status.external) {
           if (code === 0 || signal === "SIGTERM") this.status = { enabled: this.status.enabled, state: "off", available: true };
-          else this.status = { enabled: true, state: "failed", available: true, error: `minsync serve 종료 (code ${code ?? signal}): ${stderr.trim().split("\n").pop() ?? ""}` };
+          else this.status = { enabled: true, state: "failed", available: true, error: tr(`minsync serve 종료`, `minsync serve exited`) + ` (code ${code ?? signal}): ${stderr.trim().split("\n").pop() ?? ""}` };
         } else if (this.status.state === "starting") {
-          this.status = { enabled: true, state: "failed", available: true, error: `minsync serve 가 준비되기 전에 끝났습니다 (code ${code ?? signal}): ${stderr.trim().split("\n").pop() ?? "(출력 없음)"}` };
+          this.status = { enabled: true, state: "failed", available: true, error: tr(`minsync serve 가 준비되기 전에 끝났습니다`, `minsync serve exited before it was ready`) + ` (code ${code ?? signal}): ${stderr.trim().split("\n").pop() ?? tr("(출력 없음)", "(no output)")}` };
         }
         finish();
       };

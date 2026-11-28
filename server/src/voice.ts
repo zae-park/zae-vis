@@ -9,6 +9,7 @@ import { availableParallelism } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { tr } from "./i18n.ts";
 
 /** Short bursts, so every core up to 8 (8 threads: ~3.1 s for 6 s of speech; 4 threads: ~4.9 s). */
 export const VOICE_THREADS = Math.min(8, Math.max(1, availableParallelism()));
@@ -45,13 +46,13 @@ export class VoiceTranscriber {
   ): Promise<string> {
     await this.start();
     const child = this.child;
-    if (!child?.stdin) throw new Error("음성 인식기를 시작하지 못했습니다");
+    if (!child?.stdin) throw new Error(tr("음성 인식기를 시작하지 못했습니다", "Could not start the speech recognizer"));
     this.touch();
     const id = this.nextId++;
     return new Promise<string>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error("음성 인식이 너무 오래 걸립니다"));
+        reject(new Error(tr("음성 인식이 너무 오래 걸립니다", "Speech recognition is taking too long")));
       }, RUN_TIMEOUT_MS);
       this.pending.set(id, { resolve, reject, timer });
       child.stdin!.write(
@@ -88,7 +89,7 @@ export class VoiceTranscriber {
   private start(): Promise<void> {
     if (this.ready) return this.ready;
     const python = this.opts.python();
-    if (!python) return Promise.reject(new Error("음성으로 말하려면 whisperX가 필요합니다. 설정 → 녹음에서 설치하세요."));
+    if (!python) return Promise.reject(new Error(tr("음성으로 말하려면 whisperX가 필요합니다. 설정 → 녹음에서 설치하세요.", "Speaking needs whisperX. Install it in Settings → Recording.")));
     const script = this.opts.script ?? join(dirname(fileURLToPath(import.meta.url)), "voice_daemon.py");
     const model = this.opts.model?.() || "large-v3-turbo";
     this.ready = new Promise<void>((resolve, reject) => {
@@ -100,7 +101,7 @@ export class VoiceTranscriber {
       this.child = child;
       let err = "";
       const failStart = setTimeout(() => {
-        reject(new Error("음성 인식기가 준비되지 않습니다"));
+        reject(new Error(tr("음성 인식기가 준비되지 않습니다", "The speech recognizer does not get ready")));
         this.stop();
       }, READY_TIMEOUT_MS);
       child.stderr?.on("data", (b: Buffer) => {
@@ -123,7 +124,7 @@ export class VoiceTranscriber {
         if (!p) return;
         this.pending.delete(msg.id!);
         clearTimeout(p.timer);
-        if (msg.error) p.reject(new Error(`음성 인식 실패: ${msg.error}`));
+        if (msg.error) p.reject(new Error(tr(`음성 인식 실패: ${msg.error}`, `Speech recognition failed: ${msg.error}`)));
         else p.resolve(msg.text ?? "");
       });
       child.on("error", (e) => {
@@ -136,7 +137,7 @@ export class VoiceTranscriber {
           this.child = null;
           this.ready = null;
         }
-        const why = new Error(`음성 인식기가 끝났습니다 (${code ?? "신호"}): ${err.trim().split("\n").slice(-2).join(" ")}`);
+        const why = new Error(tr(`음성 인식기가 끝났습니다 (${code ?? "신호"})`, `The speech recognizer exited (${code ?? "signal"})`) + `: ${err.trim().split("\n").slice(-2).join(" ")}`);
         reject(why); // no-op once ready
         for (const [id, p] of this.pending) {
           clearTimeout(p.timer);

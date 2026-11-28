@@ -34,10 +34,26 @@ class ApiException implements Exception {
   String toString() => status == 0 ? message : '$message ($status)';
 }
 
+/// Adds the app's screen language to every request, so the server's own messages (errors,
+/// hints, progress notes) come back in it (server/src/i18n.ts).
+class _LocaleClient extends http.BaseClient {
+  _LocaleClient(this._inner);
+  final http.Client _inner;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    request.headers.putIfAbsent('accept-language', () => l10nNow.localeName.startsWith('ko') ? 'ko' : 'en');
+    return _inner.send(request);
+  }
+
+  @override
+  void close() => _inner.close();
+}
+
 class WorklogApi {
   WorklogApi({String? baseUrl, http.Client? client})
       : baseUrl = baseUrl ?? defaultBaseUrl(),
-        _client = client ?? http.Client();
+        _client = _LocaleClient(client ?? http.Client());
 
   String baseUrl;
   final http.Client _client;

@@ -16,6 +16,7 @@ import { listProposals } from "./review.ts";
 import { KIND_LABEL, ReportRunner, dueReports } from "./reports.ts";
 import { isStale } from "./schedule.ts";
 import { collect } from "./sources/index.ts";
+import { tr } from "./i18n.ts";
 
 /** A pending review older than this gets a daily reminder. */
 const REVIEW_REMIND_DAYS = 3;
@@ -66,7 +67,7 @@ async function main(): Promise<void> {
     console.log(r.ok ? `  ✓ ${r.name}: ${r.note ?? ""}${r.days.length ? ` (${r.days.join(", ")})` : ""}` : `  ✗ ${r.name}: ${r.error}`);
   }
   const failed = report.filter((r) => !r.ok && !/시각이 없습니다/.test(r.error ?? "")); // the zsh timestamp hint is not news
-  if (!only.length && failed.length) notify("수집 실패", failed.map((r) => `${r.name}: ${r.error}`).join(" · "));
+  if (!only.length && failed.length) notify(tr("수집 실패", "Collection failed"), failed.map((r) => `${r.name}: ${r.error}`).join(" · "));
 
   let index = "건너뜀";
   if (!argv.includes("--no-index")) {
@@ -91,7 +92,10 @@ async function main(): Promise<void> {
     const stale = (await listProposals()).filter((p) => p.status === "pending" && waitingDays(p.createdAt) >= REVIEW_REMIND_DAYS);
     if (stale.length) {
       const lines = stale.reduce((n, p) => n + p.lines, 0);
-      notify("정리 제안이 검토를 기다립니다", `${waitingDays(stale[0].createdAt)}일째 · 로그 ${lines}줄. 메모리 탭에서 검토하면 검색·질문·리포트의 근거가 됩니다.`);
+      notify(
+        tr("정리 제안이 검토를 기다립니다", "A digest proposal is waiting for review"),
+        tr(`${waitingDays(stale[0].createdAt)}일째 · 로그 ${lines}줄. 메모리 탭에서 검토하면 검색·질문·리포트의 근거가 됩니다.`, `Day ${waitingDays(stale[0].createdAt)} · ${lines} log lines. Review it in the Memory tab so search, questions and reports can use it.`),
+      );
     }
   }
 

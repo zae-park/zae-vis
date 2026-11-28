@@ -8,6 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { sourcePrefixes } from "./indexpaths.ts";
 import { fileURLToPath } from "node:url";
 import { describeHit, type HitContext } from "./context.ts";
+import { tr } from "./i18n.ts";
 
 export type SearchHit = {
   number: number;
@@ -130,7 +131,7 @@ export function normalizeSearch(query: string, data: unknown, roots: string[] = 
 function friendly(err: unknown): string {
   const msg = String((err as Error)?.message ?? err);
   return /Connection closed|ENOENT|spawn/.test(msg)
-    ? `AutoRAG MCP 서버를 실행하지 못했습니다 (${msg}). 'zaevis logs'에서 원인을 확인하세요.`
+    ? tr(`AutoRAG MCP 서버를 실행하지 못했습니다 (${msg}). 'zaevis logs'에서 원인을 확인하세요.`, `Could not start the AutoRAG MCP server (${msg}). See 'zaevis logs' for why.`)
     : msg;
 }
 
@@ -197,7 +198,7 @@ export class AutoRAGMcp implements SearchBackend {
   private notConfigured(): string | null {
     return existsSync(this.configPath)
       ? null
-      : `AutoRAG가 설정되지 않았습니다 (${this.configPath} 없음). 'zaevis setup'을 --no-autorag 없이 실행하세요.`;
+      : tr(`AutoRAG가 설정되지 않았습니다 (${this.configPath} 없음). 'zaevis setup'을 --no-autorag 없이 실행하세요.`, `AutoRAG is not set up (${this.configPath} is missing). Run 'zaevis setup' without --no-autorag.`);
   }
 
   async status(): Promise<unknown> {

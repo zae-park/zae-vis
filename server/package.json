@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node src/main.ts",
-    "test": "node --test test/*.test.ts",
+    "test": "node --test --import ./test/locale.setup.ts test/*.test.ts",
     "cli": "node src/cli.ts"
   },
   "dependencies": {

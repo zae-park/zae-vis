@@ -3,6 +3,7 @@
 // highlight, and a file path like sources/git/2026-10-26.md — everything shown is derived from those.
 
 import { datasourceLabel, TEMPLATES } from "./datasources.ts";
+import { KIND_EN, tr, trLabel } from "./i18n.ts";
 
 export type HitKind = "git" | "claude-code" | "shell-history" | "transcripts" | "custom" | "log" | "project" | "summary" | "inbox" | "external" | "other";
 
@@ -53,11 +54,11 @@ export function classifyPath(path: string, datasourceId?: string | null): { kind
   // the server could not shorten (e.g. /private/tmp/… vs /tmp/…).
   const p = path.replace(/^\/+/, "");
   let m: RegExpExecArray | null;
-  const local = (kind: HitKind, sourceLabel: string, d: string | null = date) => ({ kind, sourceLabel, date: d, datasource: null });
+  const local = (kind: HitKind, sourceLabel: string, d: string | null = date) => ({ kind, sourceLabel: trLabel(sourceLabel, KIND_EN), date: d, datasource: null });
   if ((m = /(?:^|\/)sources\/([^/]+)\/[^/]+$/.exec(p))) {
     const name = m[1];
     if (name in SOURCE_LABELS) return local(name as HitKind, SOURCE_LABELS[name]);
-    return local("custom", `${name} (커넥터)`);
+    return local("custom", tr(`${name} (커넥터)`, `${name} (connector)`));
   }
   if (/(?:^|\/)log\/[^/]+$/.test(p)) return local("log", "한 줄 기록");
   if (/(?:^|\/)projects\/[^/]+$/.test(p)) return local("project", "프로젝트", null);

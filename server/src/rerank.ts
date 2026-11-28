@@ -12,6 +12,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { stateDir } from "./config.ts";
+import { tr } from "./i18n.ts";
 
 export const RERANK_KEY_ENV = "OPENROUTER_API_KEY";
 export const DEFAULT_RERANK_MODEL = "voyageai/rerank-3-lite";
@@ -123,7 +124,9 @@ export function status(setting: RerankSetting): RerankStatus {
     model: setting.model || DEFAULT_RERANK_MODEL,
     hasKey: key !== null,
     keyHint: keyHint(key),
-    external: on ? `검색어와 상위 ${RERANK_TOP_N}개 문단이 OpenRouter(${setting.model || DEFAULT_RERANK_MODEL})로 전송됩니다.` : "없음 — 모든 검색은 이 맥 안에서 처리됩니다.",
+    external: on
+      ? tr(`검색어와 상위 ${RERANK_TOP_N}개 문단이 OpenRouter(${setting.model || DEFAULT_RERANK_MODEL})로 전송됩니다.`, `The query and the top ${RERANK_TOP_N} passages are sent to OpenRouter (${setting.model || DEFAULT_RERANK_MODEL}).`)
+      : tr("없음 — 모든 검색은 이 맥 안에서 처리됩니다.", "Nothing — every search runs on this computer."),
   };
 }
 
@@ -133,15 +136,15 @@ export type KeyCheck = { ok: boolean; message: string };
 
 /** Asks OpenRouter whether the key is valid. Never includes the key in the result. */
 export async function testKey(key: string, fetchImpl: typeof fetch = fetch): Promise<KeyCheck> {
-  if (!key.trim()) return { ok: false, message: "키가 비어 있습니다." };
+  if (!key.trim()) return { ok: false, message: tr("키가 비어 있습니다.", "The key is empty.") };
   try {
     const res = await fetchImpl(OPENROUTER_KEY_URL, { headers: { authorization: `Bearer ${key.trim()}` }, signal: AbortSignal.timeout(10_000) });
-    if (res.status === 401 || res.status === 403) return { ok: false, message: "OpenRouter가 이 키를 거부했습니다 (401). 키를 다시 확인하세요." };
-    if (!res.ok) return { ok: false, message: `OpenRouter 응답 오류 (HTTP ${res.status}).` };
+    if (res.status === 401 || res.status === 403) return { ok: false, message: tr("OpenRouter가 이 키를 거부했습니다 (401). 키를 다시 확인하세요.", "OpenRouter rejected this key (401). Check the key again.") };
+    if (!res.ok) return { ok: false, message: tr(`OpenRouter 응답 오류 (HTTP ${res.status}).`, `OpenRouter answered with an error (HTTP ${res.status}).`) };
     const body = (await res.json().catch(() => ({}))) as { data?: { label?: string; limit?: number | null; usage?: number } };
     const label = body.data?.label ? ` (${body.data.label})` : "";
-    return { ok: true, message: `연결됨${label}.` };
+    return { ok: true, message: tr(`연결됨${label}.`, `Connected${label}.`) };
   } catch (err) {
-    return { ok: false, message: `OpenRouter에 연결하지 못했습니다: ${(err as Error).message}` };
+    return { ok: false, message: tr(`OpenRouter에 연결하지 못했습니다: ${(err as Error).message}`, `Could not reach OpenRouter: ${(err as Error).message}`) };
   }
 }
