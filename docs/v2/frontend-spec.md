@@ -34,3 +34,15 @@ Events/Artifacts는 Knowledge에서 원본으로 drill-down, Handoffs는 Tasks�
 
 ## Phase 1 수용 기준
 6종 카드/관계/생명주기/인계 설명 및 모바일 가독성. 실데이터와 합성 예시 명확 구분. 미구현 기능을 동작하는 버튼처럼 제공하지 않음. 다른 view가 구현되면 실제 ID 기반 deep link 제공. 접근성 및 화면 테스트. 실제 UI 스택 선택은 ADR에 남긴다.
+
+## Semantic Zoom / View Modes (사용자 요청)
+단순 확대·축소가 아니라 같은 모델을 상세 수준에 따라 펼친다.
+| 단계 | 표시 범위 | 예 |
+|---|---|---|
+| L0 System | 전체 시스템과 외부 에이전트 | Agent → zae-vis → storage |
+| L1 Layer | 계층별 책임 | Interface, Application, Domain, Repository, Infrastructure |
+| L2 Component | 계층 내부 서비스/포트 | Knowledge Service, Context, Handoff |
+| L3 Detail | entity/contract/상태 전이/예시 | KnowledgeAsset → Revision → SourceRef, 필드·제약·API |
+모드: Structure(정적 계층/의존성), Knowledge Flow(수집/검증/반영), Data Model(entity 관계), Task Handoff(상태 전이), Capabilities(지원 여부). 같은 stable node ID와 versioned metadata를 공유하되 모드별 edge 의미와 legend를 분리한다. Graph 검색 엔진의 도입과 무관한 설명용 view다.
+휠/pinch는 물리 zoom, 노드 더블클릭/탭 및 +/− detail 버튼은 semantic depth. breadcrumb, back, fit/reset, 선택 노드 inspector, 검색/강조, deep-link로 위치 복원. 화면 전체를 강제 가로 스크롤하지 않고 모바일에서 목록/세로 flow 및 텍스트 대안 제공. 키보드로 같은 동작 가능. 새 registry subtype/entity가 생기면 metadata와 관계만 갱신하여 해당 view에 노출하며 고정 카드 숫자를 실제 총 타입 수로 표시하지 않는다.
+Phase 1 MVP 수용 기준: L0~L3 이동 및 breadcrumb, 모드 변경 시 선택 유지 가능한 경우 유지, 각 edge 의미 설명, 작은 화면/키보드 탐색, 예시와 실제 구현 상태 구분, unknown node 안전 처리. 초기에는 정적 versioned metadata로 구현하고 실제 telemetry는 이후 연결한다.

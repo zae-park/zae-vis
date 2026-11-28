@@ -45,3 +45,10 @@
 - interface-contract.md, frontend-spec.md, data-safety.md: 계약, 화면 및 안전한 전환 초안 완료.
 - 설계 선택 제안: Working은 state view, Knowledge Base는 artifact/reference view; generic asset 중복 금지. 기본 자동 승인 범위 제한. 명령 멱등성/권한은 공통 서비스에서 처리.
 - 남은 Phase 0: UI/실행 스택 최종 ADR, 실제 ChatGPT custom MCP/대체 package PoC 및 데이터 전환 fixture 검증; 상세 문서 검토. 이번 작업은 문서만 변경, 신규 구현 없음. 새 커밋 CI는 별도 확인.
+
+## 도메인 확장성과 MVP 기술 선택 (2026-11-29)
+- dev 6e27d43f push CI 46178025860 success 확인.
+- 사용자 요청: 목표 아키텍처 유지, 확대 시 내부 상세가 보이는 Architecture view. semantic zoom L0~L3와 모드 요구사항 기록.
+- ADR-0002: Knowledge Lifecycle과 schema/domain evolution 분리, stable core + typed registry + explicit entity promotion, versioned migration.
+- ADR-0003: Node 24/TypeScript, SQLite single service, Flutter 우선 기준안. 별도 경쟁 스택 PoC/운영 호스팅 미검증.
+- Phase 1 backlog 분해 완료. Phase 0 남은 실제 검증: manual package/legacy import fixtures, custom MCP account/endpoint capability, UI prototype; 외부 제약은 별도로 기록. 이번 변경은 설계 문서이며 실제 UI/registry 구현 없음.

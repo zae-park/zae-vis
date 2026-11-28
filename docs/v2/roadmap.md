@@ -38,3 +38,6 @@ zae-vis 자신의 개발을 테스트 사례로 사용한다. 설계 결정과 �
 
 ## 상세 설계 및 검증 업데이트
 P0-03 상세 계약 초안 완료: domain-spec.md 및 interface-contract.md. P0-04 dev 6721ac64 CI success 확인. P0-06 Node 24 CI success 확인, 스택 ADR은 미확정. P0-07 data-safety.md, P0-08 frontend-spec.md 명세 초안 완료, 실제 fixture/UI 검증 미완료. Phase 1의 테스트는 domain-spec의 I01~I10을 기준으로 분해한다. Phase 0 종료 전 최종 ADR 및 검증 범위/제약 기록 필요.
+
+## 확장성 및 구현 백로그
+Phase 1에 최소 type registry/schema version/migration ledger와 Architecture semantic zoom/modes를 추가한다. [ADR-0002](adr/0002-schema-evolution.md), [ADR-0003](adr/0003-mvp-stack.md), [Phase 1 실행 백로그](phase1-backlog.md) 참조. 외부 연동 및 migration fixture 실증은 아직 미완료.

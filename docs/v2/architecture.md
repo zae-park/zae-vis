@@ -58,3 +58,6 @@ Phase 0에서 정보 구조와 화면 명세 확정, Phase 1에서 읽기 전용
 
 ## 상세 계약
 [Domain specification](domain-spec.md), [interface contract](interface-contract.md), [frontend specification](frontend-spec.md), [data safety](data-safety.md)를 구현 기준 초안으로 사용한다. 모든 입력 경로는 동일 application command 및 policy를 거친다.
+
+## 스키마 진화의 위치
+기존 계층을 유지한다. Domain은 type registry와 불변식, Application은 schema validation 및 migration orchestration, Repository/Infrastructure는 versioned storage migration 및 projection rebuild를 담당한다. Presentation은 registry와 architecture metadata로 변경된 타입/관계를 표현한다. 별도 전역 범용 entity 엔진은 도입하지 않는다. [ADR-0002](adr/0002-schema-evolution.md). Architecture 페이지는 semantic zoom 및 view mode를 제공한다([화면 명세](frontend-spec.md)).

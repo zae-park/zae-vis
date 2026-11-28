@@ -104,3 +104,6 @@ Agent A가 checkpoint cp-004를 만들고 Agent B에게 offer한다. B가 revisi
 
 ## 9. Phase 1 최소 불변식
 I01 scope 밖 참조 거절. I02 immutable event/revision/checkpoint/artifact version. I03 stale writes 무효. I04 승인과 변경 원자성. I05 command replay 멱등성과 payload mismatch 거절. I06 삭제/권한 회수 후 파생 조회 차단. I07 task state는 검색 없이 정확히 조회. I08 unknown/unverified를 사실/완료로 표시 금지. I09 미승인 문서 지시의 권한 상승 금지. I10 projection을 삭제해도 정본에서 재구성 가능. Phase 1~5 단계별 구현과 테스트에 매핑한다.
+
+## 10. 도메인 진화
+Knowledge Lifecycle과 별도로 [Schema & Domain Evolution](adr/0002-schema-evolution.md)을 적용한다. 6종 taxonomy는 초기 view이며 stable type ID, schema version, registry 및 explicit entity 승격으로 확장한다. asset revision과 schema version은 독립이다. 이전 명세의 typed content 및 primary kind는 이 registry 계약으로 해석한다.

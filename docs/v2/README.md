@@ -37,3 +37,8 @@
 - [공통 인터페이스 계약](interface-contract.md)
 - [프론트 화면 명세](frontend-spec.md)
 - [데이터 보호 및 전환 계획](data-safety.md)
+
+## 확장 및 구현 기준
+- [ADR-0002 도메인/스키마 진화](adr/0002-schema-evolution.md)
+- [ADR-0003 MVP 실행 스택](adr/0003-mvp-stack.md)
+- [Phase 1 실행 백로그](phase1-backlog.md)
