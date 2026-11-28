@@ -1,0 +1,29 @@
+# Phase 0 — ChatGPT 및 에이전트 연동 검증
+
+2026-11-29. 공개 공식 문서 및 현재 ChatGPT 대화의 GitHub 연결 실측을 구분한다. 계정에서 실제 custom MCP 설치나 zae-vis endpoint 연결은 아직 실험하지 않았다.
+
+## 검증 매트릭스
+
+| 경로 | 조회/변경 | 자동 수집/호출 | 상태 |
+|---|---|---|---|
+| ChatGPT 앱 → GitHub plugin | 공개 프로젝트 설계 문서 조회, commit/branch 변경 실제 성공 | 자동 메모리 동기화 아님 | 명시적 read/write 실측; 개발 메타데이터에만 사용 |
+| ChatGPT custom MCP | 공식 문서상 Business/Enterprise/Edu full, Pro read/fetch | 자동 조회 및 작업 종료 hook은 별도 검증 | 문서 확인; Plus의 직접 custom MCP 권한 미확인, 계정 실측 아님 |
+| ChatGPT export → zae-vis | 기존 agents.ts가 conversations.json을 일자별로 요약 | export 공급은 수동; 내장 memory API 아님 | 소스 확인; branch/메시지 lineage 보존은 신규 importer 필요 |
+| ChatGPT → 파일/텍스트 handoff | 사람이 export/import 및 인계 패키지 전달 가능 | 수동 fallback | 형식/왕복 테스트 필요 |
+| OpenAI API → zae-vis | 자체 클라이언트에서 도구 호출 구현 가능 | 자체 orchestration 가능 | ChatGPT 앱과 별개; PoC 미실행 |
+| Claude Code / Cursor / Codex / Open LLM | MCP 또는 CLI/REST adapter 후보 | 클라이언트별 hook/permission 검증 필요 | 미실측 |
+
+공식 근거:
+- https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt — 지원 플랜, 권한, secure tunnel.
+- https://help.openai.com/en/articles/12584461-developer-mode-and-full-mcp-connectors-in-chatgpt-beta — 원격 MCP 및 localhost 직접 연결 제약.
+- https://help.openai.com/en/articles/11487775-connectors-in-chatgpt — 앱별/플랜별 기능 차이.
+
+## 설계 결정
+1. 클라이언트 지원 기능을 read, propose/write, event ingestion, automatic context, checkpoint/handoff로 독립 표기한다.
+2. 외부 제품 내부 메모리를 읽거나 지속적으로 동기화할 수 있다고 가정하지 않는다.
+3. ChatGPT 앱의 GitHub plugin을 개발 진행 정보 접근/인계에 활용 가능하지만 공개 repo를 개인 지식 정본으로 사용하지 않는다.
+4. custom MCP 연동이 미지원이어도 Phase 1~5를 진행한다. 구조화된 context/handoff JSON 및 Markdown의 수동 import/export가 최소 공통 경로다.
+5. 직접 MCP 실험은 합성 데이터와 최소 권한으로 진행한다. 기존 shared remote token 또는 전체 worklog를 노출하지 않는다.
+
+## PoC 통과 기준
+합성 asset 생성 → 새 대화/다른 에이전트 조회 → 변경 제안 → task checkpoint → 인계 → 결과 조회. 읽기/쓰기 각 권한 거절 사례를 별도 시험하고 호출이 명시적인지 자동인지 기록한다. 공식 지원 여부와 실측 결과가 다르면 둘 다 기록한다. 현재는 GitHub의 명시적 경로만 검증되었으며 실제 zae-vis 연동과 두 에이전트 인계는 미완료.

@@ -12,15 +12,15 @@
 
 ## 제안 (미확정)
 - SQLite local-first 초기 후보, PostgreSQL 대안. Node/Flutter 유지 여부는 비용과 구조 적합성으로 결정.
-- 별도 브랜치와 PR로 설계 기준을 반영하고 CI 검토 후 main에 병합.
+- (변경) dev 직접 push, 큰 업데이트 및 dev 테스트 완료 후에만 main PR.
 - Phase 1에서 Architecture 화면 MVP. 실제 화면은 아직 구현하지 않음.
 
 ## 완료/진행
 - [x] 기존 README 및 핵심 서버 모듈 정적 분석
 - [x] Vision, taxonomy, architecture, audit, roadmap 초안
-- [ ] 기준선 테스트 결과 확인
-- [ ] ChatGPT 연동 실측 및 대안 확인
-- [ ] 저장소/스택 비교 실험 및 ADR
+- [x] 기준선 CI 조회: main 522c9305 및 dev 048ee72 성공. 새 dev CI 별도 확인 필요
+- [ ] ChatGPT 연동: 공식 문서 확인 및 GitHub 명시적 read/write 실측 완료; 직접 zae-vis 연동 미완료
+- [ ] 저장소/스택: SQLite 기초 실험 3/3 통과(Node 22), ADR 초안; Node 24 CI 및 최종 스택 선택 미완료
 - [ ] 데이터 보호/전환 테스트 계획과 화면 명세 확정
 - [ ] Phase 0 종료 검토
 
@@ -31,3 +31,10 @@
 4. 기술 선택 ADR과 신규 코드 배치, Phase 1 구현 backlog를 확정한다.
 
 작업 종료 시 완료/미완료, 관련 commit/PR, 근거, 다음 행동을 갱신한다. 중요한 설계 변경은 ADR로 관리한다.
+
+## 2026-11-29 dev 전환 및 Phase 0 후속 작업
+- D007 확정(사용자 지시): 각 작업은 dev에 직접 push, 큰 업데이트 및 dev 테스트 완료 후 main PR. PR #3은 closed (main에 병합하지 않음).
+- dev 048ee72의 기존 8개 커밋을 보존하여 문서 merge bde5a208 완료. CI 변경 12f77185로 dev push 테스트 및 main-only release 조건 추가.
+- 기존 dev remote 구현 감사 보완. SQLite spike a42b9216 추가, 격리 환경 3/3 통과. 현재 전체 코드 테스트는 GitHub Actions 기준선 성공 확인까지만 완료.
+- [capabilities.md](capabilities.md), [ADR-0001](adr/0001-storage-stack.md) 작성.
+- 다음: 최신 dev CI 확인 → taxonomy와 API contract/데이터 안전 및 frontend 명세 확정 → 스택 ADR 확정. custom MCP의 실제 연결 제한은 명시적 fallback과 함께 추적한다.

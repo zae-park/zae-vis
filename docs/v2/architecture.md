@@ -52,3 +52,6 @@ list/get/search knowledge, propose/review knowledge, get_context, list/get/creat
 - 클라이언트별 지원 범위: 읽기, 쓰기, 자동 수집, 자동 조회/인계의 실제 검증 상태. 계획과 구현 완료를 혼동하지 않는다.
 - 모바일/웹/데스크톱의 가독성과 접근성, 한국어 우선, 버전 표시.
 Phase 0에서 정보 구조와 화면 명세 확정, Phase 1에서 읽기 전용 MVP 구현, 후속 단계에 기능/상태 연결. 문서와 UI의 설명이 어긋나지 않도록 공통 구조화된 taxonomy 정의/테스트를 Phase 1에서 도입한다.
+
+## Phase 0 보완
+실제 dev에는 remote.ts 기반 브라우저 원격 접속 기능이 존재한다. 재사용 후보이나, 기존의 공유 토큰은 에이전트별 권한 모델이 아니므로 새 인터페이스에 그대로 적용하지 않는다. [클라이언트 지원 검증](capabilities.md), [저장소 실험](adr/0001-storage-stack.md)을 참조한다.

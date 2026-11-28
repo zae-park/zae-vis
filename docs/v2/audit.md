@@ -28,3 +28,9 @@
 - ChatGPT 앱의 실제 플랜별 외부 읽기/쓰기, 자동 호출/세션 수집 가능성.
 - SQLite vs PostgreSQL 및 플랫폼 스택의 실제 비용/복잡성 비교.
 - 전체 Flutter 화면 구현 및 서버 전체 모듈의 세부 감사. 위 A10은 정적 트리/문서 수준이다.
+
+## dev 추가 감사 (2026-11-29)
+실제 작업 브랜치는 dev이며 기존 dev 기준 048ee72f58f7aaab390c62787e345219a8c233c9는 main보다 8개 커밋 앞서 있었다. 이 기록은 main 기반 감사의 보완이다.
+- A08 수정: dev에는 server/src/remote.ts와 docs/remote.md, app의 login gate 및 remote 테스트가 이미 있다. 기본 loopback, 선택적 LAN bind/HTTPS tunnel, host allowlist, shared bearer/cookie 인증을 제공한다. 다만 동일 토큰으로 전체 기록 접근이 가능하고 프록시/Host에 따른 로컬 우회 판별에 의존한다. 에이전트별 scope, 별도 MCP interface, OAuth 또는 actor identity는 추가 설계가 필요하다. 원격 기능 자체가 없다는 main 기반 판단을 dev에 적용하지 않는다.
+- A11: dev push도 CI를 실행하도록 변경하되 main 외에는 release-needed를 건너뛰게 했다. 실행 결과는 별도로 확인한다.
+- CI 기준선: main 522c9305의 run 46154987829와 dev 048ee72의 PR run 46157083894는 GitHub Actions에서 success 확인. 두 run 모두 Linux/macOS/Windows 서버, Flutter app, macOS/Windows desktop jobs 성공. 기존 dev의 PR run은 release 관련 job이 skipped였다. 새 dev 변경의 CI 결과와 로컬 전체 실행은 아직 미확인.

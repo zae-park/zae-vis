@@ -23,9 +23,9 @@ Phase 1→2→3→4→5가 핵심 가치 경로. Phase 0에서 capability와 인
 | P0-01 | Vision 및 불변 원칙 | 문서화 초안 완료 |
 | P0-02 | 소스 분석 및 충돌 위험 | 정적 1차 분석 완료; audit |
 | P0-03 | 논리 지식 모델 및 목표 구조 | 문서화 초안 완료 |
-| P0-04 | 현재 테스트 기준선 | 미완료; CI 및 재현 결과 기록 |
-| P0-05 | ChatGPT capability PoC | 미완료; 앱/플랜에서 실제 read/write/자동 호출/수집 구분 검증, 불가 시 수동 import/export fallback |
-| P0-06 | 기술 스택 및 저장소 선택 | 미완료; SQLite/Postgres 비교 및 transaction/revision/복구 스파이크; UI/서버 재사용 비용 평가 |
+| P0-04 | 현재 테스트 기준선 | 기존 main/dev CI 성공 확인; 신규 dev CI 및 로컬 전체 실행 미확인 |
+| P0-05 | ChatGPT capability PoC | 부분 완료; capabilities.md: GitHub 명시적 read/write 및 공식 문서 확인; 직접 MCP/자동 호출/수집 미실측 |
+| P0-06 | 기술 스택 및 저장소 선택 | 부분 완료; ADR-0001, SQLite 기초 테스트 3/3, Node 24 CI 및 최종 UI/서버 선택 미확정 |
 | P0-07 | 전환 및 데이터 안전 계획 | 초안: 원본 보존, 선택적 import, 신규 모델 기준; fixtures와 백업 복구 시험 필요 |
 | P0-08 | Architecture 화면 정보 구조 | 초안 완료; layout 및 공통 taxonomy 스펙 확정 필요 |
 | P0-09 | ADR 및 구현 경계 확정 | 미완료; 위 결과 반영, Phase 1 작업 분해 |
