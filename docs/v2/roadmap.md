@@ -6,11 +6,11 @@
 |---|---|---|---|
 | 0 | 기존 구조와 목표의 차이 규명, 기술 선택 | audit, taxonomy, architecture, backlog, ADR, frontend 명세, baseline | 주요 위험/선택/미확정 사항에 처리 방안; 기준선 테스트 및 ChatGPT capability PoC 결과 기록 |
 | 1 | 정본 지식·상태 모델 구축 | domain types, event/asset/task/project/artifact/policy repos, DB schema, import/backup, Architecture 페이지 MVP | LLM 없이 CRUD, revision, scope, 동시 수정 거절, 재시작 내구성, 복구; 6개 유형 설명 화면 |
-| 2 | 지식 생명주기 | extraction port, proposal, validator, conflict/approval, audit | 에이전트 직접 정본 쓰기 금지; 실패·재시도·중복·출처·승인·정정 테스트 |
+| 2 | 지식 생명주기 | extraction port, proposal, validator, conflict/approval, audit, Evolution Center 수동 검토 | 에이전트 직접 정본 쓰기 금지; 실패·재시도·중복·출처·승인·정정 테스트 |
 | 3 | 공통 에이전트 접근 | API/CLI/MCP 계약, 권한 및 client capability, import/export | 서로 다른 2개 이상 클라이언트가 동일 ID 조회/제안; 미허용 요청 거절; 실제 지원 범위 기록 |
 | 4 | Context Assembly | scope resolution, mandatory context, optional retrieval, budget, provenance | 검색 없는 상태에서도 필수 규칙과 task 상태 보장; 범위 누출 및 오래된 기억 테스트 |
 | 5 | 작업 인계 | checkpoint, offer/accept, lease/revision, artifact links, UI | 두 실제 에이전트가 동일 task 이어받아 결과 검증; ChatGPT는 지원되는 경로로 시험하고 제한 표기; 중복/실패/경합 테스트 |
-| 6 | 자동 자산화 | incremental collectors, event queue, extraction/consolidation, checkpoints, retry/monitoring | 중단 후 재개, 재처리 멱등성, 사용자 승인 정책, 출처 유지; 실행 누락 표시 |
+| 6 | 자동 자산화 | incremental collectors, event queue, extraction/consolidation, checkpoints, retry/monitoring, concept drift/자연어 질문 | 중단 후 재개, 재처리 멱등성, 사용자 승인 정책, 출처 유지; 실행 누락 표시 |
 | 7 | 원격 접근·동기화 | authenticated endpoint, transport, scope, sync, backup/restore | 여러 기기에서 일관된 정본 접근, 인증/충돌/오프라인/복구 테스트; 인터넷 노출 안전성 검증 |
 | 8 | 품질 고도화 | retrieval, graph, extraction, context optimization, eval datasets | 교체 가능한 처리 엔진; 추출 정확성, 근거 충실성, 검색/인계 품질 비교 실험 |
 
@@ -41,3 +41,6 @@ P0-03 상세 계약 초안 완료: domain-spec.md 및 interface-contract.md. P0-
 
 ## 확장성 및 구현 백로그
 Phase 1에 최소 type registry/schema version/migration ledger와 Architecture semantic zoom/modes를 추가한다. [ADR-0002](adr/0002-schema-evolution.md), [ADR-0003](adr/0003-mvp-stack.md), [Phase 1 실행 백로그](phase1-backlog.md) 참조. 외부 연동 및 migration fixture 실증은 아직 미완료.
+
+## Phase 0 종료 결정 (최신 상태)
+설계 종료, Phase 1 진입. 이전 표의 미확정/미완료 항목은 역사적 상태이며 [종료 기록](phase0-exit.md)을 현재 기준으로 사용한다. Python 백엔드 확정(ADR-0004), Concept Evolution 계약 추가. 실제 직접 MCP/전환/UI 검증은 Phase 1~3 작업에 이관. 구현 순서는 [Phase 1 백로그](phase1-backlog.md)를 따른다.

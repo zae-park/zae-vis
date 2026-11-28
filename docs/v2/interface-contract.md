@@ -24,3 +24,6 @@ Phase 0 초안. HTTP 경로와 MCP tool 이름은 구현 시 versioned contract�
 최신 revision 조회 및 재계획이 필요하다. 권한 없는 actor에게는 현재 revision이나 존재 여부를 노출하지 않는다.
 모든 command에 Idempotency-Key (MCP/CLI는 request_key)를 허용/필수화하고 actor+scope+operation+key와 canonical request hash로 기록한다. HTTP status 후보: 400 invalid input, 401 unauthenticated, 403 denied(또는 존재 은닉 404), 409 revision/idempotency conflict, 422 invalid transition, 429 rate limit. 오류에는 비밀 및 원문 제외.
 파일 패키지는 명시적 수동 경로이며 signed provenance 또는 import actor를 기록한다. 패키지의 actor/권한 주장은 신뢰하지 않는다. Export 가능한 자료만 포함하고, 실제 수락/갱신은 정본 서버에서 명령으로 수행한다.
+
+## Concept Evolution 계약 후보
+GET /v2/evolution/proposals, POST /v2/evolution/proposals, GET /v2/evolution/proposals/:id/impact, POST /v2/evolution/proposals/:id/decision, GET /v2/evolution/runs/:id. 제안/조회와 사용자 승인 권한 분리; decision은 expected_registry_revision 및 plan_hash 필수; stale이면 409 및 재검토. 에이전트에 approval 권한을 기본 부여하지 않는다. 상세는 concept-evolution.md.

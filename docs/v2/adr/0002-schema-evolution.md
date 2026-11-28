@@ -32,3 +32,6 @@ Expand → backfill/dry-run → verify → switch readers/writers → contract. 
 
 ## 구현 경계
 Phase 1에는 작은 코드 관리형 registry, JSON schema 검증, schema version, migration ledger, 구버전 fixture만 구축한다. 동적 사용자 스키마 편집기, 플러그인 런타임, 자동 ontology 생성, 범용 graph DB는 초기 범위 제외. 실제 사용 요구가 확인되면 별도 ADR로 확장한다.
+
+## 사용자 정의 개념 및 승인 보완
+[Concept Evolution 계약](../concept-evolution.md)에 따라 사용자 정의 선언형 registry와 AI proposal을 지원한다. 의미 변경/분리/통합은 사용자 승인 필요; Entity Promotion은 독립 실행/업무 동작 도입에만 적용하며 일반 개념 변경 수단이 아니다. Phase 1 registry 및 primitive, Phase 2 수동 승인, Phase 6 자동 탐지. 초기 registry는 코드 관리형이나 사용자 정의 UI/권한 모델과 호환되는 구조로 설계한다.

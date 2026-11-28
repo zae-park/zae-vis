@@ -1,9 +1,9 @@
 # zae-vis v2 — 설계 기준
 
-상태: Phase 0 진행 중 / 2026-11-29 / 기준 소스: 522c9305afd26e16b9fafe48eef1e5a8a9e125fa
+상태: Phase 0 설계 종료 / Phase 1 준비 / 2026-11-29 / 기준 소스: 522c9305afd26e16b9fafe48eef1e5a8a9e125fa
 
 ## Vision
-개인의 지식과 작업 상태를 소유 가능한 자산으로 만들고, ChatGPT, Claude, Cursor, Codex, 오픈 LLM 등 서로 다른 에이전트가 동일한 정본을 참조하고 작업을 인계하도록 하는 개인용 Knowledge & Agent State Infrastructure.
+개인의 지식, 개념 체계와 작업 상태를 소유 가능한 자산으로 만들고, ChatGPT, Claude, Cursor, Codex, 오픈 LLM 등 서로 다른 에이전트가 동일한 정본을 참조하고 작업을 인계하도록 하는 개인용 Knowledge & Agent State Infrastructure.
 
 기존 zae-vis는 개인 작업 기록의 수집·정리·검색 앱이다. v2는 이를 에이전트가 지식을 생산하고 소비하는 순환 시스템으로 발전시킨다. 기존 기능 호환은 필수 조건이 아니다. 사용자가 없고 재구축 비용이 낮다는 프로젝트 소유자의 판단에 따라, 신규 설계에 맞지 않는 기능은 제거하거나 재작성할 수 있다. 단, 실제 개인 기록은 코드와 별개이며 임의 삭제하지 않는다.
 
@@ -42,3 +42,8 @@
 - [ADR-0002 도메인/스키마 진화](adr/0002-schema-evolution.md)
 - [ADR-0003 MVP 실행 스택](adr/0003-mvp-stack.md)
 - [Phase 1 실행 백로그](phase1-backlog.md)
+
+## 확정된 후속 설계
+- [Concept Evolution Service 및 승인 계약](concept-evolution.md)
+- [ADR-0004 Python 백엔드 확정](adr/0004-python-backend.md) (ADR-0003 백엔드 선택 대체)
+- [Phase 0 종료 기록](phase0-exit.md)

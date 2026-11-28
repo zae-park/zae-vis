@@ -4,8 +4,8 @@
 
 | ID | 작업 | 완료 기준 |
 |---|---|---|
-| P1-01 | v2 경계 및 test harness | 기존 데이터 디렉터리와 격리; 내부 domain이 외부 SDK를 import하지 않음 |
-| P1-02 | core IDs/scope/actor/grant 및 taxonomy registry | 6개 view, versioned schema, unknown type/version 거절, scope 테스트 |
+| P1-01 | Python v2 skeleton, uv, CI 및 test harness | 기존 데이터 디렉터리와 격리; 내부 domain이 외부 SDK를 import하지 않음 |
+| P1-02 | core IDs/scope/actor/grant 및 taxonomy registry | 6개 view, logical registries, versioned schema, unknown type/version 거절, scope 테스트, evolution proposal/decision primitive |
 | P1-03 | migration ledger 및 SQLite repository | schema version/checksum, transaction, old fixture, rollback/restore |
 | P1-04 | event/source/artifact | replay, changed hash, immutable version 및 scope 참조 |
 | P1-05 | knowledge asset/revision/proposal primitives | revision, source validity, typed payload, conflict, old schema read |
@@ -14,9 +14,9 @@
 | P1-08 | backup 및 선택적 import | synthetic legacy fixtures, dry run, source unchanged, repeat import, restore |
 | P1-09 | 최소 read/write API + manual package | 동일 service 계약, scope denial, version validation, package round-trip |
 | P1-10 | Architecture UI MVP | taxonomy 카드, semantic zoom 4단계, 모드, inspector, breadcrumb, 모바일/키보드 접근 |
-| P1-11 | 통합 검증 | domain I01–I10의 Phase 1 범위 매핑, CI 통과, 미구현/제약 기록 |
+| P1-11 | 통합 검증 | domain I01–I12의 Phase 1 범위 매핑, CI 통과, 미구현/제약 기록 |
 
 Phase 2 이후: LLM extraction/approval automation, 실제 MCP/CLI adapters, context assembly, full handoff workflows. Phase 1의 handoff는 저장/전이 primitive이며 두 실제 agent 연동 완료를 뜻하지 않는다.
 
-## Phase 0 종료 게이트
-기존 CI와 SQLite spike 확인 완료. 기술 선택은 ADR-0003 기준안. 실제 ChatGPT custom MCP 권한/endpoint 검증과 manual package/legacy fixture PoC는 미완료. 아래 범위에서 별도 실험하고 결과를 기록한 뒤 종료 판단: 실제 서비스 없이 합성 package schema/round-trip 및 import replay, UI zoom prototype, 필요시 custom MCP 지원 여부 확인. 외부 계정 제약은 Phase 1을 막지 않는 명시적 제한으로 분리한다.
+## Phase 0 종료 및 진입
+[종료 기록](phase0-exit.md), [Python ADR](adr/0004-python-backend.md). Phase 1 시작 가능. 합성 import/package 기본 실험 통과; production contract/legacy fixture/UI 검증은 위 작업에서 수행. 실제 ChatGPT MCP는 Phase 3에서 연결 환경 확보 시 검증. Phase 2에는 수동 Evolution Center 및 승인/적용, Phase 6 자동 탐지 추가.

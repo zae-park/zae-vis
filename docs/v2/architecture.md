@@ -1,25 +1,25 @@
 # 목표 아키텍처
 
-상태: 논리 설계 초안. 기존 Node/Flutter는 후보이며 필수 유지 대상이 아니다.
+상태: 논리 설계 초안. Python backend 확정, Flutter 초기 후보. ADR-0004 참조.
 
 ```mermaid
 flowchart TD
  U[User / Frontend] --> I[Agent and application interfaces]
  A[ChatGPT / Claude / Cursor / Codex / Open LLM] <--> I
  I[REST / MCP / CLI / Hooks / Import Export] <--> S[Application services]
- S[Event / Knowledge / Review / Context / Task / Handoff] <--> D[Domain model and policies]
+ S[Event / Knowledge / Review / Context / Task / Handoff / Concept Evolution] <--> D[Stable core / Extensible domain / Registries / Policies]
  D --> R[Repository contracts]
  R --> T[(Canonical store)]
  T --> P[Read projections: Markdown / Index / UI]
  S --> X[Processing ports]
- X --> L[LLM / Extraction / RAG / Graph / Embedding]
+ X --> L[LLM / Extraction / RAG / Graph / Embedding / Concept analysis]
  P --> S
 ```
 
 ## 책임 경계
 | 계층 | 책임 |
 |---|---|
-| Presentation | 지식, 원본, 상태, 인계, 검토, 설정, 아키텍처 설명 화면 |
+| Presentation | 지식, 원본, 상태, 인계, 검토, Evolution Center, 설정, 아키텍처 설명 화면 |
 | Agent Interface | 인증된 공통 계약, 입력 검증, client capability, REST/MCP/CLI와 수집 어댑터 |
 | Application | 유스케이스, 트랜잭션 경계, 정책 적용, context 조립, 인계 |
 | Domain | 지식 유형, 이벤트, 자산, 상태 전이, revision 및 검증 규칙 |
@@ -61,3 +61,6 @@ Phase 0에서 정보 구조와 화면 명세 확정, Phase 1에서 읽기 전용
 
 ## 스키마 진화의 위치
 기존 계층을 유지한다. Domain은 type registry와 불변식, Application은 schema validation 및 migration orchestration, Repository/Infrastructure는 versioned storage migration 및 projection rebuild를 담당한다. Presentation은 registry와 architecture metadata로 변경된 타입/관계를 표현한다. 별도 전역 범용 entity 엔진은 도입하지 않는다. [ADR-0002](adr/0002-schema-evolution.md). Architecture 페이지는 semantic zoom 및 view mode를 제공한다([화면 명세](frontend-spec.md)).
+
+## Concept Evolution
+[Concept Evolution Service](concept-evolution.md)는 Application의 별도 서비스로, AI 분석은 processing port, 사용자 승인 및 결정론적 migration은 service/registry/ledger를 통해 실행한다. UI는 Evolution Center로 개념 변경을 자연어 검토하며 Architecture Explorer에서 개념/registry 관계를 탐색한다. Python 실행 스택은 [ADR-0004](adr/0004-python-backend.md).

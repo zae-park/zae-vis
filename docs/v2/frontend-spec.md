@@ -3,7 +3,7 @@
 Phase 0 화면 명세 v0.1. 실제 UI 구현 전 설계. 기존 UI를 유지할 의무 없음.
 
 ## 정보 구조
-1차 메뉴: Overview, Knowledge, Projects, Tasks, Agents, Review, Architecture, Settings.
+1차 메뉴: Overview, Knowledge, Projects, Tasks, Agents, Review, Evolution Center, Architecture, Settings.
 Events/Artifacts는 Knowledge에서 원본으로 drill-down, Handoffs는 Tasks에서 탭/필터로 접근. 별도 메뉴 분리는 데이터 규모에 따라 결정. 초기 화면이 비어 있어도 사용자가 개념을 이해하고 예시를 볼 수 있어야 한다.
 
 ## Architecture 화면
@@ -46,3 +46,6 @@ Events/Artifacts는 Knowledge에서 원본으로 drill-down, Handoffs는 Tasks�
 모드: Structure(정적 계층/의존성), Knowledge Flow(수집/검증/반영), Data Model(entity 관계), Task Handoff(상태 전이), Capabilities(지원 여부). 같은 stable node ID와 versioned metadata를 공유하되 모드별 edge 의미와 legend를 분리한다. Graph 검색 엔진의 도입과 무관한 설명용 view다.
 휠/pinch는 물리 zoom, 노드 더블클릭/탭 및 +/− detail 버튼은 semantic depth. breadcrumb, back, fit/reset, 선택 노드 inspector, 검색/강조, deep-link로 위치 복원. 화면 전체를 강제 가로 스크롤하지 않고 모바일에서 목록/세로 flow 및 텍스트 대안 제공. 키보드로 같은 동작 가능. 새 registry subtype/entity가 생기면 metadata와 관계만 갱신하여 해당 view에 노출하며 고정 카드 숫자를 실제 총 타입 수로 표시하지 않는다.
 Phase 1 MVP 수용 기준: L0~L3 이동 및 breadcrumb, 모드 변경 시 선택 유지 가능한 경우 유지, 각 edge 의미 설명, 작은 화면/키보드 탐색, 예시와 실제 구현 상태 구분, unknown node 안전 처리. 초기에는 정적 versioned metadata로 구현하고 실제 telemetry는 이후 연결한다.
+
+## Evolution Center (별도 페이지)
+자연어 질문 중심의 개념 변경 검토. 이전 이해/최근 사용/제안/영향 및 선택지를 표시하고 근거/매핑/기술 변경은 펼침. 기존 유지, 분리, 의미 변경, 직접 설명, 보류를 제공한다. 승인과 적용 상태를 구분하며 stale plan은 재질문한다. [상세 UX 및 안전 정책](concept-evolution.md). Phase 2 수동 제안/검토 MVP, Phase 6 자동 탐지/질문. Architecture Data Model 및 Structure 모드에서 registry와 concept evolution을 표시한다.

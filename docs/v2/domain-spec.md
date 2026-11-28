@@ -107,3 +107,6 @@ I01 scope 밖 참조 거절. I02 immutable event/revision/checkpoint/artifact ve
 
 ## 10. 도메인 진화
 Knowledge Lifecycle과 별도로 [Schema & Domain Evolution](adr/0002-schema-evolution.md)을 적용한다. 6종 taxonomy는 초기 view이며 stable type ID, schema version, registry 및 explicit entity 승격으로 확장한다. asset revision과 schema version은 독립이다. 이전 명세의 typed content 및 primary kind는 이 registry 계약으로 해석한다.
+
+## 11. 개념 진화 및 승인
+[Concept Evolution 상세 계약](concept-evolution.md)을 추가 도메인 기준으로 적용한다. ConceptDefinition, EvolutionProposal, EvolutionDecision, MigrationRun을 별도 관리하고, type/schema/relationship/policy/view registry는 논리적 책임으로 분리한다. I11: 의미 변경은 유효한 사용자 승인 및 plan/revision 검증 없이 활성화 금지. I12: 불명확한 재분류 및 미검증 migration은 현재 정본을 덮어쓰지 않는다.

@@ -9,3 +9,5 @@
 - 공개 저장소에 개인 기록, 실제 세션, 자격 증명을 추가하지 않는다. 테스트는 합성 데이터로 한다.
 - 작업 완료 시 변경 내용, 테스트 실행 여부 및 결과, 블로커, 다음 작업을 progress에 기록한다. 미실행 테스트를 통과로 표시하지 않는다.
 - 모든 단위 작업은 dev에 직접 커밋/push한다. 기존 dev 커밋을 보존하고 force-push하지 않는다. 작업별 PR을 만들지 않는다. 큰 업데이트의 dev 테스트가 완료된 뒤 main으로 통합하는 PR만 생성한다. Release는 main에 한정한다.
+
+- v2 backend는 Python(ADR-0004), 기존 Node는 레거시. Concept Evolution의 의미 변경은 사용자 승인 및 plan/revision 검증 없이 활성화 금지. Phase 1은 phase1-backlog.md를 따른다.

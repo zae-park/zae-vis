@@ -1,6 +1,6 @@
 # 개발 상태 및 의사결정
 
-2026-11-29 | Phase 0 진행 중 | 기준 커밋 522c9305afd26e16b9fafe48eef1e5a8a9e125fa
+2026-11-29 | Phase 0 설계 종료 / Phase 1 준비 | 기준 커밋 522c9305afd26e16b9fafe48eef1e5a8a9e125fa
 
 ## 확정 방향
 - D001: 지식 및 작업 상태 자산화, 자동관리, 에이전트 간 공유 및 인계가 제품 목표.
@@ -22,7 +22,7 @@
 - [ ] ChatGPT 연동: 공식 문서 확인 및 GitHub 명시적 read/write 실측 완료; 직접 zae-vis 연동 미완료
 - [ ] 저장소/스택: SQLite 기초 실험 3/3 통과(Node 22), ADR 초안; Node 24 CI 및 최종 스택 선택 미완료
 - [ ] 데이터 보호/전환 테스트 계획과 화면 명세 확정
-- [ ] Phase 0 종료 검토
+- [x] Phase 0 설계 종료 검토 (미실측 항목은 phase0-exit.md 참조)
 
 ## 다음 행동
 1. 현재 CI의 기준 커밋 결과와 이 문서 PR의 CI를 확인한다. 기존 실패는 기록하고 v2의 요구에 맞는 테스트 경계를 정한다.
@@ -52,3 +52,9 @@
 - ADR-0002: Knowledge Lifecycle과 schema/domain evolution 분리, stable core + typed registry + explicit entity promotion, versioned migration.
 - ADR-0003: Node 24/TypeScript, SQLite single service, Flutter 우선 기준안. 별도 경쟁 스택 PoC/운영 호스팅 미검증.
 - Phase 1 backlog 분해 완료. Phase 0 남은 실제 검증: manual package/legacy import fixtures, custom MCP account/endpoint capability, UI prototype; 외부 제약은 별도로 기록. 이번 변경은 설계 문서이며 실제 UI/registry 구현 없음.
+
+## Phase 0 종료 (2026-11-29)
+- D008 사용자 확정: Python 백엔드. ADR-0004가 ADR-0003의 백엔드 선택을 대체.
+- D009 사용자 확정: 의미 변화는 AI 제안 + 이해하기 쉬운 자연어 질문 + 사용자 승인, 별도 Evolution Center. Concept Evolution 상세 계약 반영.
+- 이전 dev 53881e6e push CI 46179271606 success 확인. Python 3.13.5 격리 환경 합성 spike pytest 3/3 통과. 신규 CI 미확인.
+- Phase 0 설계 종료. 직접 MCP, 실제 legacy migration, UI PoC, Python production CI 등 미실측 항목은 phase0-exit.md 및 Phase 1 backlog로 이관. 다음 행동 P1-01 Python skeleton 및 CI. main 변경/신규 PR 없음.
