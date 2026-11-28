@@ -45,3 +45,6 @@ Handoff: offered → accepted / rejected / expired. 인계 수락 시 ownership�
 
 ## 5. 평가
 LLM/RAG 없이도 지식 및 상태의 CRUD, 변경 이력, 권한, 충돌 방지가 동작해야 한다. 검색을 꺼도 scope에 적용되는 승인된 규칙과 활성 task 상태가 조회되어야 한다.
+
+## 상세 명세
+[domain-spec.md](domain-spec.md)는 위 개념의 상세 계약이다. Working은 task/checkpoint/handoff view, Knowledge Base는 artifact/reference view로 구현하고 현재 상태나 문서를 generic asset에 중복 저장하지 않는다. 충돌 시 상세 명세를 우선 검토한다.

@@ -31,3 +31,9 @@
 ## Phase 0 실험 및 ADR
 - [클라이언트 연동 검증 매트릭스](capabilities.md)
 - [저장소/스택 비교 및 SQLite 실험](adr/0001-storage-stack.md)
+
+## 상세 설계 v0.1
+- [도메인 상세 명세 및 예시](domain-spec.md)
+- [공통 인터페이스 계약](interface-contract.md)
+- [프론트 화면 명세](frontend-spec.md)
+- [데이터 보호 및 전환 계획](data-safety.md)

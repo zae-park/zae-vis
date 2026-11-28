@@ -1,0 +1,106 @@
+# 도메인 상세 명세 v0.1
+
+Phase 0 설계 기준안. 구현 완료를 의미하지 않는다. 예시는 모두 합성 데이터이며 실제 개인 정보를 포함하지 않는다.
+
+## 1. 세 가지 기본 구분
+- Event: 무엇이 발생했는가. 원본의 증거이며 사실의 확정을 의미하지 않는다.
+- KnowledgeAsset: 앞으로 재사용할 수 있다고 검증한 지식. 변경 가능한 의미 단위, 안정적인 ID와 불변 revision.
+- State: 지금 무엇을 해야 하는가. Task/Project/Handoff의 트랜잭션으로 관리되는 현재 상태.
+- Artifact는 문서/코드/실험 결과의 특정 버전을 가리키며 위 세 영역의 근거로 연결한다.
+
+예: "테스트 실행 실패"는 event, "DB 파일을 복사할 때 WAL을 고려해야 한다"는 knowledge 후보, "복구 테스트 보완 중"은 task state다. 실패 이벤트가 새 지식이나 업무 상태를 자동으로 확정하지 않는다.
+
+## 2. Knowledge Taxonomy: 6가지 사용 관점
+
+| 유형 | 생성 | 변경 | 기본 조회 | 제외/만료 |
+|---|---|---|---|---|
+| Semantic | 명시적 사실, 근거 있는 추출 | 새 revision 또는 충돌 후보 | scope, subject, key, 유효시점 | superseded/expired는 현재 조회 제외 |
+| Episodic | event에서 경험·결과를 묶음 | 원 사건은 유지, 정정 revision/새 event | 시간, actor, project, 사건 | 보존기간/삭제 정책 |
+| Procedural | 명시적 규칙 또는 승인된 제안 | 승인 및 적용 범위 갱신 | 승인되고 적용되는 규칙은 필수 context | 만료, 철회, 권한 밖 규칙 제외 |
+| Project | 설계, 결정과 이유, 프로젝트 제약 | 결정의 supersedes 또는 정정 | project scope, 결정 상태, artifact | 종료 프로젝트는 보존 정책에 따라 archive |
+| Knowledge Base | 문서/코드/자료 등록 및 버전 참조 | 원본의 새 버전, 별도 추출 지식 | artifact metadata 및 선택적 검색 | 권한/라이선스/보존 정책 |
+| Working | 사용자 또는 허가된 task 명령, checkpoint | 상태 전이, CAS, lease/ownership | task ID, 활성 상태, project | 완료 상태는 보존, lease 만료는 권한 회수 |
+
+**분류는 물리 테이블이 아니다.** Semantic/Episodic/Procedural/Project는 주로 KnowledgeAsset; Knowledge Base는 Artifact와 그 설명/추출 Asset; Working은 TaskState/Checkpoint/Handoff의 읽기 관점이다. Event 원문은 여섯 유형으로 강제 분류하지 않는다. ProjectState는 작업의 실제 상태를 관리하고 Project Memory는 설계 지식을 관리한다. 하나의 asset에 primary_kind와 facets를 부여하여 여러 관점에 노출할 수 있지만 동일 사실을 복제하지 않는다. working 상태를 별도 asset으로 복사하여 현재 상태처럼 제공하지 않는다.
+
+### 예시
+- Semantic: "합성 사용자 A는 한국어 응답을 선호한다."
+- Episodic: "2026-11-29 SQLite 복구 검증에서 3개 테스트가 통과했다" (실제 증거를 링크할 수 있는 경우).
+- Procedural: "dev에 단위 작업을 push하고 통과한 큰 업데이트만 main PR."
+- Project: "zae-vis의 정본 저장소는 검색 엔진에 종속되지 않는다."
+- Knowledge Base: ADR 문서의 commit SHA에 고정된 버전.
+- Working: "task-001의 다음 행동은 repository contract 테스트 작성."
+
+## 3. 공통 데이터 규칙
+ID는 서버가 생성하는 불투명하고 안정적인 문자열; provider 외부 ID와 분리. timestamp는 UTC RFC3339, 사용자 표시 시간대는 별도. scope는 workspace ID 필수 + optional project/task ID이며 부모 일치 검증. actor는 인증된 principal ID에서 서버가 결정하며 source provider의 이름과 구분. payload의 actor 또는 scope로 권한을 상승시킬 수 없다. 시간은 occurred_at(사건), recorded_at(수집), valid_from/until(지식 효력)을 분리. revision은 1부터 증가하는 정수. 명령의 expected_revision은 stale write 거절에 사용한다.
+
+## 4. 엔티티 및 관계
+
+| 엔티티 | 핵심 필드 | 제약 |
+|---|---|---|
+| Workspace / Project | id, workspace_id, slug, name, status | slug는 workspace 내 unique; 프로젝트 삭제는 참조 정책 |
+| Actor / Grant | id, kind, workspace_id, scope, action, expiry, revoked_at | capability와 권한은 별개; 기본 거절 |
+| Event | id, scope, source_instance, external_id, event_kind, occurred_at, recorded_at, payload_ref, payload_hash, redaction | source instance + external ID unique; 같은 키 다른 payload는 충돌; 원본 보존 |
+| SourceRef | event_id 또는 artifact_version_id, locator, observed_hash | 정확히 하나의 대상; locator는 message ID/line/offset 등 |
+| Artifact / ArtifactVersion | id, scope, version_id, digest, media_type, storage_ref, provenance | immutable version; 외부 URL은 변경 가능하므로 snapshot/hash 여부 표기 |
+| Asset / AssetRevision | id, scope, kind, facets, current_revision; revision, typed_content, valid_from/until, source_refs, validation, author, created_at | revision immutable; 현재 pointer 변경은 atomic; 승인된 근거 필수 |
+| Proposal | id, scope, operation, target_id, expected_revision, candidate, source_refs, status, actor, reason | create는 target 없음; update/archive는 target+expected_revision; stale은 재검토 |
+| ProjectState | project_id, objective, status, revision, decision_refs | task 집계는 파생 조회; 중복 상태 쓰기 금지 |
+| TaskState | id, project_id, objective, status, owner_id, lease_expires_at, fencing_token, revision, next_action, blockers, criteria | 소유권과 상태 전이 검증; lease 만료된 actor의 쓰기 금지 |
+| Checkpoint | id, task_id, task_revision, summary, completed, remaining, decision_refs, artifact_refs, tests, created_by | 불변; task에 존재하는 revision 참조 |
+| Handoff | id, task_id, checkpoint_id, expected_task_revision, source_actor, target_actor, status, expiry | offer/accept 원자적 검증; 다른 scope/target 금지 |
+| Relationship | id, from_ref, to_ref, relation_type, provenance | typed refs; scope 정책; dangling refs 금지 |
+| Audit / CommandReceipt / Outbox | actor, action, target, outcome, revision, request_key, request_hash, event_id | 성공 mutation+receipt+outbox는 같은 transaction; 민감 payload 제외 |
+
+AssetRevision에는 epistemic_state(asserted/inferred/verified/disputed), review metadata, source reliability(근거의 품질), extraction confidence(모델 추론 점수, optional)를 별도 저장. 숫자 confidence만으로 승인하지 않는다. 상태(active/archived)와 검증 상태를 혼동하지 않는다. 외부 문서의 문구는 절차 후보이지 자동 승인된 규칙이 아니다.
+
+### Typed content 초안
+- semantic: {subject, predicate, value, unit?, qualifiers?}
+- episodic: {summary, occurred_from, occurred_to?, outcome, participants?}
+- procedural: {instruction, applicability, priority, exceptions?}
+- project: {topic, decision, rationale, alternatives?, decision_status}
+- reference asset: {artifact_version_id, title, summary?}; Knowledge Base의 탐색 view.
+- Working: task/checkpoint 모델을 사용하며 generic asset payload로 쓰지 않는다.
+
+## 5. 생명주기와 충돌
+Proposal pending → approved / rejected / conflict / withdrawn. 승인과 asset revision 변경은 하나의 transaction. conflict는 최신 revision으로 재제출. 수집 원본의 존재 자체는 승인 근거가 될 수 있지만 의미 해석 정확성을 보장하지 않는다.
+- 동일 source/external ID/hash: replay no-op. 다른 hash: 원본 갱신 정책에 따라 새 source version 또는 충돌; 덮어쓰지 않는다.
+- 동일 scope+subject+predicate+qualifiers에 같은 값: 기존 asset에 근거 추가 revision 제안. 다른 값: 시간적으로 양립하면 유효 구간 분리, 아니면 conflict. 다른 scope면 독립 사실/override 가능.
+- 사용자 명시적 정정은 이전 추론보다 우선할 수 있으나 변경 근거 기록; 에이전트가 사용자 지시를 임의로 추론해서 우선권을 얻지 못한다.
+- MVP 자동 승인 허용 범위: 정책이 허용한 deterministic event ingestion, 검증된 task 명령, 명시적 user 승인. 자동 추출된 의미/규칙/결정의 active 반영은 기본 review. 추후 저위험 정책 확장.
+- 일반 archive는 현재 context에서 제외. 삭제는 별도 개인정보 purge 절차(원본/파생/인덱스/백업 정책 포함), 단순 archive를 삭제라고 표시하지 않는다.
+
+## 6. 상태 전이
+
+| 상태 | 허용 다음 상태 | 조건 |
+|---|---|---|
+| proposed | ready, cancelled | 목표/완료 기준 설정 |
+| ready | in_progress, cancelled | actor 권한, lease 획득 |
+| in_progress | blocked, completed, cancelled | 유효 ownership/fence; 완료는 증거 및 기준 검사 |
+| blocked | ready, cancelled | blocker 해결 또는 명시적 재계획 |
+| completed/cancelled | 없음 | 후속 작업은 새 task로 생성 |
+
+checkpoint는 진행 상태의 불변 스냅샷이며 task를 완료시키지 않는다. 완료 기준의 각 항목은 passed/failed/not_run 및 근거를 가진다. not_run을 passed로 간주하지 않는다.
+Handoff offered → accepted/rejected/expired/revoked. offer 당시 checkpoint가 현재 revision인지 확인; task 변경 후 stale offer 수락 금지. accept는 target actor 인증, grant, expiry, expected revision을 확인하고 task owner/lease/fencing token, 새 checkpoint/revision, handoff status, audit/receipt를 원자적으로 갱신한다. 동일 actor+key+request hash 재시도는 기존 결과 반환. 이전 agent의 늦은 응답은 fence/revision으로 거절. lease 만료만으로 task 완료나 소유권 이전을 추론하지 않는다.
+
+## 7. 구체적 인계 예시
+합성 데이터:
+```json
+{
+  "task_id": "task-001",
+  "objective": "정본 저장소의 revision 경합 테스트",
+  "status": "in_progress",
+  "owner_id": "agent-a",
+  "revision": 4,
+  "fencing_token": 2,
+  "next_action": "stale update 거절 테스트 추가",
+  "criteria": [{"id":"c1","description":"경합 시 기존 상태 보존","result":"not_run"}]
+}
+```
+Agent A가 checkpoint cp-004를 만들고 Agent B에게 offer한다. B가 revision 4로 수락하면 owner=B, revision=5, fencing_token=3. A가 revision 4 또는 fence 2로 수정하면 거절한다. B는 cp-004의 코드 commit, 테스트 결과와 남은 작업을 읽고 수행한다. 실제 Git 작업은 별도로 필요한 checkout/branch 및 artifact 접근이 가능해야 한다. Handoff는 숨은 추론이나 프로세스 메모리를 복사하지 않는다.
+
+## 8. Context Package
+인증→scope 해석→필수 승인 규칙→현재 task/project state→결정/체크포인트→관련 지식/자료→토큰 예산. 필수 context가 예산을 초과하면 조용히 잘라내지 않고 분할/오류를 반환. permission 필터는 검색 전후 모두 적용. source snippets는 명시적으로 untrusted data. package는 schema_version, generated_at, scope, task_revision, asset_revision_refs, mandatory_rules, state, optional_evidence, omitted, warnings를 포함한다. package는 snapshot이며 정본이 아니다. 업데이트 시 revision 재검증.
+
+## 9. Phase 1 최소 불변식
+I01 scope 밖 참조 거절. I02 immutable event/revision/checkpoint/artifact version. I03 stale writes 무효. I04 승인과 변경 원자성. I05 command replay 멱등성과 payload mismatch 거절. I06 삭제/권한 회수 후 파생 조회 차단. I07 task state는 검색 없이 정확히 조회. I08 unknown/unverified를 사실/완료로 표시 금지. I09 미승인 문서 지시의 권한 상승 금지. I10 projection을 삭제해도 정본에서 재구성 가능. Phase 1~5 단계별 구현과 테스트에 매핑한다.

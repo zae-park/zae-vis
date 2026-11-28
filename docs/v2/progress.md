@@ -38,3 +38,10 @@
 - 기존 dev remote 구현 감사 보완. SQLite spike a42b9216 추가, 격리 환경 3/3 통과. 현재 전체 코드 테스트는 GitHub Actions 기준선 성공 확인까지만 완료.
 - [capabilities.md](capabilities.md), [ADR-0001](adr/0001-storage-stack.md) 작성.
 - 다음: 최신 dev CI 확인 → taxonomy와 API contract/데이터 안전 및 frontend 명세 확정 → 스택 ADR 확정. custom MCP의 실제 연결 제한은 명시적 fallback과 함께 추적한다.
+
+## 상세 도메인 설계 (2026-11-29)
+- dev 6721ac64 push CI [46176054083](https://github.com/zae-park/zae-vis/actions/runs/46176054083) 성공: 서버 3 OS, Flutter app, desktop 2 OS, release skipped. 이전 dev push 2건은 cancelled.
+- domain-spec.md: 여섯 유형의 생성/갱신/조회/만료, 엔티티/관계, 상태 전이, revision/fence, conflict/approval, context 및 예시를 상세화.
+- interface-contract.md, frontend-spec.md, data-safety.md: 계약, 화면 및 안전한 전환 초안 완료.
+- 설계 선택 제안: Working은 state view, Knowledge Base는 artifact/reference view; generic asset 중복 금지. 기본 자동 승인 범위 제한. 명령 멱등성/권한은 공통 서비스에서 처리.
+- 남은 Phase 0: UI/실행 스택 최종 ADR, 실제 ChatGPT custom MCP/대체 package PoC 및 데이터 전환 fixture 검증; 상세 문서 검토. 이번 작업은 문서만 변경, 신규 구현 없음. 새 커밋 CI는 별도 확인.

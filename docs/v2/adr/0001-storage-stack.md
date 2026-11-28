@@ -27,3 +27,6 @@ server/test/v2-storage-spike.test.ts. 합성 데이터만 사용하는 disposabl
 
 ## 권장 방향
 MVP는 TypeScript + SQLite + 단일 authoritative service를 우선 검토하고, repository 계약으로 저장 구현을 분리한다. 외부 기기/에이전트 접근은 동일 API를 통해 가능하게 한다. PostgreSQL은 서비스 replica 또는 실제 write contention/운영 요구가 확인될 때 전환 검토. 초기 로컬 개발 및 별도 상시 서버 배치는 양립 가능하다. 프론트 기술과 최종 ADR 승인은 추가 PoC 이후 결정한다.
+
+## CI 검증 업데이트
+2026-11-29: dev 6721ac64의 push CI run 46176054083 success 확인. Node 24 서버 3 OS, Flutter app 및 macOS/Windows desktop 성공, release job은 skipped. 해당 CI에는 storage spike가 포함된다. 이전 두 커밋의 run은 취소됨. PostgreSQL 비교 및 최종 UI/스택 선택은 여전히 미완료.
