@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -7,10 +8,14 @@ import '../widgets/common.dart';
 /// The web app opened from another device (server remote access, server/src/remote.ts):
 /// asks for the access token once, then shows [child]. On this machine, or against a server
 /// without remote access (no `/api/auth`), it shows [child] right away.
+///
+/// Only a browser can be on another device, so [check] defaults to the web build; elsewhere
+/// (the desktop app, widget tests) the child shows at once, with no request.
 class LoginGate extends StatefulWidget {
-  const LoginGate({super.key, required this.api, required this.child});
+  const LoginGate({super.key, required this.api, required this.child, this.check = kIsWeb});
   final WorklogApi api;
   final Widget child;
+  final bool check;
 
   @override
   State<LoginGate> createState() => _LoginGateState();
@@ -25,6 +30,10 @@ class _LoginGateState extends State<LoginGate> {
   @override
   void initState() {
     super.initState();
+    if (!widget.check) {
+      _needed = false;
+      return;
+    }
     widget.api.authStatus().then((s) {
       if (mounted) setState(() => _needed = s.required && !s.ok);
     }, onError: (_) {

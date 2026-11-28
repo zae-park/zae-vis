@@ -15,7 +15,7 @@ Widget _app(WorklogApi api) => MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('ko'),
-      home: LoginGate(api: api, child: const Scaffold(body: Center(child: Text('홈 화면')))),
+      home: LoginGate(api: api, check: true, child: const Scaffold(body: Center(child: Text('홈 화면')))),
     );
 
 void main() {
@@ -59,5 +59,16 @@ void main() {
       expect(find.text('홈 화면'), findsOneWidget);
       expect(find.text('접속 토큰'), findsNothing);
     }
+  });
+
+  testWidgets('outside a browser there is nothing to check: no request, the app at once', (tester) async {
+    var calls = 0;
+    final api = WorklogApi(baseUrl: 'http://zv.test', client: MockClient((req) async {
+      calls++;
+      return _json({'required': true, 'ok': false});
+    }));
+    await tester.pumpWidget(MaterialApp(home: LoginGate(api: api, child: const Text('홈 화면'))));
+    expect(find.text('홈 화면'), findsOneWidget, reason: 'the first frame, no spinner');
+    expect(calls, 0);
   });
 }
