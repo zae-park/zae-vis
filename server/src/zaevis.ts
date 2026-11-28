@@ -82,6 +82,7 @@ ${B("관리")}
   zaevis ext install diarize   화자 구분 모델 (whisperX 설치에 포함, 계정 없이 sherpa-onnx, 약 33MB)
   zaevis ext install kiwi      한국어 형태소 분석기 설치 — 활용형(인증서를)도 키워드 검색 (<상태 폴더>/ext/kiwi, 약 130MB)
   zaevis ext install <cli>     외부 소스 CLI 설치 (slacrawl·notcrawl·mailcrawl… → <상태 폴더>/ext/npm, rclone·hister → brew)
+  zaevis remote [on|off|token|host add <이름>]  다른 기기의 브라우저에서 쓰기 (토큰 로그인, docs/remote.md)
   zaevis doctor               필요한 도구 점검`);
 }
 
@@ -567,7 +568,7 @@ async function main(argv: string[]): Promise<void> {
       needNode();
       process.exitCode = await child("cli.ts", [cmd, ...rest]);
       return;
-    case "sources": case "schedule": case "ingest": case "redact":
+    case "sources": case "schedule": case "ingest": case "redact": case "remote":
       needNode();
       process.exitCode = await child("cli.ts", [cmd, ...rest]);
       return;

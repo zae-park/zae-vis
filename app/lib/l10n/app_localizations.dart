@@ -2576,6 +2576,30 @@ abstract class AppLocalizations {
   /// **'창을 열지 않아도 검색·웹 앱·명령줄을 쓸 수 있게, Windows에 로그인할 때 zaevis 서버를 띄워 둡니다.'**
   String get settingsStartAtLoginHint;
 
+  /// No description provided for @loginTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 기기에서 zaevis 쓰기'**
+  String get loginTitle;
+
+  /// No description provided for @loginHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'zaevis가 도는 컴퓨터에서 'zaevis remote token'으로 받은 접속 토큰을 넣으세요. 이 브라우저는 30일 동안 기억합니다.'**
+  String get loginHint;
+
+  /// No description provided for @loginTokenLabel.
+  ///
+  /// In ko, this message translates to:
+  /// **'접속 토큰'**
+  String get loginTokenLabel;
+
+  /// No description provided for @loginButton.
+  ///
+  /// In ko, this message translates to:
+  /// **'로그인'**
+  String get loginButton;
+
   /// No description provided for @settingsSystemNotifications.
   ///
   /// In ko, this message translates to:

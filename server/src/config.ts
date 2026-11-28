@@ -9,6 +9,7 @@ import { normalizeAgentOrder, normalizeAgentSkip, DEFAULT_AGENT_ORDER } from "./
 import { normalizeReportsSetting, type ReportsSetting, type ReportsState } from "./reports.ts";
 import type { AgentId } from "./digest.ts";
 import { tr } from "./i18n.ts";
+import { normalizeRemote, type RemoteSetting } from "./remote.ts";
 
 export const stateDir = (): string => process.env.ZAEVIS_HOME ?? join(homedir(), ".zaevis");
 
@@ -34,6 +35,7 @@ export type AppConfig = {
   localEmbedding: boolean; // keep a local `minsync serve` embedding daemon for semantic search (default on)
   notifications: boolean; // OS notifications for digest / collect / transcription results (default on)
   startAtLogin: boolean; // Windows: start the server when the user signs in (HKCU Run, see schedule.ts); default off
+  remote: RemoteSetting; // browser access from other devices (remote.ts, docs/remote.md); off by default
   speakers: boolean; // label who spoke in transcripts after the text is saved (default on, see diarize.ts)
   transcribeSpeed: "quiet" | "fast"; // whisperX CPU use: 4 threads (default) or every core (transcribe.ts)
   hotkey: string; // global quick-capture hotkey, e.g. "meta+shift+space"; "" = the platform default
@@ -92,6 +94,7 @@ export function loadConfig(): AppConfig {
     localEmbedding: fc.localEmbedding !== false,
     notifications: fc.notifications !== false,
     startAtLogin: fc.startAtLogin === true,
+    remote: normalizeRemote(fc.remote),
     speakers: fc.speakers !== false,
     transcribeSpeed: fc.transcribeSpeed === "fast" ? "fast" : "quiet",
     hotkey: typeof fc.hotkey === "string" ? fc.hotkey : "",
@@ -201,7 +204,7 @@ export function normalizeAppearance(raw: unknown): Appearance {
 }
 
 /** Update top-level settings in ~/.zaevis/config.json (dailyAt, indexOnInject, …). */
-export function saveAppSettings(patch: Partial<Pick<AppConfig, "dailyAt" | "indexOnInject" | "localEmbedding" | "notifications" | "startAtLogin" | "speakers" | "transcribeSpeed" | "hotkey" | "appearance" | "language" | "transcribeLanguage" | "rerank" | "digest" | "reports" | "memoryPaths">>): void {
+export function saveAppSettings(patch: Partial<Pick<AppConfig, "dailyAt" | "indexOnInject" | "localEmbedding" | "notifications" | "startAtLogin" | "remote" | "speakers" | "transcribeSpeed" | "hotkey" | "appearance" | "language" | "transcribeLanguage" | "rerank" | "digest" | "reports" | "memoryPaths">>): void {
   const file = join(stateDir(), "config.json");
   writeJson(file, { ...readJson<Record<string, unknown>>(file, {}), ...patch });
 }

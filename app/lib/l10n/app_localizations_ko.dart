@@ -1449,6 +1449,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsStartAtLoginHint => '창을 열지 않아도 검색·웹 앱·명령줄을 쓸 수 있게, Windows에 로그인할 때 zaevis 서버를 띄워 둡니다.';
 
   @override
+  String get loginTitle => '이 기기에서 zaevis 쓰기';
+
+  @override
+  String get loginHint => 'zaevis가 도는 컴퓨터에서 \'zaevis remote token\'으로 받은 접속 토큰을 넣으세요. 이 브라우저는 30일 동안 기억합니다.';
+
+  @override
+  String get loginTokenLabel => '접속 토큰';
+
+  @override
+  String get loginButton => '로그인';
+
+  @override
   String get settingsSystemNotifications => '시스템 알림';
 
   @override
