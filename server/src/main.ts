@@ -32,6 +32,7 @@ import { TranscribeQueue, venvPython, whisperxBin } from "./transcribe.ts";
 import { diarizerStatus, ensureDiarizer } from "./diarize.ts";
 import { TokenizerGate } from "./kiwi.ts";
 import { Worklog } from "./worklog.ts";
+import { bindAddress, remoteToken } from "./remote.ts";
 
 let cfg = loadConfig();
 if (!existsSync(cfg.worklogDir)) {
@@ -114,6 +115,8 @@ const speakerPython = (custom?: string): string | null => {
 };
 
 const server = createApp({
+  // config is re-read on settings changes; the listen address needs a restart (`zaevis remote` says so)
+  remote: { setting: () => cfg.remote, token: remoteToken },
   worklog: new Worklog(cfg.worklogDir),
   search,
   indexedFile: (path) => readIndexedFile(path, indexRoots(cfg)),
@@ -404,12 +407,17 @@ const server = createApp({
   },
 });
 
-server.listen(cfg.port, "127.0.0.1", () => {
+const host = bindAddress(cfg.remote);
+server.listen(cfg.port, host, () => {
   // Windows launches us via `cmd /c start`, so the parent never sees our pid — write it here.
   try {
     writeFileSync(join(stateDir(), "server.pid"), String(process.pid));
   } catch {}
-  console.log(`zaevis server  http://127.0.0.1:${cfg.port}`);
+  console.log(`zaevis server  http://${host}:${cfg.port}`);
+  if (cfg.remote.enabled) {
+    console.log(`  remote  : on — hosts ${cfg.remote.hosts.join(", ") || "(none listed)"}, bind ${cfg.remote.bind}${remoteToken() ? "" : " — NO TOKEN: run 'zaevis remote token'"}`);
+    if (cfg.remote.bind === "all") console.log("  remote  : listening on every interface over plain http — prefer a tunnel with HTTPS (docs/remote.md)");
+  }
   console.log(`  worklog : ${cfg.worklogDir}`);
   console.log(`  autorag : ${cfg.autoragConfig}`);
   console.log(`  web app : ${existsSync(join(cfg.webDir, "index.html")) ? cfg.webDir : "(not built — run: zaevis run web)"}`);

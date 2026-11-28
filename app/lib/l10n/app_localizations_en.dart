@@ -1602,6 +1602,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsNotifications => 'Notifications';
 
   @override
+  String get loginTitle => 'Use zaevis on this device';
+
+  @override
+  String get loginHint => 'Enter the access token from \'zaevis remote token\' on the computer that runs zaevis. This browser stays signed in for 30 days.';
+
+  @override
+  String get loginTokenLabel => 'Access token';
+
+  @override
+  String get loginButton => 'Sign in';
+
+  @override
   String get settingsSystemNotifications => 'System notifications';
 
   @override

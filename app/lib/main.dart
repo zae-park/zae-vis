@@ -8,6 +8,7 @@ import 'l10n/l10n.dart';
 import 'screens/collect_screen.dart';
 import 'screens/index_sheet.dart';
 import 'screens/launch_screen.dart';
+import 'screens/login_gate.dart';
 import 'screens/memory_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/projects_screen.dart' show openProject;
@@ -72,7 +73,7 @@ class _ZaevisAppState extends State<ZaevisApp> {
           );
         },
         home: widget.backend == null
-            ? LaunchGate(api: widget.api, enabled: false, child: HomeShell(api: widget.api, recorder: widget.recorder, desktopIntegration: widget.desktopIntegration, prefs: _prefs))
+            ? LoginGate(api: widget.api, child: LaunchGate(api: widget.api, enabled: false, child: HomeShell(api: widget.api, recorder: widget.recorder, desktopIntegration: widget.desktopIntegration, prefs: _prefs)))
             : _BootGate(api: widget.api, backend: widget.backend!, recorder: widget.recorder, desktopIntegration: widget.desktopIntegration, prefs: _prefs),
       ),
     );

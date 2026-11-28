@@ -34,6 +34,14 @@ class ApiException implements Exception {
   String toString() => status == 0 ? message : '$message ($status)';
 }
 
+/// GET /api/auth: whether this browser must sign in (server remote access) and whether it has.
+class AuthStatus {
+  const AuthStatus({required this.required, required this.ok});
+  factory AuthStatus.fromJson(Json j) => AuthStatus(required: j['required'] == true, ok: j['ok'] != false);
+  final bool required;
+  final bool ok;
+}
+
 class WorklogApi {
   WorklogApi({String? baseUrl, http.Client? client})
       : baseUrl = baseUrl ?? defaultBaseUrl(),
@@ -502,6 +510,13 @@ class WorklogApi {
       _str((await _send('POST', '/reports/run', {'kind': kind, if (period != null) 'period': period}))['period']);
 
   Future<AppSettings> settings() async => AppSettings.fromJson(await _get('/settings'));
+
+  Future<AuthStatus> authStatus() async => AuthStatus.fromJson(await _get('/auth'));
+
+  /// Signs this browser in with the access token (`zaevis remote token`); the server sets a cookie.
+  Future<void> login(String token) async {
+    await _send('POST', '/login', {'token': token});
+  }
 
   Future<AppSettings> updateSettings({String? dailyAt, bool? indexOnInject, bool? localEmbedding, bool? notifications, bool? speakers, String? transcribeSpeed, String? hotkey, List<String>? memoryPaths, Map<String, Object>? appearance, String? language, String? transcribeLanguage}) async =>
       AppSettings.fromJson(

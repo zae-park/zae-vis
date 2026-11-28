@@ -14,6 +14,7 @@ import { contentDisposition } from "./files.ts";
 import { normalizeAppearance, normalizeLanguage, type Appearance } from "./config.ts";
 import { cleanSpeakerName, renameSpeakers, transcriptSpeakers } from "./diarize.ts";
 import { freePath, safeStem, type Worklog } from "./worklog.ts";
+import { checkLogin, clearCookie, clientKey, fromElsewhere, gate, hostAllowed, LoginLimiter, originAllowed, sessionCookie, type RemoteSetting } from "./remote.ts";
 
 export type CollectReportLike = Array<{ name: string; ok: boolean; days: string[]; note?: string; error?: string }>;
 
@@ -30,6 +31,8 @@ export type AppOptions = {
   worklog: Worklog;
   search: SearchBackend;
   webDir?: string | null; // built Flutter web app (app/build/web), served at "/"
+  /** Browser access from other devices (remote.ts). Absent = local only. */
+  remote?: { setting(): RemoteSetting; token(): string | null };
   /** Optional features; absent in minimal tests. */
   sources?: {
     list(): unknown[];
@@ -370,8 +373,12 @@ export function createApp(opts: AppOptions): Server {
       });
   }
 
+  const remote = opts.remote ?? { setting: (): RemoteSetting => ({ enabled: false, hosts: [], bind: "loopback" }), token: () => null };
+  const logins = new LoginLimiter();
+
   return createServer(async (req, res) => {
     const origin = req.headers.origin;
+    const rs = remote.setting();
     if (origin && LOCAL_ORIGIN.test(origin)) {
       res.setHeader("access-control-allow-origin", origin);
       res.setHeader("vary", "origin");
@@ -379,9 +386,10 @@ export function createApp(opts: AppOptions): Server {
       res.setHeader("access-control-allow-methods", "GET, POST, PUT, DELETE, OPTIONS");
     }
     // Only this machine may talk to the server: reject other sites (CSRF) and rebound host names.
-    if (!LOCAL_HOST.test(req.headers.host ?? "")) return send(res, 403, { error: "forbidden_host" });
+    // With remote access on, the listed host names are accepted too (remote.ts) — behind the token.
+    if (!hostAllowed(req.headers.host, rs)) return send(res, 403, { error: "forbidden_host" });
     if (req.method !== "GET" && req.method !== "OPTIONS") {
-      if (origin && !LOCAL_ORIGIN.test(origin)) return send(res, 403, { error: "forbidden_origin" });
+      if (origin && !originAllowed(origin, rs)) return send(res, 403, { error: "forbidden_origin" });
       if (req.headers["x-zaevis"] !== "1") return send(res, 403, { error: "missing_x_zaevis_header" });
     }
     if (req.method === "OPTIONS") {
@@ -392,6 +400,31 @@ export function createApp(opts: AppOptions): Server {
 
     const url = new URL(req.url ?? "/", "http://localhost");
     const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+
+    // ── remote access: sign-in, and the token gate for requests from other devices ──
+    if (url.pathname === "/api/auth" && req.method === "GET") {
+      const required = rs.enabled && fromElsewhere(req);
+      return send(res, 200, { required, ok: !required || gate(req, "/api/", rs, remote.token()) === "ok" });
+    }
+    if (url.pathname === "/api/login" && req.method === "POST") {
+      if (!rs.enabled) return send(res, 404, { error: "remote_off" });
+      const key = clientKey(req);
+      if (logins.blocked(key)) return send(res, 429, { error: "too_many_attempts", message: "잘못된 토큰을 여러 번 넣었습니다. 10분 뒤 다시 시도하세요." });
+      const token = remote.token();
+      const b = await readJson(req).catch(() => ({}) as Record<string, unknown>);
+      if (!checkLogin(b.token, token)) {
+        logins.fail(key);
+        return send(res, 401, { error: "bad_token", message: "토큰이 맞지 않습니다." });
+      }
+      logins.clear(key);
+      res.setHeader("set-cookie", sessionCookie(req, token!));
+      return send(res, 200, { ok: true });
+    }
+    if (url.pathname === "/api/logout" && req.method === "POST") {
+      res.setHeader("set-cookie", clearCookie(req));
+      return send(res, 200, { ok: true });
+    }
+    if (gate(req, url.pathname, rs, remote.token()) !== "ok") return send(res, 401, { error: "unauthorized", message: "이 기기에서 쓰려면 접속 토큰으로 로그인하세요." });
 
     try {
       if (parts[0] !== "api") {
