@@ -2564,6 +2564,18 @@ abstract class AppLocalizations {
   /// **'알림'**
   String get settingsNotifications;
 
+  /// No description provided for @settingsStartAtLogin.
+  ///
+  /// In ko, this message translates to:
+  /// **'로그인하면 서버 시작'**
+  String get settingsStartAtLogin;
+
+  /// No description provided for @settingsStartAtLoginHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'창을 열지 않아도 검색·웹 앱·명령줄을 쓸 수 있게, Windows에 로그인할 때 zaevis 서버를 띄워 둡니다.'**
+  String get settingsStartAtLoginHint;
+
   /// No description provided for @settingsSystemNotifications.
   ///
   /// In ko, this message translates to:

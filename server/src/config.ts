@@ -32,6 +32,7 @@ export type AppConfig = {
   indexOnInject: boolean; // re-index right after a log line / transcript is added
   localEmbedding: boolean; // keep a local `minsync serve` embedding daemon for semantic search (default on)
   notifications: boolean; // OS notifications for digest / collect / transcription results (default on)
+  startAtLogin: boolean; // Windows: start the server when the user signs in (HKCU Run, see schedule.ts); default off
   speakers: boolean; // label who spoke in transcripts after the text is saved (default on, see diarize.ts)
   transcribeSpeed: "quiet" | "fast"; // whisperX CPU use: 4 threads (default) or every core (transcribe.ts)
   hotkey: string; // global quick-capture hotkey, e.g. "meta+shift+space"; "" = the platform default
@@ -89,6 +90,7 @@ export function loadConfig(): AppConfig {
     indexOnInject: fc.indexOnInject === true,
     localEmbedding: fc.localEmbedding !== false,
     notifications: fc.notifications !== false,
+    startAtLogin: fc.startAtLogin === true,
     speakers: fc.speakers !== false,
     transcribeSpeed: fc.transcribeSpeed === "fast" ? "fast" : "quiet",
     hotkey: typeof fc.hotkey === "string" ? fc.hotkey : "",
@@ -198,7 +200,7 @@ export function normalizeAppearance(raw: unknown): Appearance {
 }
 
 /** Update top-level settings in ~/.zaevis/config.json (dailyAt, indexOnInject, …). */
-export function saveAppSettings(patch: Partial<Pick<AppConfig, "dailyAt" | "indexOnInject" | "localEmbedding" | "notifications" | "speakers" | "transcribeSpeed" | "hotkey" | "appearance" | "language" | "transcribeLanguage" | "rerank" | "digest" | "reports" | "memoryPaths">>): void {
+export function saveAppSettings(patch: Partial<Pick<AppConfig, "dailyAt" | "indexOnInject" | "localEmbedding" | "notifications" | "startAtLogin" | "speakers" | "transcribeSpeed" | "hotkey" | "appearance" | "language" | "transcribeLanguage" | "rerank" | "digest" | "reports" | "memoryPaths">>): void {
   const file = join(stateDir(), "config.json");
   writeJson(file, { ...readJson<Record<string, unknown>>(file, {}), ...patch });
 }
