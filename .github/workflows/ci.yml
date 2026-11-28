@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
 
@@ -100,7 +100,7 @@ jobs:
 
   # Every main push rebuilds installers for the pubspec version and replaces that Release.
   release-needed:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       needed: ${{ steps.check.outputs.needed }}
