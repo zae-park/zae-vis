@@ -45,7 +45,7 @@ export type AppOptions = {
   };
   settings?: {
     get(): Promise<Record<string, unknown>>;
-    update(patch: { dailyAt?: string; indexOnInject?: boolean; localEmbedding?: boolean; notifications?: boolean; speakers?: boolean; transcribeSpeed?: "quiet" | "fast"; hotkey?: string; appearance?: Appearance; language?: string; transcribeLanguage?: string; memoryPaths?: string[] }): Promise<Record<string, unknown>>;
+    update(patch: { dailyAt?: string; indexOnInject?: boolean; localEmbedding?: boolean; notifications?: boolean; startAtLogin?: boolean; speakers?: boolean; transcribeSpeed?: "quiet" | "fast"; hotkey?: string; appearance?: Appearance; language?: string; transcribeLanguage?: string; memoryPaths?: string[] }): Promise<Record<string, unknown>>;
     indexOnInject(): boolean;
   };
   /** Weekly digest: agents found on this machine and the run itself. */
@@ -967,11 +967,12 @@ export function createApp(opts: AppOptions): Server {
           if (arg) return notFound(res);
           if (!opts.settings) return notFound(res);
           const b = await readJson(req);
-          const patch: { dailyAt?: string; indexOnInject?: boolean; localEmbedding?: boolean; notifications?: boolean; speakers?: boolean; transcribeSpeed?: "quiet" | "fast"; hotkey?: string; appearance?: Appearance; language?: string; transcribeLanguage?: string; memoryPaths?: string[] } = {};
+          const patch: { dailyAt?: string; indexOnInject?: boolean; localEmbedding?: boolean; notifications?: boolean; startAtLogin?: boolean; speakers?: boolean; transcribeSpeed?: "quiet" | "fast"; hotkey?: string; appearance?: Appearance; language?: string; transcribeLanguage?: string; memoryPaths?: string[] } = {};
           if (typeof b.dailyAt === "string") patch.dailyAt = b.dailyAt;
           if (typeof b.indexOnInject === "boolean") patch.indexOnInject = b.indexOnInject;
           if (typeof b.localEmbedding === "boolean") patch.localEmbedding = b.localEmbedding;
           if (typeof b.notifications === "boolean") patch.notifications = b.notifications;
+          if (typeof b.startAtLogin === "boolean") patch.startAtLogin = b.startAtLogin;
           if (typeof b.speakers === "boolean") patch.speakers = b.speakers;
           if (b.transcribeSpeed === "quiet" || b.transcribeSpeed === "fast") patch.transcribeSpeed = b.transcribeSpeed;
           if (typeof b.hotkey === "string" && /^[a-z0-9+]{0,60}$/i.test(b.hotkey)) patch.hotkey = b.hotkey; // "meta+shift+space", "" = default

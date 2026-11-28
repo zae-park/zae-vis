@@ -98,6 +98,10 @@ void main() {
     expect(e.label, contains('Qwen/Qwen3-Embedding-0.6B'));
     expect(EmbeddingStatus.fromJson({'enabled': false, 'state': 'off'}).label, contains('키워드'));
     expect(AppSettings.fromJson({'dailyAt': '18:30'}).localEmbedding, isTrue);
+    // Windows sign-in server: off and hidden unless the server offers it
+    expect(AppSettings.fromJson({'dailyAt': '18:30'}).startAtLoginSupported, isFalse);
+    final login = AppSettings.fromJson({'dailyAt': '18:30', 'startAtLogin': {'enabled': true, 'supported': true}});
+    expect([login.startAtLogin, login.startAtLoginSupported], [true, true]);
     expect(AppSettings.fromJson({'dailyAt': '18:30', 'localEmbedding': false}).localEmbedding, isFalse);
     final r = AppSettings.fromJson({'dailyAt': '18:30', 'rerank': {'enabled': true, 'hasKey': true, 'keyHint': '9999', 'model': 'm', 'external': 'OpenRouter'}}).rerank!;
     expect(r.active, isTrue);

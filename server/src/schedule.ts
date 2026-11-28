@@ -10,7 +10,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { stateDir } from "./config.ts";
+import { loadConfig, stateDir } from "./config.ts";
 import { tr } from "./i18n.ts";
 
 const run = promisify(execFile);
@@ -82,7 +82,18 @@ function launchdPath(): string {
 
 const domain = () => `gui/${process.getuid?.() ?? 501}`;
 
-export type ScheduleStatus = { supported: boolean; installed: boolean; loaded: boolean; dailyAt: string | null; plist: string; hint?: string };
+export type ScheduleStatus = {
+  supported: boolean;
+  installed: boolean;
+  loaded: boolean;
+  dailyAt: string | null;
+  plist: string;
+  hint?: string;
+  /** Windows: the sign-in entry (HKCU Run) that catches up a missed day, like launchd's RunAtLoad. */
+  atLogin?: boolean;
+  /** Windows: that entry also starts the server, so search and the web app work without opening the app. */
+  startAtLogin?: boolean;
+};
 
 const WIN = process.platform === "win32";
 /** Windows: the Task Scheduler entry runs this script (env + log redirect can't go in /TR cleanly). */
@@ -90,19 +101,39 @@ export const winTaskScript = (): string => join(stateDir(), "daily.cmd");
 /** Windows: what we registered (schtasks' query output is localized, so we keep our own record). */
 const winRecord = (): string => join(stateDir(), "schedule.json");
 
-export function renderWinTask(opts: { bin: string; stateHome?: string; logFile: string }): string {
+/** Windows: what runs at sign-in (the HKCU Run entry starts it through its .vbs). */
+export const winLogonScript = (): string => join(stateDir(), "logon.cmd");
+/** The Run value name: the task label, so a test state folder gets its own entry too. */
+const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+
+export function renderWinTask(opts: { bin: string; stateHome?: string; logFile: string; startServer?: boolean }): string {
   const env = opts.stateHome ? `set "ZAEVIS_HOME=${opts.stateHome}"\r\n` : "";
-  return `@echo off\r\n${env}"${opts.bin}" daily --if-stale >> "${opts.logFile}" 2>&1\r\n`;
+  // `start` first: it returns once the server listens (it runs detached), then the catch-up collect
+  const server = opts.startServer ? `"${opts.bin}" start >> "${opts.logFile}" 2>&1\r\n` : "";
+  return `@echo off\r\n${env}${server}"${opts.bin}" daily --if-stale >> "${opts.logFile}" 2>&1\r\n`;
 }
+
+/**
+ * A .vbs that runs `script` with no window. Task Scheduler and the Run key start a .cmd in a
+ * console that flashes up on the desktop; `WScript.Shell.Run …, 0` keeps it hidden.
+ */
+export function renderWinHidden(script: string): string {
+  return `CreateObject("WScript.Shell").Run """${script.replace(/"/g, "")}""", 0, False\r\n`;
+}
+
+/** The command a task or the Run key starts: the hidden wrapper of `script`. */
+export const winHiddenCommand = (vbs: string): string => `wscript.exe //B //Nologo "${vbs}"`;
+const vbsFor = (cmd: string): string => cmd.replace(/\.cmd$/i, ".vbs");
 
 export async function scheduleStatus(dailyAtHint = "18:30"): Promise<ScheduleStatus> {
   if (WIN) {
     const plist = winTaskScript();
     const base = { plist, supported: true };
     if (!existsSync(winRecord())) return { ...base, installed: false, loaded: false, dailyAt: null };
-    const rec = JSON.parse(await readFile(winRecord(), "utf8")) as { dailyAt?: string };
+    const rec = JSON.parse(await readFile(winRecord(), "utf8")) as { dailyAt?: string; startAtLogin?: boolean };
     const loaded = await run("schtasks", ["/Query", "/TN", LABEL]).then(() => true, () => false);
-    return { ...base, installed: true, loaded, dailyAt: rec.dailyAt ?? null };
+    const atLogin = await run("reg", ["query", RUN_KEY, "/v", LABEL]).then(() => true, () => false);
+    return { ...base, installed: true, loaded, dailyAt: rec.dailyAt ?? null, atLogin, startAtLogin: atLogin && rec.startAtLogin === true };
   }
   const plist = plistPath();
   const base = { plist, supported: process.platform === "darwin" };
@@ -123,16 +154,23 @@ export function cronHint(dailyAt: string): string {
   return tr(`crontab -e 에 추가: `, `Add with crontab -e: `) + `${minute} ${hour} * * * ${zaevisBin()} daily --if-stale`;
 }
 
-export async function installSchedule(dailyAt: string): Promise<ScheduleStatus> {
+export async function installSchedule(dailyAt: string, opts: { startAtLogin?: boolean } = {}): Promise<ScheduleStatus> {
   const { hour, minute } = parseTime(dailyAt);
   await mkdir(stateDir(), { recursive: true });
   if (WIN) {
-    // Task Scheduler, daily at HH:MM, as the current user. `daily --if-stale` also covers a missed slot
-    // the next time anything runs it (the app's server starts it too).
-    await writeFile(winTaskScript(), renderWinTask({ bin: zaevisBin(), stateHome: process.env.ZAEVIS_HOME, logFile: join(stateDir(), "daily.log") }));
+    // Task Scheduler, daily at HH:MM, as the current user, with no console window (the .vbs).
+    const startAtLogin = opts.startAtLogin ?? loadConfig().startAtLogin;
+    const common = { bin: zaevisBin(), stateHome: process.env.ZAEVIS_HOME, logFile: join(stateDir(), "daily.log") };
+    await writeFile(winTaskScript(), renderWinTask(common));
+    await writeFile(vbsFor(winTaskScript()), renderWinHidden(winTaskScript()));
     const st = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-    await run("schtasks", ["/Create", "/F", "/SC", "DAILY", "/TN", LABEL, "/ST", st, "/TR", `"${winTaskScript()}"`]);
-    await writeFile(winRecord(), JSON.stringify({ dailyAt: st, task: LABEL, script: winTaskScript() }, null, 2) + "\n");
+    await run("schtasks", ["/Create", "/F", "/SC", "DAILY", "/TN", LABEL, "/ST", st, "/TR", winHiddenCommand(vbsFor(winTaskScript()))]);
+    // Sign-in: a missed 18:30 (the PC was off) is caught up by `daily --if-stale`, as launchd's RunAtLoad
+    // does on macOS. The per-user Run key needs no admin rights (a schtasks ONLOGON trigger does).
+    await writeFile(winLogonScript(), renderWinTask({ ...common, startServer: startAtLogin }));
+    await writeFile(vbsFor(winLogonScript()), renderWinHidden(winLogonScript()));
+    await run("reg", ["add", RUN_KEY, "/v", LABEL, "/t", "REG_SZ", "/d", winHiddenCommand(vbsFor(winLogonScript())), "/f"]);
+    await writeFile(winRecord(), JSON.stringify({ dailyAt: st, task: LABEL, script: winTaskScript(), logon: winLogonScript(), startAtLogin }, null, 2) + "\n");
     return scheduleStatus();
   }
   if (process.platform !== "darwin") return { supported: false, installed: false, loaded: false, dailyAt, plist: plistPath(), hint: cronHint(dailyAt) };
@@ -148,8 +186,12 @@ export async function installSchedule(dailyAt: string): Promise<ScheduleStatus> 
 export async function removeSchedule(): Promise<ScheduleStatus> {
   if (WIN) {
     await run("schtasks", ["/Delete", "/F", "/TN", LABEL]).catch(() => {});
+    await run("reg", ["delete", RUN_KEY, "/v", LABEL, "/f"]).catch(() => {});
     await rm(winRecord(), { force: true });
-    await rm(winTaskScript(), { force: true });
+    for (const f of [winTaskScript(), winLogonScript()]) {
+      await rm(f, { force: true });
+      await rm(vbsFor(f), { force: true });
+    }
     return scheduleStatus();
   }
   if (process.platform === "darwin") await run("launchctl", ["bootout", `${domain()}/${LABEL}`]).catch(() => {});

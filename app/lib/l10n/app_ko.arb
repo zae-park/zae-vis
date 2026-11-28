@@ -1051,6 +1051,8 @@
   },
   "settingsAutoDetect": "자동 감지",
   "settingsNotifications": "알림",
+  "settingsStartAtLogin": "로그인하면 서버 시작",
+  "settingsStartAtLoginHint": "창을 열지 않아도 검색·웹 앱·명령줄을 쓸 수 있게, Windows에 로그인할 때 zaevis 서버를 띄워 둡니다.",
   "settingsSystemNotifications": "시스템 알림",
   "settingsSystemNotificationsHint": "정리가 끝나 검토할 것이 생겼을 때, 수집이 실패했을 때, 녹음 전사가 끝났을 때 알립니다. 서버가 보내므로 앱 창이 닫혀 있어도 옵니다.",
   "settingsVersion": "버전",

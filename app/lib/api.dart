@@ -519,13 +519,14 @@ class WorklogApi {
 
   Future<AppSettings> settings() async => AppSettings.fromJson(await _get('/settings'));
 
-  Future<AppSettings> updateSettings({String? dailyAt, bool? indexOnInject, bool? localEmbedding, bool? notifications, bool? speakers, String? transcribeSpeed, String? hotkey, List<String>? memoryPaths, Map<String, Object>? appearance, String? language, String? transcribeLanguage}) async =>
+  Future<AppSettings> updateSettings({String? dailyAt, bool? indexOnInject, bool? localEmbedding, bool? notifications, bool? startAtLogin, bool? speakers, String? transcribeSpeed, String? hotkey, List<String>? memoryPaths, Map<String, Object>? appearance, String? language, String? transcribeLanguage}) async =>
       AppSettings.fromJson(
         await _send('PUT', '/settings', {
           if (dailyAt != null) 'dailyAt': dailyAt,
           if (indexOnInject != null) 'indexOnInject': indexOnInject,
           if (localEmbedding != null) 'localEmbedding': localEmbedding,
           if (notifications != null) 'notifications': notifications,
+          if (startAtLogin != null) 'startAtLogin': startAtLogin,
           if (speakers != null) 'speakers': speakers,
           if (transcribeSpeed != null) 'transcribeSpeed': transcribeSpeed,
           if (hotkey != null) 'hotkey': hotkey,

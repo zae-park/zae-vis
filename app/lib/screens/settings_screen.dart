@@ -120,9 +120,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) _reload();
   }
 
-  Future<void> _update({String? dailyAt, bool? indexOnInject, bool? localEmbedding, bool? notifications, bool? speakers, String? transcribeSpeed, String? hotkey, List<String>? memoryPaths, String? language, String? transcribeLanguage}) async {
+  Future<void> _update({String? dailyAt, bool? indexOnInject, bool? localEmbedding, bool? notifications, bool? startAtLogin, bool? speakers, String? transcribeSpeed, String? hotkey, List<String>? memoryPaths, String? language, String? transcribeLanguage}) async {
     try {
-      await widget.api.updateSettings(dailyAt: dailyAt, indexOnInject: indexOnInject, localEmbedding: localEmbedding, notifications: notifications, speakers: speakers, transcribeSpeed: transcribeSpeed, hotkey: hotkey, memoryPaths: memoryPaths, language: language, transcribeLanguage: transcribeLanguage);
+      await widget.api.updateSettings(dailyAt: dailyAt, indexOnInject: indexOnInject, localEmbedding: localEmbedding, notifications: notifications, startAtLogin: startAtLogin, speakers: speakers, transcribeSpeed: transcribeSpeed, hotkey: hotkey, memoryPaths: memoryPaths, language: language, transcribeLanguage: transcribeLanguage);
       if (hotkey != null) await GlobalHotkey.update(hotkey);
       if (mounted) toast(context, memoryPaths != null ? context.l10n.settingsMemoryAdded : context.l10n.commonSaved);
     } on ApiException catch (e) {
@@ -496,6 +496,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Text(context.l10n.commonChange),
           ),
         ),
+        if (s.startAtLoginSupported)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.login),
+            title: Text(context.l10n.settingsStartAtLogin),
+            subtitle: Text(context.l10n.settingsStartAtLoginHint),
+            value: s.startAtLogin,
+            onChanged: (v) => _update(startAtLogin: v),
+          ),
         if (s.lastDaily != null)
           ListTile(
             contentPadding: EdgeInsets.zero,

@@ -149,6 +149,8 @@ const server = createApp({
         speakers: { enabled: cfg.speakers, ...diarizerStatus(speakerPython(ts.whisperxBin as string | undefined)), hfReady: hfStatus().loggedIn && hfStatus().accept.length === 0 },
         localEmbedding: cfg.localEmbedding,
         notifications: cfg.notifications,
+        // Windows only: sign-in starts the server (schedule.ts); macOS keeps it with the app
+        startAtLogin: { enabled: cfg.startAtLogin, supported: process.platform === "win32" },
         hotkey: cfg.hotkey,
         appearance: cfg.appearance,
         language: cfg.language,
@@ -176,9 +178,9 @@ const server = createApp({
         const py = speakerPython(transcriptSettings().whisperxBin as string | undefined);
         if (py) void ensureDiarizer(py, { log: (l) => console.log(`[speakers] ${l}`) });
       }
-      if (patch.dailyAt !== undefined) {
+      if (patch.dailyAt !== undefined || (patch.startAtLogin !== undefined && process.platform === "win32")) {
         const st = await scheduleStatus();
-        if (st.supported) await installSchedule(cfg.dailyAt);
+        if (st.supported) await installSchedule(cfg.dailyAt, { startAtLogin: cfg.startAtLogin });
       }
       return this.get();
     },

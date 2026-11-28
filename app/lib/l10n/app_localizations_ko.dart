@@ -1443,6 +1443,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsNotifications => '알림';
 
   @override
+  String get settingsStartAtLogin => '로그인하면 서버 시작';
+
+  @override
+  String get settingsStartAtLoginHint => '창을 열지 않아도 검색·웹 앱·명령줄을 쓸 수 있게, Windows에 로그인할 때 zaevis 서버를 띄워 둡니다.';
+
+  @override
   String get settingsSystemNotifications => '시스템 알림';
 
   @override

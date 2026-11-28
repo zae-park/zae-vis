@@ -8,7 +8,7 @@ import { test } from "node:test";
 
 process.env.ZAEVIS_HOME = await mkdtemp(join(tmpdir(), "zv-setup-state-"));
 const { excludeFromGit, parseSetupArgs, runSetup, which } = await import("../src/setup.ts");
-const { renderWinTask } = await import("../src/schedule.ts");
+const { renderWinTask, renderWinHidden, winHiddenCommand } = await import("../src/schedule.ts");
 
 test("setup: parses the wizard's flags, ignores the retired e-mail ones", () => {
   const o = parseSetupArgs(["--yes", "--skip-refresh", "--worklog", "/w", "--repos", "/r", "--email", "x@y", "--any-author", "--daily-at", "07:00", "--disable", "git", "--disable", "shell-history", "--no-schedule", "--language", "ja"]);
@@ -65,4 +65,13 @@ test("setup: which() looks on PATH; Windows task script carries the state folder
   const s = renderWinTask({ bin: "C:\\zaevis\\bin\\zaevis.cmd", stateHome: "C:\\Users\\me\\.zaevis", logFile: "C:\\Users\\me\\.zaevis\\daily.log" });
   assert.match(s, /^@echo off\r\nset "ZAEVIS_HOME=C:\\Users\\me\\.zaevis"\r\n"C:\\zaevis\\bin\\zaevis.cmd" daily --if-stale >> "C:\\Users\\me\\.zaevis\\daily.log" 2>&1\r\n$/);
   assert.doesNotMatch(renderWinTask({ bin: "b", logFile: "l" }), /ZAEVIS_HOME/);
+});
+
+test("schedule (Windows): the sign-in script can start the server first; tasks run hidden through a .vbs", () => {
+  const logon = renderWinTask({ bin: "C:\\z\\zaevis.cmd", logFile: "C:\\s\\daily.log", startServer: true });
+  assert.equal(logon, '@echo off\r\n"C:\\z\\zaevis.cmd" start >> "C:\\s\\daily.log" 2>&1\r\n"C:\\z\\zaevis.cmd" daily --if-stale >> "C:\\s\\daily.log" 2>&1\r\n');
+  assert.doesNotMatch(renderWinTask({ bin: "b", logFile: "l" }), / start /, "off by default");
+  // VBS: window style 0 (hidden), don't wait; the path is quoted for spaces ("C:\Users\Jane Doe\…")
+  assert.equal(renderWinHidden("C:\\Users\\Jane Doe\\.zaevis\\logon.cmd"), 'CreateObject("WScript.Shell").Run """C:\\Users\\Jane Doe\\.zaevis\\logon.cmd""", 0, False\r\n');
+  assert.equal(winHiddenCommand("C:\\s\\logon.vbs"), 'wscript.exe //B //Nologo "C:\\s\\logon.vbs"');
 });

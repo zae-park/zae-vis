@@ -1602,6 +1602,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsNotifications => 'Notifications';
 
   @override
+  String get settingsStartAtLogin => 'Start the server at sign-in';
+
+  @override
+  String get settingsStartAtLoginHint => 'Starts the zaevis server when you sign in to Windows, so search, the web app and the command line work without opening the window.';
+
+  @override
   String get settingsSystemNotifications => 'System notifications';
 
   @override
