@@ -10,6 +10,7 @@ import { delimiter, dirname, join } from "node:path";
 import { stateDir } from "./config.ts";
 import { findBin } from "./digest.ts";
 import { downloadVerified, tarExtract, type KiwiAsset } from "./kiwi.ts";
+import { tr } from "./i18n.ts";
 
 export const SHERPA_ONNX_VERSION = "2.0.1";
 
@@ -94,7 +95,7 @@ const runCmd = (cmd: string, args: string[]): Promise<void> =>
     let err = "";
     child.stderr?.on("data", (d) => (err = (err + String(d)).slice(-2000)));
     child.on("error", rej);
-    child.on("close", (code) => (code === 0 ? res() : rej(new Error(`${cmd} 종료 ${code}: ${err.trim().split("\n").slice(-2).join(" ")}`))));
+    child.on("close", (code) => (code === 0 ? res() : rej(new Error(tr(`${cmd} 종료 ${code}`, `${cmd} exit ${code}`) + `: ${err.trim().split("\n").slice(-2).join(" ")}`))));
   });
 
 /** Puts sherpa-onnx into the whisperX venv and the two models into `dir`. Skips what is already there. */
@@ -104,14 +105,14 @@ export async function installDiarizer(opts: InstallOptions): Promise<void> {
   const run = opts.run ?? runCmd;
   if (!sherpaInstalled(opts.python)) {
     const uv = opts.uv === undefined ? findUv() : opts.uv;
-    log(`sherpa-onnx ${SHERPA_ONNX_VERSION} 설치 중 (화자 구분)`);
+    log(tr(`sherpa-onnx ${SHERPA_ONNX_VERSION} 설치 중 (화자 구분)`, `Installing sherpa-onnx ${SHERPA_ONNX_VERSION} (speaker labels)`));
     if (uv) await run(uv, ["pip", "install", "--python", opts.python, `sherpa-onnx==${SHERPA_ONNX_VERSION}`]);
     else await run(opts.python, ["-m", "pip", "install", `sherpa-onnx==${SHERPA_ONNX_VERSION}`]);
   }
   if (modelsReady(dir)) return;
   mkdirSync(dir, { recursive: true });
   const { segmentation, embedding } = opts.assets ?? DIARIZE_ASSETS;
-  log(`화자 모델 받는 중 (${Math.round((segmentation.bytes + embedding.bytes) / 1_000_000)} MB)`);
+  log(tr("화자 모델 받는 중", "Downloading the speaker models") + ` (${Math.round((segmentation.bytes + embedding.bytes) / 1_000_000)} MB)`);
   const tmp = join(dir, "download");
   mkdirSync(tmp, { recursive: true });
   try {

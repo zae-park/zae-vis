@@ -32,6 +32,8 @@ import { TranscribeQueue, venvPython, whisperxBin } from "./transcribe.ts";
 import { diarizerStatus, ensureDiarizer } from "./diarize.ts";
 import { TokenizerGate } from "./kiwi.ts";
 import { Worklog } from "./worklog.ts";
+import { tr } from "./i18n.ts";
+import { bindAddress, remoteToken } from "./remote.ts";
 
 let cfg = loadConfig();
 if (!existsSync(cfg.worklogDir)) {
@@ -73,14 +75,14 @@ const digest = new DigestRunner({ notify });
 async function startDigest(scope: DigestScope, how: DigestStart = {}): Promise<DigestStarted> {
   if (how.launch) {
     // opening the app: digest once, unless it is switched off or one just finished (a restart, an update)
-    if (!cfg.digest.daily) return { started: false, reason: "매일 정리가 꺼져 있습니다." };
+    if (!cfg.digest.daily) return { started: false, reason: tr("매일 정리가 꺼져 있습니다.", "Daily digest is turned off.") };
     const last = lastDigestOk();
-    if (last && !digestDue(LAUNCH_RECENT_MINUTES / 60)) return { started: false, reason: `${Math.max(1, Math.round((Date.now() - last.getTime()) / 60_000))}분 전에 정리했습니다.` };
+    if (last && !digestDue(LAUNCH_RECENT_MINUTES / 60)) return { started: false, reason: ((m) => tr(`${m}분 전에 정리했습니다.`, `Digested ${m} min ago.`))(Math.max(1, Math.round((Date.now() - last.getTime()) / 60_000))) };
   }
   const agents = agentsInOrder(cfg.digest, await detectAgents());
   const chosen = pickAgent(cfg.digest, agents);
   if (!chosen) return { started: false, reason: noAgentReason(agents) };
-  if (digest.status(cfg.digest, cfg.worklogDir).running) return { started: false, reason: "이미 정리가 실행 중입니다." };
+  if (digest.status(cfg.digest, cfg.worklogDir).running) return { started: false, reason: tr("이미 정리가 실행 중입니다.", "A digest is already running.") };
   // the launch has just collected: its days; otherwise collect first so today's work is in
   const touched = how.touched;
   const prepare = touched
@@ -101,10 +103,10 @@ const reports = new ReportRunner({ notify, log: (m) => console.log(`[report] ${m
 queue.onDone = (job) => {
   // a finished speaker pass already sent "화자 구분 완료"
   if (job.kind === "speakers") {
-    if (job.state !== "done") notify("화자 구분 실패", `${job.file}: ${job.error ?? ""}`);
+    if (job.state !== "done") notify(tr("화자 구분 실패", "Speaker labels failed"), `${job.file}: ${job.error ?? ""}`);
     return;
   }
-  notify(job.state === "done" ? "전사 완료" : "전사 실패", job.state === "done" ? `${job.result} — inbox에 들어갔습니다.` : `${job.file}: ${job.error ?? ""}`);
+  notify(job.state === "done" ? tr("전사 완료", "Transcribed") : tr("전사 실패", "Transcription failed"), job.state === "done" ? tr(`${job.result} — inbox에 들어갔습니다.`, `${job.result} — added to the inbox.`) : `${job.file}: ${job.error ?? ""}`);
 };
 const transcriptSettings = () => loadSources(cfg).transcripts ?? { enabled: true };
 /** The whisperX venv's python, where sherpa-onnx goes; null without whisperX. */
@@ -114,6 +116,8 @@ const speakerPython = (custom?: string): string | null => {
 };
 
 const server = createApp({
+  // config is re-read on settings changes; the listen address needs a restart (`zaevis remote` says so)
+  remote: { setting: () => cfg.remote, token: remoteToken },
   worklog: new Worklog(cfg.worklogDir),
   search,
   indexedFile: (path) => readIndexedFile(path, indexRoots(cfg)),
@@ -148,6 +152,8 @@ const server = createApp({
         speakers: { enabled: cfg.speakers, ...diarizerStatus(speakerPython(ts.whisperxBin as string | undefined)), hfReady: hfStatus().loggedIn && hfStatus().accept.length === 0 },
         localEmbedding: cfg.localEmbedding,
         notifications: cfg.notifications,
+        // Windows only: sign-in starts the server (schedule.ts); macOS keeps it with the app
+        startAtLogin: { enabled: cfg.startAtLogin, supported: process.platform === "win32" },
         hotkey: cfg.hotkey,
         appearance: cfg.appearance,
         language: cfg.language,
@@ -175,9 +181,9 @@ const server = createApp({
         const py = speakerPython(transcriptSettings().whisperxBin as string | undefined);
         if (py) void ensureDiarizer(py, { log: (l) => console.log(`[speakers] ${l}`) });
       }
-      if (patch.dailyAt !== undefined) {
+      if (patch.dailyAt !== undefined || (patch.startAtLogin !== undefined && process.platform === "win32")) {
         const st = await scheduleStatus();
-        if (st.supported) await installSchedule(cfg.dailyAt);
+        if (st.supported) await installSchedule(cfg.dailyAt, { startAtLogin: cfg.startAtLogin });
       }
       return this.get();
     },
@@ -233,7 +239,7 @@ const server = createApp({
       p.appliedAt = new Date().toISOString();
       await review.saveProposal(p);
       if (cfg.indexOnInject) void search.refresh(false).catch(() => {});
-      notify("정리 적용", `로그 ${applied.lines}줄 · 프로젝트 ${applied.projects.length}개가 worklog에 들어갔습니다.`);
+      notify(tr("정리 적용", "Digest applied"), tr(`로그 ${applied.lines}줄 · 프로젝트 ${applied.projects.length}개가 worklog에 들어갔습니다.`, `${applied.lines} log lines · ${applied.projects.length} projects added to the worklog.`));
       return { ok: true, status: p.status, applied };
     },
     async run(scope = "daily", how) {
@@ -271,14 +277,14 @@ const server = createApp({
       return reports.status(cfg);
     },
     async run(kind, period) {
-      if (!isKind(kind)) return { started: false, status: 400, error: "bad_kind", reason: "종류는 daily·weekly·monthly 중 하나입니다." };
+      if (!isKind(kind)) return { started: false, status: 400, error: "bad_kind", reason: tr("종류는 daily·weekly·monthly 중 하나입니다.", "Kind must be daily, weekly or monthly.") };
       const p = period ?? defaultPeriod(kind);
-      if (!isValidPeriod(kind, p)) return { started: false, status: 400, error: "bad_period", reason: `기간 형식이 올바르지 않습니다: ${p} (${kind === "daily" ? "YYYY-MM-DD" : kind === "weekly" ? "YYYY-Www" : "YYYY-MM"})` };
+      if (!isValidPeriod(kind, p)) return { started: false, status: 400, error: "bad_period", reason: tr(`기간 형식이 올바르지 않습니다: ${p}`, `Bad period: ${p}`) + ` (${kind === "daily" ? "YYYY-MM-DD" : kind === "weekly" ? "YYYY-Www" : "YYYY-MM"})` };
       const agents = agentsInOrder(cfg.digest, await detectAgents());
       const chosen = pickAgent(cfg.digest, agents);
       if (!chosen) return { started: false, status: 409, error: "no_agent", reason: noAgentReason(agents) };
       const cur = reports.current;
-      if (cur) return { started: false, status: 409, error: "busy", reason: `이미 ${KIND_LABEL[cur.kind]} 리포트 ${cur.period} 를 만드는 중입니다.` };
+      if (cur) return { started: false, status: 409, error: "busy", reason: tr(`이미 ${KIND_LABEL[cur.kind]} 리포트 ${cur.period} 를 만드는 중입니다.`, `Already writing the ${cur.kind} report ${cur.period}.`) };
       // records after the last full collect are not in sources/ yet (the report reads those): collect first
       const prepare = collectBefore(periodRange(kind, p).to, loadState().daily?.lastRun)
         ? async () => {
@@ -337,19 +343,19 @@ const server = createApp({
   asr: {
     create: async (mode, language, name) => {
       if (!speakerPython(transcriptSettings().whisperxBin as string | undefined)) {
-        throw new Error("음성으로 말하려면 whisperX가 필요합니다. 설정 → 녹음에서 설치하세요.");
+        throw new Error(tr("음성으로 말하려면 whisperX가 필요합니다. 설정 → 녹음에서 설치하세요.", "Speaking needs whisperX. Install it in Settings → Recording."));
       }
       const s = await asr.create(mode, language ?? transcribeLanguageFor(cfg), name);
       return { id: s.id, mode: s.mode };
     },
     push: async (id, pcm) => {
       const s = asr.get(id);
-      if (!s) throw new Error("세션이 없습니다");
+      if (!s) throw new Error(tr("세션이 없습니다", "No such session"));
       return s.pushAudio(pcm);
     },
     stop: async (id) => {
       const s = asr.get(id);
-      if (!s) throw new Error("세션이 없습니다");
+      if (!s) throw new Error(tr("세션이 없습니다", "No such session"));
       const out = await s.stop();
       let draft: string | undefined;
       // Meeting: leave a readable draft in inbox so the wait for whisperX is not blank.
@@ -404,12 +410,17 @@ const server = createApp({
   },
 });
 
-server.listen(cfg.port, "127.0.0.1", () => {
+const host = bindAddress(cfg.remote);
+server.listen(cfg.port, host, () => {
   // Windows launches us via `cmd /c start`, so the parent never sees our pid — write it here.
   try {
     writeFileSync(join(stateDir(), "server.pid"), String(process.pid));
   } catch {}
-  console.log(`zaevis server  http://127.0.0.1:${cfg.port}`);
+  console.log(`zaevis server  http://${host}:${cfg.port}`);
+  if (cfg.remote.enabled) {
+    console.log(`  remote  : on — hosts ${cfg.remote.hosts.join(", ") || "(none listed)"}, bind ${cfg.remote.bind}${remoteToken() ? "" : " — NO TOKEN: run 'zaevis remote token'"}`);
+    if (cfg.remote.bind === "all") console.log("  remote  : listening on every interface over plain http — prefer a tunnel with HTTPS (docs/remote.md)");
+  }
   console.log(`  worklog : ${cfg.worklogDir}`);
   console.log(`  autorag : ${cfg.autoragConfig}`);
   console.log(`  web app : ${existsSync(join(cfg.webDir, "index.html")) ? cfg.webDir : "(not built — run: zaevis run web)"}`);

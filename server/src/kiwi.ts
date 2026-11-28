@@ -20,6 +20,7 @@ import { dirname, join, posix, win32 } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { loadState, saveState, stateDir } from "./config.ts";
+import { tr } from "./i18n.ts";
 
 export const KIWI_VERSION = "0.24.1";
 export const KIWI_REPO = "bab2min/Kiwi";
@@ -219,12 +220,12 @@ function fileSha256(file: string): string {
 /** Downloads `url` to `file`, streaming, and verifies the sha256; a mismatch removes the file and throws. */
 export async function downloadVerified(url: string, file: string, asset: KiwiAsset, fetchImpl: typeof fetch = fetch, log: (l: string) => void = () => {}): Promise<void> {
   if (existsSync(file) && fileSha256(file) === asset.sha256) {
-    log(`${asset.name} 이미 받아 둠 (체크섬 일치)`);
+    log(tr(`${asset.name} 이미 받아 둠 (체크섬 일치)`, `${asset.name} already downloaded (checksum matches)`));
     return;
   }
   mkdirSync(dirname(file), { recursive: true });
   const res = await fetchImpl(url, { headers: { "user-agent": "zaevis" }, redirect: "follow" });
-  if (!res.ok || !res.body) throw new Error(`${asset.name} 다운로드 실패: HTTP ${res.status}`);
+  if (!res.ok || !res.body) throw new Error(tr(`${asset.name} 다운로드 실패: HTTP ${res.status}`, `${asset.name} download failed: HTTP ${res.status}`));
   const { hash, digest } = sha256Stream();
   let received = 0;
   let lastLogged = 0;
@@ -248,7 +249,7 @@ export async function downloadVerified(url: string, file: string, asset: KiwiAss
   const got = digest();
   if (got !== asset.sha256) {
     rmSync(part, { force: true });
-    throw new Error(`${asset.name} 체크섬 불일치 (기대 ${asset.sha256.slice(0, 12)}…, 실제 ${got.slice(0, 12)}…). 다시 시도하세요.`);
+    throw new Error(tr(`${asset.name} 체크섬 불일치 (기대 ${asset.sha256.slice(0, 12)}…, 실제 ${got.slice(0, 12)}…). 다시 시도하세요.`, `${asset.name} checksum mismatch (expected ${asset.sha256.slice(0, 12)}…, got ${got.slice(0, 12)}…). Try again.`));
   }
   rmSync(file, { force: true });
   renameSync(part, file);
@@ -261,7 +262,7 @@ export async function tarExtract(archive: string, dest: string, members: string[
     let stderr = "";
     child.stderr?.on("data", (d) => (stderr += String(d)));
     child.on("error", rej);
-    child.on("close", (code) => (code === 0 ? res() : rej(new Error(`tar 종료 코드 ${code}: ${stderr.trim()}`))));
+    child.on("close", (code) => (code === 0 ? res() : rej(new Error(tr(`tar 종료 코드 ${code}`, `tar exit code ${code}`) + `: ${stderr.trim()}`))));
   });
 }
 
@@ -283,17 +284,17 @@ export async function installKiwi(opts: InstallOptions = {}): Promise<KiwiStatus
   const versionFile = join(dir, "VERSION");
   const already = existsSync(libraryPath) && existsSync(modelPath) && existsSync(versionFile) && readFileSync(versionFile, "utf8").trim() === KIWI_VERSION;
   if (already && !opts.force) {
-    log(`Kiwi ${KIWI_VERSION} 이미 설치됨: ${dir}`);
+    log(tr(`Kiwi ${KIWI_VERSION} 이미 설치됨: ${dir}`, `Kiwi ${KIWI_VERSION} already installed: ${dir}`));
     return probeKiwi({ dir, platform, arch });
   }
   const downloads = join(dir, "downloads");
   mkdirSync(downloads, { recursive: true });
-  log(`Kiwi ${KIWI_VERSION} 내려받는 중 (${Math.round((lib.bytes + model.bytes) / 1_000_000)} MB → ${dir})`);
+  log(tr(`Kiwi ${KIWI_VERSION} 내려받는 중`, `Downloading Kiwi ${KIWI_VERSION}`) + ` (${Math.round((lib.bytes + model.bytes) / 1_000_000)} MB → ${dir})`);
   const libArchive = join(downloads, lib.name);
   const modelArchive = join(downloads, model.name);
   await downloadVerified(url(lib), libArchive, lib, opts.fetchImpl, log);
   await downloadVerified(url(model), modelArchive, model, opts.fetchImpl, log);
-  log("푸는 중");
+  log(tr("푸는 중", "Unpacking"));
   rmSync(join(dir, "lib"), { recursive: true, force: true });
   rmSync(join(dir, "models"), { recursive: true, force: true });
   await tarExtract(libArchive, dir, ["lib"]);
@@ -302,11 +303,11 @@ export async function installKiwi(opts: InstallOptions = {}): Promise<KiwiStatus
   for (const f of readdirSync(join(dir, "lib"))) {
     if (/\.(a|lib|exp)$/.test(f)) rmSync(join(dir, "lib", f), { force: true });
   }
-  if (!existsSync(libraryPath)) throw new Error(`푼 뒤에도 라이브러리가 없습니다: ${libraryPath}`);
-  if (!existsSync(join(modelPath, "sj.morph"))) throw new Error(`푼 뒤에도 모델이 없습니다: ${modelPath}`);
+  if (!existsSync(libraryPath)) throw new Error(tr(`푼 뒤에도 라이브러리가 없습니다: ${libraryPath}`, `The library is missing after unpacking: ${libraryPath}`));
+  if (!existsSync(join(modelPath, "sj.morph"))) throw new Error(tr(`푼 뒤에도 모델이 없습니다: ${modelPath}`, `The model is missing after unpacking: ${modelPath}`));
   writeFileSync(versionFile, `${KIWI_VERSION}\n`);
   rmSync(downloads, { recursive: true, force: true });
-  log(`설치 완료: ${libraryPath} · ${modelPath} (${Math.round(dirSize(dir) / 1_000_000)} MB)`);
+  log(tr("설치 완료", "Installed") + `: ${libraryPath} · ${modelPath} (${Math.round(dirSize(dir) / 1_000_000)} MB)`);
   return probeKiwi({ dir, platform, arch });
 }
 

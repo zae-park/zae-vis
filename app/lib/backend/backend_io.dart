@@ -103,6 +103,8 @@ class IoBackend implements Backend {
       ...Platform.environment,
       'PATH': [nodeDir, binDir, ...extra, path].join(sep),
       'NO_COLOR': '1',
+      // setup / ext install print into the app's dialogs: in the app's screen language (server/src/i18n.ts)
+      'ZAEVIS_LOCALE': l10nNow.localeName.startsWith('ko') ? 'ko' : 'en',
     };
   }
 

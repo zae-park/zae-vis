@@ -4,6 +4,7 @@
 
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { KIND_EN, trLabel } from "./i18n.ts";
 
 export type CatalogFile = { path: string; name: string; bytes: number; mtime: number };
 export type FoundFile = { path: string; name: string; bytes: number; date: string | null; kind: string };
@@ -59,7 +60,7 @@ const FOLDERS: Array<[string, string]> = [
 ];
 
 export function kindOf(path: string): string {
-  for (const [dir, label] of FOLDERS) if (path.startsWith(`${dir}/`)) return label;
+  for (const [dir, label] of FOLDERS) if (path.startsWith(`${dir}/`)) return trLabel(label, KIND_EN);
   const m = /^sources\/([^/]+)\//.exec(path);
   return m ? m[1] : path.split("/")[0] ?? "";
 }

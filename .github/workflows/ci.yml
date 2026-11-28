@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
 
@@ -32,7 +32,7 @@ jobs:
       - if: runner.os != 'Windows'
         run: npm test
       - if: runner.os == 'Windows'
-        run: node --test --test-reporter=spec --test-timeout=120000 --test-force-exit "test/*.test.ts"
+        run: node --test --import ./test/locale.setup.ts --test-reporter=spec --test-timeout=120000 --test-force-exit "test/*.test.ts"
       - name: zaevis launcher smoke (help, doctor)
         shell: bash
         run: |
@@ -100,7 +100,7 @@ jobs:
 
   # Every main push rebuilds installers for the pubspec version and replaces that Release.
   release-needed:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       needed: ${{ steps.check.outputs.needed }}

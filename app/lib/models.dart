@@ -744,6 +744,8 @@ class AppSettings {
     required this.whisperx,
     this.localEmbedding = true,
     this.notifications = true,
+    this.startAtLogin = false,
+    this.startAtLoginSupported = false,
     this.hotkey = '',
     this.rerank,
     this.tokenizer,
@@ -773,6 +775,8 @@ class AppSettings {
       whisperx: j['whisperx'] == true,
       localEmbedding: j['localEmbedding'] != false,
       notifications: j['notifications'] != false,
+      startAtLogin: j['startAtLogin'] is Json && (j['startAtLogin'] as Json)['enabled'] == true,
+      startAtLoginSupported: j['startAtLogin'] is Json && (j['startAtLogin'] as Json)['supported'] == true,
       hotkey: _str(j['hotkey']),
       rerank: j['rerank'] is Json ? RerankStatus.fromJson(j['rerank'] as Json) : null,
       tokenizer: j['tokenizer'] is Json ? TokenizerStatus.fromJson(j['tokenizer'] as Json) : null,
@@ -809,6 +813,10 @@ class AppSettings {
   final bool indexOnInject;
   final bool localEmbedding;
   final bool notifications;
+
+  /// Windows: start the server when the user signs in (server `startAtLogin`); offered only where [startAtLoginSupported].
+  final bool startAtLogin;
+  final bool startAtLoginSupported;
 
   /// Global quick-capture hotkey as "meta+shift+space"; empty = platform default.
   final String hotkey;

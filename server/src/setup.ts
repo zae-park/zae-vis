@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { loadState, normalizeLanguage, saveState, stateDir } from "./config.ts";
 import { installSchedule, scheduleStatus } from "./schedule.ts";
+import { tr } from "./i18n.ts";
 
 const WIN = process.platform === "win32";
 
@@ -33,7 +34,7 @@ const expandHome = (p: string, home: string): string => (p === "~" ? home : p.st
 
 function render(src: string, dest: string, vars: Record<string, string>, log: (l: string) => void): void {
   if (existsSync(dest)) {
-    log(`  = ${dest} (있음, 건너뜀)`);
+    log(`  = ${dest} ${tr("(있음, 건너뜀)", "(exists, skipped)")}`);
     return;
   }
   mkdirSync(dirname(dest), { recursive: true });
@@ -98,7 +99,7 @@ export function excludeFromGit(paths: string[], roots: string[], log: (l: string
       if (cur.includes(line)) continue;
       mkdirSync(dirname(ex), { recursive: true });
       appendFileSync(ex, (cur.length && !readFileSync(ex, "utf8").endsWith("\n") ? "\n" : "") + line + "\n");
-      log(`  + ${ex} 에 ${line} 추가 (커밋 방지)`);
+      log(tr(`  + ${ex} 에 ${line} 추가 (커밋 방지)`, `  + added ${line} to ${ex} (keeps it out of commits)`));
     }
   }
 }
@@ -124,7 +125,7 @@ export async function exec(cmd: string, args: string[], opts: { env?: NodeJS.Pro
   await new Promise<void>((res, rej) => {
     const child = spawn(cmd, args, { stdio: "inherit", env: opts.env ?? process.env, cwd: opts.cwd, shell: WIN && cmd.endsWith(".cmd") });
     child.on("error", rej);
-    child.on("close", (code) => (code === 0 ? res() : rej(new Error(`${basename(cmd)} 종료 코드 ${code}`))));
+    child.on("close", (code) => (code === 0 ? res() : rej(new Error(tr(`${basename(cmd)} 종료 코드 ${code}`, `${basename(cmd)} exit code ${code}`)))));
   });
 }
 
@@ -138,7 +139,7 @@ export async function runSetup(opts: SetupOptions, ctx: SetupContext): Promise<v
   const dailyAt = opts.dailyAt ?? "18:30";
   const vars = { WORKLOG_DIR: worklog, REPOS_ROOT: repos };
 
-  log(`1) worklog 폴더: ${worklog}`);
+  log(tr(`1) worklog 폴더: ${worklog}`, `1) worklog folder: ${worklog}`));
   for (const d of ["inbox/transcripts", "inbox/claude-sessions", "inbox/audio", "processed/transcripts", "processed/claude-sessions", "processed/audio", "log", "projects", "summaries", "sources"]) {
     mkdirSync(join(worklog, d), { recursive: true });
   }
@@ -152,27 +153,27 @@ export async function runSetup(opts: SetupOptions, ctx: SetupContext): Promise<v
   if (!existsSync(join(worklog, ".state.md"))) writeFileSync(join(worklog, ".state.md"), `last_weekly: ${daysAgo(7)}\n`);
 
   if (opts.claudeMd) {
-    log(`2) Claude 세션 노트 지침: ${join(repos, "CLAUDE.md")}`);
+    log(tr(`2) Claude 세션 노트 지침: ${join(repos, "CLAUDE.md")}`, `2) Claude session note guide: ${join(repos, "CLAUDE.md")}`));
     const dest = join(repos, "CLAUDE.md");
     if (existsSync(dest) && !readFileSync(dest, "utf8").includes("zaevis")) {
-      log("  ! 기존 CLAUDE.md가 있어 덮어쓰지 않습니다. 아래 파일 내용을 직접 붙여 넣으세요:");
+      log(tr("  ! 기존 CLAUDE.md가 있어 덮어쓰지 않습니다. 아래 파일 내용을 직접 붙여 넣으세요:", "  ! A CLAUDE.md already exists, so it is not overwritten. Paste this file's contents yourself:"));
       render(join(kit, "claude", "CLAUDE.md"), join(state, "CLAUDE.snippet.md"), vars, log);
     } else {
       render(join(kit, "claude", "CLAUDE.md"), dest, vars, log);
     }
   } else {
-    log("2) Claude Code·Codex·Gemini CLI 작업은 에이전트 세션 데이터소스가 로컬 기록에서 직접 모읍니다 (CLAUDE.md 불필요)");
+    log(tr("2) Claude Code·Codex·Gemini CLI 작업은 에이전트 세션 데이터소스가 로컬 기록에서 직접 모읍니다 (CLAUDE.md 불필요)", "2) Claude Code, Codex and Gemini CLI work is collected from their local history by the agent sessions source (no CLAUDE.md needed)"));
   }
   excludeFromGit([worklog, join(repos, "CLAUDE.md")], [worklog, repos], log);
 
-  log(`3) 예약 작업 프롬프트: ${join(state, "weekly-task-prompt.md")}`);
+  log(tr(`3) 예약 작업 프롬프트: ${join(state, "weekly-task-prompt.md")}`, `3) Scheduled task prompt: ${join(state, "weekly-task-prompt.md")}`));
   render(join(kit, "claude", "weekly-task-prompt.md"), join(state, "weekly-task-prompt.md"), vars, log);
 
   const autoragConfig = join(state, "autorag", "config.json");
   mkdirSync(state, { recursive: true });
   const configFile = join(state, "config.json");
   if (existsSync(configFile)) {
-    log(`  = ${configFile} (있음, 건너뜀 — 바꾸려면 앱 설정 화면이나 파일을 직접 수정)`);
+    log(`  = ${configFile} ${tr("(있음, 건너뜀 — 바꾸려면 앱 설정 화면이나 파일을 직접 수정)", "(exists, skipped — change it in the app's settings or edit the file)")}`);
   } else {
     const language = normalizeLanguage(opts.language) ?? "ko";
     writeFileSync(configFile, JSON.stringify({ worklogDir: worklog, reposRoot: repos, autoragConfig, port: 4710, dailyAt, indexOnInject: false, language }, null, 2) + "\n");
@@ -188,9 +189,9 @@ export async function runSetup(opts: SetupOptions, ctx: SetupContext): Promise<v
   }
 
   if (opts.autorag !== false) {
-    log("4) AutoRAG Lite (검색 색인, 모델·API 키 불필요)");
+    log(tr("4) AutoRAG Lite (검색 색인, 모델·API 키 불필요)", "4) AutoRAG Lite (search index; no model or API key needed)"));
     const major = Number(process.versions.node.split(".")[0]);
-    if (major < 24) throw new Error(`Node.js 24 이상이 필요합니다 (현재 ${process.versions.node}).`);
+    if (major < 24) throw new Error(tr(`Node.js 24 이상이 필요합니다 (현재 ${process.versions.node}).`, `Node.js 24 or newer is needed (now ${process.versions.node}).`));
     if (!which("minsync")) {
       const missing = ["cargo", "protoc", "cmake"].filter((t) => !which(t));
       if (missing.length) {
@@ -209,11 +210,11 @@ export async function runSetup(opts: SetupOptions, ctx: SetupContext): Promise<v
       writeFileSync(autoragConfig, JSON.stringify(c, null, 2) + "\n");
     }
     if (!which("minsync")) {
-      log("  MinSync 빌드 중 (처음 한 번, 수 분 걸림)…");
+      log(tr("  MinSync 빌드 중 (처음 한 번, 수 분 걸림)…", "  Building MinSync (once, takes a few minutes)…"));
       await exec(which("cargo")!, ["install", "minsync", "--locked"]);
     }
     if (!opts.skipRefresh) {
-      log("  색인 생성 중…");
+      log(tr("  색인 생성 중…", "  Building the index…"));
       await exec(serverBin(ctx.root, "autorag"), ["lite", "refresh"], { env: { ...process.env, AUTORAG_CONFIG: autoragConfig } });
     }
   }
@@ -229,25 +230,36 @@ export async function runSetup(opts: SetupOptions, ctx: SetupContext): Promise<v
   if (opts.schedule !== false) {
     const st = await scheduleStatus(dailyAt);
     if (st.supported) {
-      log(`5) 매일 수집·색인 예약 (${process.platform === "darwin" ? "launchd" : process.platform === "win32" ? "작업 스케줄러" : "cron"})`);
+      log(tr(`5) 매일 수집·색인 예약`, `5) Daily collect & index schedule`) + ` (${process.platform === "darwin" ? "launchd" : process.platform === "win32" ? tr("작업 스케줄러", "Task Scheduler") : "cron"})`);
       try {
         const r = await installSchedule(dailyAt);
-        log(`  ● 매일 ${r.dailyAt ?? dailyAt} 수집·색인`);
+        log(tr(`  ● 매일 ${r.dailyAt ?? dailyAt} 수집·색인`, `  ● collect & index daily at ${r.dailyAt ?? dailyAt}`));
       } catch (err) {
-        log(`  ! 예약 등록 실패 — 나중에 'zaevis schedule install' (${(err as Error).message})`);
+        log(tr(`  ! 예약 등록 실패 — 나중에 'zaevis schedule install'`, `  ! Scheduling failed — later run 'zaevis schedule install'`) + ` (${(err as Error).message})`);
       }
     } else {
-      log(`5) 자동 예약은 이 OS에서 지원하지 않습니다. ${st.hint ?? ""}`);
+      log(`${tr("5) 자동 예약은 이 OS에서 지원하지 않습니다.", "5) Automatic scheduling is not supported on this OS.")} ${st.hint ?? ""}`);
     }
   }
 
-  log(`
+  log(
+    tr(
+      `
 완료.
 - 터미널:      zaevis run cli
 - 브라우저:    zaevis run web
 - 데스크톱 앱: zaevis run app
 - 지금 수집:   zaevis collect          (매일 자동: zaevis schedule)
-- 녹음 전사:   zaevis ext install whisperx`);
+- 녹음 전사:   zaevis ext install whisperx`,
+      `
+Done.
+- Terminal:     zaevis run cli
+- Browser:      zaevis run web
+- Desktop app:  zaevis run app
+- Collect now:  zaevis collect          (daily: zaevis schedule)
+- Transcribe:   zaevis ext install whisperx`,
+    ),
+  );
 }
 
 /** Parses `zaevis setup` flags (the shell script's names kept for the app wizard). */
@@ -268,7 +280,7 @@ export function parseSetupArgs(argv: string[]): SetupOptions {
       case "--claude-md": o.claudeMd = true; break;
       case "--email": next(); break; // no longer used: git collects every author
       case "--any-author": case "--yes": case "-y": break;
-      default: throw new Error(`알 수 없는 옵션: ${a}`);
+      default: throw new Error(tr(`알 수 없는 옵션: ${a}`, `Unknown option: ${a}`));
     }
   }
   return o;
@@ -276,5 +288,5 @@ export function parseSetupArgs(argv: string[]): SetupOptions {
 
 /** Validates "HH:MM" the way the scheduler does; here so setup fails before writing anything. */
 export function assertTime(hhmm: string): void {
-  if (!/^\d{1,2}:\d{2}$/.test(hhmm)) throw new Error(`시각 형식이 올바르지 않습니다: ${hhmm} (예: 18:30)`);
+  if (!/^\d{1,2}:\d{2}$/.test(hhmm)) throw new Error(tr(`시각 형식이 올바르지 않습니다: ${hhmm} (예: 18:30)`, `Bad time: ${hhmm} (e.g. 18:30)`));
 }

@@ -16,6 +16,7 @@ import { tokenForDiarize } from "./hf.ts";
 import { notify } from "./notify.ts";
 import { redact } from "./redact.ts";
 import { dayKey } from "./sources/types.ts";
+import { tr } from "./i18n.ts";
 
 export const AUDIO_EXT = new Set([".m4a", ".mp3", ".wav", ".aac", ".flac", ".ogg", ".opus", ".webm", ".mp4", ".mov", ".m4v"]);
 export const TEXT_EXT = new Set([".txt", ".md", ".vtt", ".srt"]);
@@ -84,9 +85,9 @@ export function foldWhisperLine(state: WhisperView, raw: string): WhisperView | 
     if (!Number.isFinite(n)) return null;
     return { label: state.label, fraction: Math.min(1, Math.max(0, n / 100)) };
   }
-  if (/Performing transcription/i.test(line)) return { label: "음성 인식", fraction: null };
-  if (/Performing alignment/i.test(line)) return { label: "말 시간에 맞추는 중", fraction: null };
-  if (/Performing diarization/i.test(line)) return { label: "말한 사람 구분 중", fraction: null };
+  if (/Performing transcription/i.test(line)) return { label: tr("음성 인식", "Recognizing speech"), fraction: null };
+  if (/Performing alignment/i.test(line)) return { label: tr("말 시간에 맞추는 중", "Aligning words to time"), fraction: null };
+  if (/Performing diarization/i.test(line)) return { label: tr("말한 사람 구분 중", "Telling speakers apart"), fraction: null };
   return null;
 }
 
@@ -139,7 +140,7 @@ export function uniquePath(dir: string, stem: string, ext: string): string {
 /** Thrown when the user stops a transcription. The audio file stays where it was. */
 export class TranscribeCancelled extends Error {
   constructor() {
-    super("전사를 취소했습니다");
+    super(tr("전사를 취소했습니다", "Transcription cancelled"));
     this.name = "TranscribeCancelled";
   }
 }
@@ -221,10 +222,10 @@ async function labelSpeakers(job: SpeakerJob): Promise<void> {
   const onnx = job.engine === "onnx";
   const script = join(dirname(fileURLToPath(import.meta.url)), onnx ? "diarize_onnx.py" : "diarize_later.py");
   try {
-    if (!py || !existsSync(script)) throw new Error("whisperX 환경에서 화자 구분 스크립트를 찾지 못했습니다");
-    if (!existsSync(job.audio)) throw new Error("원본 녹음이 없습니다");
+    if (!py || !existsSync(script)) throw new Error(tr("whisperX 환경에서 화자 구분 스크립트를 찾지 못했습니다", "The speaker script was not found in the whisperX environment"));
+    if (!existsSync(job.audio)) throw new Error(tr("원본 녹음이 없습니다", "The original recording is missing"));
     // the first transcript that needs speakers brings sherpa-onnx and the models (about 33 MB)
-    if (onnx && !(await ensureDiarizer(py, { log: (l) => console.log(`[speakers] ${l}`) }))) throw new Error("화자 구분 모델을 준비하지 못했습니다");
+    if (onnx && !(await ensureDiarizer(py, { log: (l) => console.log(`[speakers] ${l}`) }))) throw new Error(tr("화자 구분 모델을 준비하지 못했습니다", "Could not prepare the speaker models"));
     const args = onnx ? [script, job.audio, job.jsonPath, diarizeDir()] : [script, job.audio, job.jsonPath];
     const text = await new Promise<string>((resolve, reject) => {
       const child = spawnBin(py, args, {
@@ -240,7 +241,7 @@ async function labelSpeakers(job: SpeakerJob): Promise<void> {
       child.on("close", (code) => {
         clearTimeout(killer);
         if (code === 0 && out.trim()) resolve(out);
-        else reject(new Error(err.trim().split("\n").slice(-3).join(" ") || `종료 ${code}`));
+        else reject(new Error(err.trim().split("\n").slice(-3).join(" ") || tr(`종료 ${code}`, `exit ${code}`)));
       });
     });
     if (job.cancelled?.()) return;
@@ -249,7 +250,7 @@ async function labelSpeakers(job: SpeakerJob): Promise<void> {
     await writeFile(job.transcript, `${header ? `${header}\n\n` : ""}${redact(formatSpeakerTurns(text))}\n`);
     const name = basename(job.transcript);
     try { job.onSpeakers?.(name); } catch {}
-    notify("화자 구분 완료", `${name}에 말한 사람을 붙였습니다.`);
+    notify(tr("화자 구분 완료", "Speakers labeled"), tr(`${name}에 말한 사람을 붙였습니다.`, `Added speakers to ${name}.`));
   } catch (err) {
     const msg = (err as Error).message || String(err);
     throw new Error(job.token ? msg.replaceAll(job.token, "…") : msg);
@@ -261,7 +262,7 @@ async function labelSpeakers(job: SpeakerJob): Promise<void> {
 /** One whisperX pass: <audio stem>.txt and .json in [outDir]. Rejects with TranscribeCancelled when [slot] is stopped. */
 async function runWhisperx(bin: string, audio: string, outDir: string, threads: number, slot: ActiveRun, opts: TranscribeOptions): Promise<void> {
   const args = transcribeLaunchArgs(audio, outDir, { model: opts.model, language: opts.language, threads });
-  let view: WhisperView = { label: "모델 불러오는 중", fraction: null };
+  let view: WhisperView = { label: tr("모델 불러오는 중", "Loading the model"), fraction: null };
   const emit = () => opts.onProgress?.({ line: whisperStatusLine(view), fraction: view.fraction });
   emit();
   await new Promise<void>((resolve, reject) => {
@@ -313,7 +314,7 @@ async function runWhisperx(bin: string, audio: string, outDir: string, threads: 
       else if (code === 0) finish();
       else {
         const tail = errText.trim().split("\n").slice(-3).join(" ");
-        finish(new Error(`whisperX 실패: ${tail || `종료 ${code}`}`));
+        finish(new Error(tr(`whisperX 실패: ${tail || `종료 ${code}`}`, `whisperX failed: ${tail || `exit ${code}`}`)));
       }
     });
   });
@@ -336,7 +337,7 @@ export function transcriptHeader(raw: string): string {
  */
 export async function transcribeFile(audio: string, worklogDir: string, opts: TranscribeOptions = {}): Promise<string> {
   const bin = whisperxBin(opts.whisperxBin);
-  if (!bin) throw new Error("whisperX가 설치되지 않았습니다. 'zaevis ext install whisperx'를 실행하세요.");
+  if (!bin) throw new Error(tr("whisperX가 설치되지 않았습니다. 'zaevis ext install whisperx'를 실행하세요.", "whisperX is not installed. Run 'zaevis ext install whisperx'."));
   const slot = trackRun(audio);
   let out: string | undefined;
   try {
@@ -397,9 +398,9 @@ export async function audioForTranscript(worklogDir: string, transcript: string)
  */
 export async function relabelTranscript(transcript: string, worklogDir: string, opts: TranscribeOptions = {}): Promise<string> {
   const bin = whisperxBin(opts.whisperxBin);
-  if (!bin) throw new Error("whisperX가 설치되지 않았습니다. 'zaevis ext install whisperx'를 실행하세요.");
+  if (!bin) throw new Error(tr("whisperX가 설치되지 않았습니다. 'zaevis ext install whisperx'를 실행하세요.", "whisperX is not installed. Run 'zaevis ext install whisperx'."));
   const audio = await audioForTranscript(worklogDir, transcript);
-  if (!audio) throw new Error("원본 녹음이 processed/audio에 없어 화자를 붙일 수 없습니다");
+  if (!audio) throw new Error(tr("원본 녹음이 processed/audio에 없어 화자를 붙일 수 없습니다", "The original recording is not in processed/audio, so speakers cannot be added"));
   const slot = trackRun(transcript);
   let out: string | undefined;
   try {
@@ -407,14 +408,14 @@ export async function relabelTranscript(transcript: string, worklogDir: string, 
     const threads = transcribeThreads(opts.speed);
     await runWhisperx(bin, audio, out, threads, slot, {
       ...opts,
-      onProgress: (p) => opts.onProgress?.({ line: `다시 인식 · ${p.line}`, fraction: p.fraction == null ? null : p.fraction * 0.6 }),
+      onProgress: (p) => opts.onProgress?.({ line: `${tr("다시 인식", "Re-recognizing")} · ${p.line}`, fraction: p.fraction == null ? null : p.fraction * 0.6 }),
     });
     if (slot.cancelled) throw new TranscribeCancelled();
     const json = join(out, basename(audio, extname(audio)) + ".json");
-    if (!existsSync(json)) throw new Error("whisperX가 시간 정보(JSON)를 남기지 않았습니다");
+    if (!existsSync(json)) throw new Error(tr("whisperX가 시간 정보(JSON)를 남기지 않았습니다", "whisperX left no timing data (JSON)"));
     const jsonCopy = join(tmpdir(), `zaevis-diarize-${process.pid}-${Date.now()}.json`);
     await copyFile(json, jsonCopy);
-    opts.onProgress?.({ line: "화자 구분 중", fraction: 0.6 });
+    opts.onProgress?.({ line: tr("화자 구분 중", "Labeling speakers"), fraction: 0.6 });
     const hf = opts.hfToken ?? await tokenForDiarize().catch(() => null);
     await speakersNow({ bin, audio, jsonPath: jsonCopy, transcript, engine: hf ? "pyannote" : "onnx", token: hf ?? "", threads, onSpeakers: opts.onSpeakers, cancelled: () => slot.cancelled });
     if (slot.cancelled) throw new TranscribeCancelled();
@@ -459,9 +460,9 @@ export class TranscribeQueue {
       job.fraction = null;
       if (job.state === "queued") {
         job.state = "cancelled";
-        job.line = "취소했습니다";
+        job.line = tr("취소했습니다", "Cancelled");
       } else {
-        job.line = "취소하는 중";
+        job.line = tr("취소하는 중", "Cancelling");
       }
     }
     return true;
@@ -483,7 +484,7 @@ export class TranscribeQueue {
     this.chain = this.chain.then(async () => {
       if (this.stopping.has(job) || job.state === "cancelled") {
         job.state = "cancelled";
-        job.line = "취소했습니다";
+        job.line = tr("취소했습니다", "Cancelled");
         job.fraction = null;
         return;
       }
@@ -504,7 +505,7 @@ export class TranscribeQueue {
         if (this.stopping.has(job) || (err as Error).name === "TranscribeCancelled") {
           job.state = "cancelled";
           job.error = undefined;
-          job.line = "취소했습니다";
+          job.line = tr("취소했습니다", "Cancelled");
           job.fraction = null;
           return;
         }

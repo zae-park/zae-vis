@@ -15,6 +15,7 @@ import { exec, parseSetupArgs, runSetup, which } from "./setup.ts";
 import { extBinDir, extNpmBinDir, findBin, installPlan } from "./datasources.ts";
 import { KIWI_VERSION, installKiwi, probeKiwi } from "./kiwi.ts";
 import { diarizeDir, installDiarizer } from "./diarize.ts";
+import { tr } from "./i18n.ts";
 
 const WIN = process.platform === "win32";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -81,6 +82,7 @@ ${B("관리")}
   zaevis ext install diarize   화자 구분 모델 (whisperX 설치에 포함, 계정 없이 sherpa-onnx, 약 33MB)
   zaevis ext install kiwi      한국어 형태소 분석기 설치 — 활용형(인증서를)도 키워드 검색 (<상태 폴더>/ext/kiwi, 약 130MB)
   zaevis ext install <cli>     외부 소스 CLI 설치 (slacrawl·notcrawl·mailcrawl… → <상태 폴더>/ext/npm, rclone·hister → brew)
+  zaevis remote [on|off|token|host add <이름>]  다른 기기의 브라우저에서 쓰기 (토큰 로그인, docs/remote.md)
   zaevis doctor               필요한 도구 점검`);
 }
 
@@ -128,8 +130,8 @@ function needNode(): void {
   const major = Number(process.versions.node.split(".")[0]);
   if (major < 24) die(`Node.js 24 이상이 필요합니다 (현재 ${process.version}): https://nodejs.org`);
   if (!existsSync(join(SERVER, "node_modules"))) {
-    if (BUNDLED) die(`앱 파일이 손상되었습니다 (${join(SERVER, "node_modules")} 없음). zaevis를 다시 설치하세요.`);
-    info("서버 의존성 설치 중…");
+    if (BUNDLED) die(tr(`앱 파일이 손상되었습니다 (${join(SERVER, "node_modules")} 없음). zaevis를 다시 설치하세요.`, `The app files are damaged (${join(SERVER, "node_modules")} is missing). Reinstall zaevis.`));
+    info(tr("서버 의존성 설치 중…", "Installing server dependencies…"));
     spawnSync(WIN ? "npm.cmd" : "npm", ["install", "--no-fund", "--no-audit", "--silent"], { cwd: SERVER, stdio: "inherit", shell: WIN });
   }
 }
@@ -166,6 +168,10 @@ function child(script: string, args: string[], extraEnv: NodeJS.ProcessEnv = {})
  *  launch via `cmd /c start` — a grandchild outside the job. */
 function spawnServer(): void {
   const script = join(SERVER, "src", "main.ts");
+  // The app passes its screen language for the output it shows; the long-lived server instead
+  // follows the saved setting (and each request's Accept-Language), so a later change applies.
+  const env = { ...process.env };
+  delete env.ZAEVIS_LOCALE;
   try {
     unlinkSync(PID_FILE);
   } catch {}
@@ -173,11 +179,11 @@ function spawnServer(): void {
     const q = (s: string) => `"${s.replace(/"/g, "")}"`;
     const launcher = join(STATE, "server-launch.cmd");
     writeFileSync(launcher, ["@echo off", `cd /d ${q(SERVER)}`, `${q(process.execPath)} ${q(script)} >> ${q(LOG_FILE)} 2>&1`, ""].join("\r\n"));
-    spawn("cmd.exe", ["/c", "start", "/b", "", launcher], { cwd: STATE, env: process.env, stdio: "ignore", detached: true, windowsHide: true }).unref();
+    spawn("cmd.exe", ["/c", "start", "/b", "", launcher], { cwd: STATE, env, stdio: "ignore", detached: true, windowsHide: true }).unref();
     return;
   }
   const log = openSync(LOG_FILE, "a");
-  const proc = spawn(process.execPath, [script], { cwd: SERVER, detached: true, stdio: ["ignore", log, log], env: process.env });
+  const proc = spawn(process.execPath, [script], { cwd: SERVER, detached: true, stdio: ["ignore", log, log], env });
   closeSync(log);
   proc.unref();
   if (proc.pid) writeFileSync(PID_FILE, String(proc.pid));
@@ -190,7 +196,7 @@ async function serverStart(): Promise<void> {
     const stale = BUILD !== "" && (h.build ?? "") !== BUILD;
     const pid = readPid();
     if (!(stale && pid && pidAlive(pid))) return;
-    info("이전 빌드의 서버가 떠 있어 다시 시작합니다");
+    info(tr("이전 빌드의 서버가 떠 있어 다시 시작합니다", "A server from an older build is running; restarting it"));
     killPid(pid);
     try {
       unlinkSync(PID_FILE);
@@ -199,7 +205,7 @@ async function serverStart(): Promise<void> {
   }
   needNode();
   mkdirSync(STATE, { recursive: true });
-  info(`서버 시작 (${url()})`);
+  info(tr(`서버 시작 (${url()})`, `Starting the server (${url()})`));
   spawnServer();
   for (let i = 0; i < 40; i++) {
     if (await health()) return;
@@ -207,11 +213,11 @@ async function serverStart(): Promise<void> {
     // main.ts writes the pid once it listens; if it appeared and then died, fail early
     if (pid && !pidAlive(pid)) {
       console.error(tail(LOG_FILE, 20));
-      die(`서버가 시작되지 않았습니다. 처음이라면 'zaevis setup'을 먼저 실행하세요. (로그: ${LOG_FILE})`);
+      die(tr(`서버가 시작되지 않았습니다. 처음이라면 'zaevis setup'을 먼저 실행하세요. (로그: ${LOG_FILE})`, `The server did not start. If this is the first run, run 'zaevis setup' first. (log: ${LOG_FILE})`));
     }
     await sleep(250);
   }
-  die(`서버 응답이 없습니다 (로그: ${LOG_FILE})`);
+  die(tr(`서버 응답이 없습니다 (로그: ${LOG_FILE})`, `The server does not answer (log: ${LOG_FILE})`));
 }
 
 async function serverStop(): Promise<void> {
@@ -375,13 +381,13 @@ async function extInstallWhisperx(): Promise<void> {
   if (!uv) {
     uv = join(STATE, "ext", "uv", WIN ? "uv.exe" : "uv");
     if (!existsSync(uv)) {
-      info("uv 내려받는 중 (Python 설치 도구)");
+      info(tr("uv 내려받는 중 (Python 설치 도구)", "Downloading uv (the Python installer)"));
       mkdirSync(dirname(uv), { recursive: true });
       if (WIN) await exec("powershell", ["-NoProfile", "-ExecutionPolicy", "ByPass", "-Command", `$env:UV_UNMANAGED_INSTALL='${dirname(uv)}'; irm https://astral.sh/uv/install.ps1 | iex`]);
       else await exec("sh", ["-c", `curl -LsSf https://astral.sh/uv/install.sh | env UV_UNMANAGED_INSTALL="${dirname(uv)}" sh`]);
     }
   }
-  info(`whisperX 설치 중 → ${venv} (수 분, 1~2GB)`);
+  info(tr(`whisperX 설치 중 → ${venv} (수 분, 1~2GB)`, `Installing whisperX → ${venv} (a few minutes, 1–2 GB)`));
   await exec(uv, ["venv", "--allow-existing", "--python", "3.12", venv]);
   const py = WIN ? join(venv, "Scripts", "python.exe") : join(venv, "bin", "python");
   await exec(uv, ["pip", "install", "--python", py, "whisperx", "imageio-ffmpeg"]);
@@ -392,12 +398,12 @@ async function extInstallWhisperx(): Promise<void> {
   } catch {}
   if (WIN) writeFileSync(link, readFileSync(ff));
   else symlinkSync(ff, link);
-  say(`${G("✓")} whisperX 설치 완료. 앱에서 녹음을 올리거나 'zaevis ingest 녹음.m4a'.`);
+  say(`${G("✓")} ${tr("whisperX 설치 완료. 앱에서 녹음을 올리거나 'zaevis ingest 녹음.m4a'.", "whisperX installed. Upload a recording in the app, or run 'zaevis ingest recording.m4a'.")}`);
   try {
     await installDiarizer({ python: py, uv, log: info });
-    say(`${G("✓")} 화자 구분 준비 완료 (계정 없이, sherpa-onnx)`);
+    say(`${G("✓")} ${tr("화자 구분 준비 완료 (계정 없이, sherpa-onnx)", "Speaker labels ready (no account, sherpa-onnx)")}`);
   } catch (err) {
-    say(`${D("○")} 화자 구분은 첫 녹음 때 다시 준비합니다: ${(err as Error).message}`);
+    say(`${D("○")} ${tr("화자 구분은 첫 녹음 때 다시 준비합니다", "Speaker labels will be prepared again on the first recording")}: ${(err as Error).message}`);
   }
 }
 
@@ -405,52 +411,52 @@ async function extInstallWhisperx(): Promise<void> {
 async function extInstallDiarize(): Promise<void> {
   const venv = join(STATE, "ext", "whisperx");
   const py = WIN ? join(venv, "Scripts", "python.exe") : join(venv, "bin", "python");
-  if (!existsSync(py)) die("whisperX가 없습니다. 먼저 'zaevis ext install whisperx'를 실행하세요.");
+  if (!existsSync(py)) die(tr("whisperX가 없습니다. 먼저 'zaevis ext install whisperx'를 실행하세요.", "whisperX is missing. Run 'zaevis ext install whisperx' first."));
   await installDiarizer({ python: py, log: info });
-  say(`${G("✓")} 화자 구분 준비 완료 → ${diarizeDir()}`);
+  say(`${G("✓")} ${tr("화자 구분 준비 완료", "Speaker labels ready")} → ${diarizeDir()}`);
 }
 
 /** Installs the Kiwi library + model for MinSync's Korean BM25 tokenizer (see kiwi.ts). `--force` re-downloads. */
 async function extInstallKiwi(force: boolean): Promise<void> {
   const before = probeKiwi();
   if (before.installed && before.source !== "zaevis" && !force) {
-    say(`${G("✓")} Kiwi 이미 있음 (${before.source === "env" ? "KIWI_LIBRARY_PATH·KIWI_MODEL_PATH" : before.library})`);
+    say(`${G("✓")} ${tr("Kiwi 이미 있음", "Kiwi already present")} (${before.source === "env" ? "KIWI_LIBRARY_PATH·KIWI_MODEL_PATH" : before.library})`);
     return;
   }
   const s = await installKiwi({ force, log: info });
-  if (!s.installed) die(`설치했지만 찾지 못했습니다: ${s.dir}`);
-  say(`${G("✓")} Kiwi ${KIWI_VERSION} 설치 완료 → ${s.dir}`);
-  say("  검색 색인을 처음부터 다시 만들어야 활용형(인증서를 → 인증서)이 검색됩니다: 앱의 색인 창 → '처음부터 다시', 또는 zaevis index --force");
+  if (!s.installed) die(tr(`설치했지만 찾지 못했습니다: ${s.dir}`, `Installed but not found: ${s.dir}`));
+  say(`${G("✓")} ${tr(`Kiwi ${KIWI_VERSION} 설치 완료`, `Kiwi ${KIWI_VERSION} installed`)} → ${s.dir}`);
+  say(tr("  검색 색인을 처음부터 다시 만들어야 활용형(인증서를 → 인증서)이 검색됩니다: 앱의 색인 창 → '처음부터 다시', 또는 zaevis index --force", "  Rebuild the search index from scratch so inflected Korean words are found: the app's index window → 'Rebuild from scratch', or zaevis index --force"));
 }
 
 /** Installs an external datasource CLI (see datasources.ts TEMPLATES): npm into $STATE/ext/npm, or brew. */
 async function extInstallCli(bin: string): Promise<void> {
   const already = findBin(bin);
   if (already) {
-    say(`${G("✓")} ${bin} 이미 설치됨: ${already}`);
+    say(`${G("✓")} ${tr(`${bin} 이미 설치됨`, `${bin} already installed`)}: ${already}`);
     return;
   }
   const plan = installPlan(bin);
   if (plan.kind === "none") die(plan.reason);
   if (plan.kind === "npm") {
     mkdirSync(plan.prefix, { recursive: true });
-    info(`${bin} 설치 중 (npm → ${plan.prefix})`);
+    info(tr(`${bin} 설치 중`, `Installing ${bin}`) + ` (npm → ${plan.prefix})`);
     await exec(plan.npm, ["install", "-g", "--prefix", plan.prefix, "--no-fund", "--no-audit", plan.pkg], { env: { ...process.env, PATH: `${dirname(plan.npm)}${delimiter}${process.env.PATH ?? ""}` } });
   } else if (plan.kind === "brew") {
-    info(`${bin} 설치 중 (brew install ${plan.pkg})`);
+    info(tr(`${bin} 설치 중`, `Installing ${bin}`) + ` (brew install ${plan.pkg})`);
     await exec(plan.brew, ["install", plan.pkg], { env: { ...process.env, HOMEBREW_NO_AUTO_UPDATE: "1" } });
-    if (bin === "hister") await exec(plan.brew, ["services", "start", "hister"]).catch(() => say(D("brew services start hister 는 직접 실행하세요")));
+    if (bin === "hister") await exec(plan.brew, ["services", "start", "hister"]).catch(() => say(D(tr("brew services start hister 는 직접 실행하세요", "Run brew services start hister yourself"))));
   } else {
     // a GitHub release tarball: look up the latest version, download the platform asset, unpack into ext/bin
-    info(`${bin} 최신 릴리스 확인 중 (${plan.repo})`);
+    info(tr(`${bin} 최신 릴리스 확인 중`, `Checking the latest ${bin} release`) + ` (${plan.repo})`);
     const rel = (await (await fetch(`https://api.github.com/repos/${plan.repo}/releases/latest`, { headers: { "user-agent": "zaevis" } })).json()) as { tag_name?: string; assets?: Array<{ name: string; browser_download_url: string }> };
     const version = (rel.tag_name ?? "").replace(/^v/, "");
     const wanted = plan.asset(version);
     const asset = rel.assets?.find((a) => a.name === wanted) ?? rel.assets?.find((a) => wanted !== null && a.name.endsWith(wanted.replace(/^[^-]+-[^-]+-/, "")));
-    if (!asset) die(`릴리스에서 ${wanted} 를 찾지 못했습니다: ${rel.assets?.map((a) => a.name).join(", ") ?? "자산 없음"}`);
+    if (!asset) die(tr(`릴리스에서 ${wanted} 를 찾지 못했습니다`, `${wanted} is not in the release`) + `: ${rel.assets?.map((a) => a.name).join(", ") ?? tr("자산 없음", "no assets")}`);
     mkdirSync(plan.dir, { recursive: true });
     const tgz = join(plan.dir, asset.name);
-    info(`${asset.name} 내려받는 중`);
+    info(tr(`${asset.name} 내려받는 중`, `Downloading ${asset.name}`));
     writeFileSync(tgz, Buffer.from(await (await fetch(asset.browser_download_url)).arrayBuffer()));
     await exec("tar", ["-xzf", tgz, "-C", plan.dir]);
     unlinkSync(tgz);
@@ -468,9 +474,9 @@ async function extInstallCli(bin: string): Promise<void> {
     if (existsSync(b)) await exec("chmod", ["+x", b]);
   }
   const found = findBin(bin);
-  if (!found) die(`${bin} 설치가 끝났지만 실행 파일을 찾지 못했습니다 (${extBinDir()}, ${extNpmBinDir()} 확인)`);
-  say(`${G("✓")} ${bin} 설치 완료: ${found}`);
-  say("  이제 그 도구에서 로그인·수집을 한 번 한 뒤 앱의 연결 탭에서 연결하세요.");
+  if (!found) die(tr(`${bin} 설치가 끝났지만 실행 파일을 찾지 못했습니다`, `${bin} installed, but its executable was not found`) + ` (${extBinDir()}, ${extNpmBinDir()})`);
+  say(`${G("✓")} ${tr(`${bin} 설치 완료`, `${bin} installed`)}: ${found}`);
+  say(tr("  이제 그 도구에서 로그인·수집을 한 번 한 뒤 앱의 연결 탭에서 연결하세요.", "  Now sign in and collect once in that tool, then connect it in the app's Connect tab."));
 }
 
 async function doctor(): Promise<void> {
@@ -562,7 +568,7 @@ async function main(argv: string[]): Promise<void> {
       needNode();
       process.exitCode = await child("cli.ts", [cmd, ...rest]);
       return;
-    case "sources": case "schedule": case "ingest": case "redact":
+    case "sources": case "schedule": case "ingest": case "redact": case "remote":
       needNode();
       process.exitCode = await child("cli.ts", [cmd, ...rest]);
       return;

@@ -21,6 +21,7 @@ import { getKey as openrouterKey } from "./rerank.ts";
 import { applyProposal, diffSnapshot, isEmptyProposal, newProposalId, restoreSnapshot, saveProposal, takeSnapshot, type Proposal } from "./review.ts";
 import { Worklog } from "./worklog.ts";
 import { redact } from "./redact.ts";
+import { tr } from "./i18n.ts";
 
 export type AgentId = "claude" | "codex" | "cursor" | "gemini" | "openrouter";
 /**
@@ -101,10 +102,10 @@ const RUN_TIMEOUT_MS = 30 * 60_000;
 // ── detection ──────────────────────────────────────────────────────────────────
 
 const CLI: Record<Exclude<AgentId, "openrouter">, { title: string; versionArgs: string[]; loginHint: string }> = {
-  claude: { title: "Claude Code", versionArgs: ["--version"], loginHint: "터미널에서 claude login" },
-  codex: { title: "Codex CLI", versionArgs: ["--version"], loginHint: "터미널에서 codex login" },
-  cursor: { title: "Cursor", versionArgs: ["--version"], loginHint: "터미널에서 agent login" },
-  gemini: { title: "Gemini CLI", versionArgs: ["--version"], loginHint: "터미널에서 gemini를 실행해 로그인하거나 GEMINI_API_KEY 설정" },
+  claude: { title: "Claude Code", versionArgs: ["--version"], get loginHint() { return tr("터미널에서 claude login", "run claude login in a terminal"); } },
+  codex: { title: "Codex CLI", versionArgs: ["--version"], get loginHint() { return tr("터미널에서 codex login", "run codex login in a terminal"); } },
+  cursor: { title: "Cursor", versionArgs: ["--version"], get loginHint() { return tr("터미널에서 agent login", "run agent login in a terminal"); } },
+  gemini: { title: "Gemini CLI", versionArgs: ["--version"], get loginHint() { return tr("터미널에서 gemini를 실행해 로그인하거나 GEMINI_API_KEY 설정", "run gemini in a terminal to sign in, or set GEMINI_API_KEY"); } },
 };
 
 /** Version and login answers are kept this long: a login check may run the CLI, and status is polled often. */
@@ -217,7 +218,7 @@ export async function detectAgents(env: NodeJS.ProcessEnv = process.env, hasOpen
     // `cursor-agent` is the Cursor CLI. `agent` is the same binary's other name, used when that one is absent.
     const bin = id === "cursor" ? findBin("cursor-agent", env, dirs) ?? findBin("agent", env, dirs) : findBin(id, env, dirs);
     if (!bin) {
-      out.push({ id, title: CLI[id].title, available: false, detail: "설치되지 않음", loggedIn: null });
+      out.push({ id, title: CLI[id].title, available: false, detail: tr("설치되지 않음", "not installed"), loggedIn: null });
       continue;
     }
     let entry = cache.get(bin);
@@ -226,9 +227,9 @@ export async function detectAgents(env: NodeJS.ProcessEnv = process.env, hasOpen
       entry = { at: now(), version: v, loggedIn: await checkLogin(id, bin, env, exec) };
       cache.set(bin, entry);
     }
-    out.push({ id, title: CLI[id].title, available: true, detail: entry.version || "설치됨", bin, loggedIn: entry.loggedIn ?? null, loginHint: CLI[id].loginHint });
+    out.push({ id, title: CLI[id].title, available: true, detail: entry.version || tr("설치됨", "installed"), bin, loggedIn: entry.loggedIn ?? null, loginHint: CLI[id].loginHint });
   }
-  out.push({ id: "openrouter", title: "OpenRouter API", available: hasOpenrouterKey, detail: hasOpenrouterKey ? "키 저장됨 (설정 → 검색 결과 재정렬)" : "키 없음 — 설정 → 검색 결과 재정렬에서 저장", loggedIn: null });
+  out.push({ id: "openrouter", title: "OpenRouter API", available: hasOpenrouterKey, detail: hasOpenrouterKey ? tr("키 저장됨 (설정 → 검색 결과 재정렬)", "key saved (Settings → Search result reranking)") : tr("키 없음 — 설정 → 검색 결과 재정렬에서 저장", "no key — save one in Settings → Search result reranking"), loggedIn: null });
   return out;
 }
 
@@ -237,8 +238,11 @@ export const usable = (a: AgentInfo): boolean => a.available && a.loggedIn !== f
 
 /** Why nothing can run right now — names a CLI that only needs a login, when there is one. */
 export function noAgentReason(agents: AgentInfo[] = []): string {
-  const base = "쓸 수 있는 에이전트가 없습니다. Claude Code·Codex·Cursor·Gemini CLI 중 하나를 설치하거나 설정에서 OpenRouter 키를 저장하세요.";
-  const out = agents.filter((a) => a.available && a.loggedIn === false).map((a) => `${a.title}는 설치돼 있지만 로그인되지 않았습니다 (${a.loginHint ?? "로그인 필요"}).`);
+  const base = tr(
+    "쓸 수 있는 에이전트가 없습니다. Claude Code·Codex·Cursor·Gemini CLI 중 하나를 설치하거나 설정에서 OpenRouter 키를 저장하세요.",
+    "No agent is available. Install Claude Code, Codex, Cursor or Gemini CLI, or save an OpenRouter key in Settings.",
+  );
+  const out = agents.filter((a) => a.available && a.loggedIn === false).map((a) => tr(`${a.title}는 설치돼 있지만 로그인되지 않았습니다 (${a.loginHint ?? "로그인 필요"}).`, `${a.title} is installed but not signed in (${a.loginHint ?? "sign-in needed"}).`));
   return out.length ? `${out.join(" ")} ${base}` : base;
 }
 
@@ -523,11 +527,11 @@ export async function runOpenRouter(
   opts: { fetchImpl?: typeof fetch; log?: (l: string) => void; today?: Date; scope?: DigestScope; days?: string[] } = {},
 ): Promise<{ ok: boolean; output: string }> {
   const key = openrouterKey();
-  if (!key) return { ok: false, output: "OpenRouter 키가 없습니다." };
+  if (!key) return { ok: false, output: tr("OpenRouter 키가 없습니다.", "There is no OpenRouter key.") };
   const scope = opts.scope ?? "weekly";
   const since = lastWeeklyDate(cfg.worklogDir);
   const inputs = await gatherInputs(cfg.worklogDir, since, undefined, scope === "daily" ? (opts.days ?? []) : undefined);
-  if (!inputs.files.length) return { ok: true, output: `정리할 새 입력이 없습니다 (마지막 정리: ${since ?? "없음"}).` };
+  if (!inputs.files.length) return { ok: true, output: tr(`정리할 새 입력이 없습니다 (마지막 정리: ${since ?? "없음"}).`, `Nothing new to digest (last digest: ${since ?? "never"}).`) };
   opts.log?.(`입력 ${inputs.files.length}개 파일, ${inputs.text.length}자 → ${model}`);
   const wl = new Worklog(cfg.worklogDir);
   const projects = (await wl.projects()).map((p) => `- ${p.slug}: ${p.title} (${p.status}) ${p.currentState.slice(0, 120)}`).join("\n") || "(없음)";
@@ -538,7 +542,11 @@ export async function runOpenRouter(
   const user = `오늘: ${(opts.today ?? new Date()).toISOString().slice(0, 10)} · ${head}\n${monthly}\n\n기존 프로젝트:\n${projects}\n\n이 달의 기존 로그 줄(중복 금지):\n${recent}\n\n입력:${inputs.text}`;
   const plan = await chatJson(key, model, scope === "daily" ? DAILY_RULES : RULES, user, opts.fetchImpl);
   const r = await applyPlan(cfg.worklogDir, plan, opts.today, scope);
-  return { ok: true, output: `로그 ${r.lines}줄 추가 · 프로젝트 ${r.projects.length}개 갱신(${r.projects.join(", ") || "-"}) · inbox ${r.processed}개 처리${r.summary ? ` · 월간 초안 ${r.summary}` : ""}` };
+  return { ok: true, output: tr(
+      `로그 ${r.lines}줄 추가 · 프로젝트 ${r.projects.length}개 갱신(${r.projects.join(", ") || "-"}) · inbox ${r.processed}개 처리${r.summary ? ` · 월간 초안 ${r.summary}` : ""}`,
+      `${r.lines} log lines added · ${r.projects.length} projects updated (${r.projects.join(", ") || "-"}) · ${r.processed} inbox files handled${r.summary ? ` · monthly draft ${r.summary}` : ""}`,
+    ),
+  };
 }
 
 // ── the runner the server and the daily job share ──────────────────────────────
@@ -597,7 +605,7 @@ export class DigestRunner {
       let run: DigestRun | undefined;
       if (scope === "daily" && !(await inputFiles(root, null, days)).length) {
         log(`${title}: 정리할 새 기록이 없습니다 (${days.join(", ") || "날짜 없음"})`);
-        run = { lastRun: new Date().toISOString(), agent: list[0].id, ok: true, report: "정리할 새 기록이 없습니다.", scope, days, changed: false };
+        run = { lastRun: new Date().toISOString(), agent: list[0].id, ok: true, report: tr("정리할 새 기록이 없습니다.", "No new records to digest."), scope, days, changed: false };
       }
       for (let i = 0; !run && i < list.length; i++) {
         const current = list[i];
@@ -645,14 +653,14 @@ export class DigestRunner {
             await saveProposal({ id: proposalId, createdAt: new Date().toISOString(), agent: current.id, report: r.output.slice(-4000), status: "pending", ...held });
           }
           const parts = [
-            r.ok ? `로그 ${applied.lines}줄 적용` : "",
-            r.ok && applied.processed ? `inbox ${applied.processed}개 처리` : "",
+            r.ok ? tr(`로그 ${applied.lines}줄 적용`, `${applied.lines} log lines applied`) : "",
+            r.ok && applied.processed ? tr(`inbox ${applied.processed}개 처리`, `${applied.processed} inbox files handled`) : "",
             proposalId
-              ? `검토 대기: ${[held.logLines.length ? `로그 ${held.logLines.length}줄` : "", held.projects.length ? `프로젝트 ${held.projects.length}개` : "", held.summaries.length ? `월간 초안 ${held.summaries.length}` : "", held.processed.length ? `inbox ${held.processed.length}개` : ""].filter(Boolean).join(" · ")}`
+              ? `${tr("검토 대기", "Waiting for review")}: ${[held.logLines.length ? tr(`로그 ${held.logLines.length}줄`, `${held.logLines.length} log lines`) : "", held.projects.length ? tr(`프로젝트 ${held.projects.length}개`, `${held.projects.length} projects`) : "", held.summaries.length ? tr(`월간 초안 ${held.summaries.length}`, `${held.summaries.length} monthly drafts`) : "", held.processed.length ? tr(`inbox ${held.processed.length}개`, `${held.processed.length} inbox files`) : ""].filter(Boolean).join(" · ")}`
               : "",
-            diff.removedLines.length ? `지운 줄 ${diff.removedLines.length}(되살림)` : "",
+            diff.removedLines.length ? tr(`지운 줄 ${diff.removedLines.length}(되살림)`, `${diff.removedLines.length} deleted lines (restored)`) : "",
           ].filter(Boolean);
-          const summary = parts.join(" · ") || "바뀐 것이 없습니다.";
+          const summary = parts.join(" · ") || tr("바뀐 것이 없습니다.", "Nothing changed.");
           log(summary);
           r = { ok: r.ok, output: `${summary}\n\n${r.output}` };
         }
@@ -665,12 +673,12 @@ export class DigestRunner {
         // the daily run is quiet unless it needs the user: a proposal to review, or a failure
         if (scope === "weekly" || proposalId || !r.ok) {
           this.opts.notify?.(
-            proposalId ? "정리 제안이 준비됐습니다" : r.ok ? "정리 완료" : "정리 실패",
-            skipped.length ? `${skipped.join(", ")} 할당량 → ${current.title}. ${proposalId ? "앱에서 검토하세요." : ""}`.trim() : proposalId ? "프로젝트 갱신을 메모리 탭에서 검토하고 적용하세요." : r.output.split("\n").find((l) => l.trim()) ?? "",
+            proposalId ? tr("정리 제안이 준비됐습니다", "A digest proposal is ready") : r.ok ? tr("정리 완료", "Digest done") : tr("정리 실패", "Digest failed"),
+            skipped.length ? `${tr(`${skipped.join(", ")} 할당량 → ${current.title}.`, `${skipped.join(", ")} quota → ${current.title}.`)} ${proposalId ? tr("앱에서 검토하세요.", "Review it in the app.") : ""}`.trim() : proposalId ? tr("프로젝트 갱신을 메모리 탭에서 검토하고 적용하세요.", "Review and apply the project updates in the Memory tab.") : r.output.split("\n").find((l) => l.trim()) ?? "",
           );
         }
       }
-      const finished = run ?? { lastRun: new Date().toISOString(), agent: list[0].id, ok: false, report: "넘길 서비스가 없습니다.", rail: this.rail, scope, days };
+      const finished = run ?? { lastRun: new Date().toISOString(), agent: list[0].id, ok: false, report: tr("넘길 서비스가 없습니다.", "No service left to hand it to."), rail: this.rail, scope, days };
       const state = loadState() as Record<string, unknown>;
       state.digest = finished;
       if (finished.ok) state.digestOkAt = finished.lastRun;

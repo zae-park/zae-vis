@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { appendFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, normalize, sep } from "node:path";
 import { redact } from "./redact.ts";
+import { tr } from "./i18n.ts";
 
 export type LogEntry = {
   date: string;          // "10-06" as written in the log
@@ -189,7 +190,7 @@ export class Worklog {
     if (i < 0) return null;
     const cur = parseLogLine(lines[i])!;
     const date = patch.date ?? cur.date;
-    if (!/^\d{1,2}-\d{1,2}$/.test(date)) throw new Error(`날짜 형식이 올바르지 않습니다: ${date} (예: 10-06)`);
+    if (!/^\d{1,2}-\d{1,2}$/.test(date)) throw new Error(tr(`날짜 형식이 올바르지 않습니다: ${date} (예: 10-06)`, `Bad date: ${date} (e.g. 10-06)`));
     const [mm, dd] = date.split("-").map(Number);
     const text = redact((patch.text ?? cur.text).trim()) + (cur.source ? ` (src: ${cur.source})` : "");
     const line = formatLogLine({ text, tags: patch.tags ?? cur.tags, projects: patch.projects ?? cur.projects, date: new Date(Number(month.slice(0, 4)), mm - 1, dd, 12) });
@@ -221,7 +222,7 @@ export class Worklog {
   }
 
   async saveTranscript(name: string, text: string, date = new Date()): Promise<string> {
-    if (!text.trim()) throw new Error("전사본 내용이 비어 있습니다.");
+    if (!text.trim()) throw new Error(tr("전사본 내용이 비어 있습니다.", "The transcript is empty."));
     const dir = join(this.root, "inbox", "transcripts");
     await mkdir(dir, { recursive: true });
     const file = freePath(dir, safeStem(name, date), ".txt");
@@ -360,14 +361,14 @@ const TAG_OK = /^[\p{L}\p{N}_-]{1,30}$/u;
 
 export function formatLogLine(e: NewLogLine): string {
   const text = e.text.replace(/\s+/g, " ").trim();
-  if (!text) throw new Error("내용이 비어 있습니다.");
-  if (text.length > 500) throw new Error("한 줄은 500자 이내로 써 주세요.");
+  if (!text) throw new Error(tr("내용이 비어 있습니다.", "The text is empty."));
+  if (text.length > 500) throw new Error(tr("한 줄은 500자 이내로 써 주세요.", "Keep a line within 500 characters."));
   const d = e.date ?? new Date();
   const p = (n: number) => String(n).padStart(2, "0");
   const projects = (e.projects ?? []).map((x) => x.trim()).filter(Boolean);
   const tags = (e.tags ?? []).map((x) => x.replace(/^#/, "").trim()).filter(Boolean);
-  for (const s of projects) if (!SLUG_RE.test(s) || s.includes("..")) throw new Error(`프로젝트 이름이 올바르지 않습니다: ${s}`);
-  for (const t of tags) if (!TAG_OK.test(t)) throw new Error(`태그가 올바르지 않습니다: ${t}`);
+  for (const s of projects) if (!SLUG_RE.test(s) || s.includes("..")) throw new Error(tr(`프로젝트 이름이 올바르지 않습니다: ${s}`, `Bad project name: ${s}`));
+  for (const t of tags) if (!TAG_OK.test(t)) throw new Error(tr(`태그가 올바르지 않습니다: ${t}`, `Bad tag: ${t}`));
   return ["-", `${p(d.getMonth() + 1)}-${p(d.getDate())}`, ...projects.map((x) => `[[${x}]]`), ...tags.map((t) => `#${t}`), text].join(" ");
 }
 

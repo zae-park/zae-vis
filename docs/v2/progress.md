@@ -1,0 +1,60 @@
+# 개발 상태 및 의사결정
+
+2026-11-29 | Phase 0 설계 종료 / Phase 1 준비 | 기준 커밋 522c9305afd26e16b9fafe48eef1e5a8a9e125fa
+
+## 확정 방향
+- D001: 지식 및 작업 상태 자산화, 자동관리, 에이전트 간 공유 및 인계가 제품 목표.
+- D002: 여섯 가지 논리 지식 유형을 기반으로 하되 물리 저장 방식과 분리.
+- D003: 핵심 도메인 및 관리 계약을 자체 구축. Mem0/RAG/Graph 등은 교체 가능한 수단.
+- D004: 기존 기능/스택의 호환성은 필수 아님. 필요하면 재작성. 실제 사용자 기록은 보호.
+- D005: 프론트에 지식 계층/아키텍처 설명 페이지를 독립 기능으로 설계.
+- D006: 일정 기반이 아니라 단계별 목표 및 완료 기준으로 진행.
+
+## 제안 (미확정)
+- SQLite local-first 초기 후보, PostgreSQL 대안. Node/Flutter 유지 여부는 비용과 구조 적합성으로 결정.
+- (변경) dev 직접 push, 큰 업데이트 및 dev 테스트 완료 후에만 main PR.
+- Phase 1에서 Architecture 화면 MVP. 실제 화면은 아직 구현하지 않음.
+
+## 완료/진행
+- [x] 기존 README 및 핵심 서버 모듈 정적 분석
+- [x] Vision, taxonomy, architecture, audit, roadmap 초안
+- [x] 기준선 CI 조회: main 522c9305 및 dev 048ee72 성공. 새 dev CI 별도 확인 필요
+- [ ] ChatGPT 연동: 공식 문서 확인 및 GitHub 명시적 read/write 실측 완료; 직접 zae-vis 연동 미완료
+- [ ] 저장소/스택: SQLite 기초 실험 3/3 통과(Node 22), ADR 초안; Node 24 CI 및 최종 스택 선택 미완료
+- [ ] 데이터 보호/전환 테스트 계획과 화면 명세 확정
+- [x] Phase 0 설계 종료 검토 (미실측 항목은 phase0-exit.md 참조)
+
+## 다음 행동
+1. 현재 CI의 기준 커밋 결과와 이 문서 PR의 CI를 확인한다. 기존 실패는 기록하고 v2의 요구에 맞는 테스트 경계를 정한다.
+2. ChatGPT 앱에서 외부 지식 읽기/쓰기 및 자동 호출을 검증할 수 있는 최소 연결을 파악한다. 실제 개인 기록을 쓰지 말고 가짜 fixture를 사용한다.
+3. 단일 writer 로컬 저장소와 원격 접근 후보를 비교하고 revision/transaction/backup PoC를 만든다.
+4. 기술 선택 ADR과 신규 코드 배치, Phase 1 구현 backlog를 확정한다.
+
+작업 종료 시 완료/미완료, 관련 commit/PR, 근거, 다음 행동을 갱신한다. 중요한 설계 변경은 ADR로 관리한다.
+
+## 2026-11-29 dev 전환 및 Phase 0 후속 작업
+- D007 확정(사용자 지시): 각 작업은 dev에 직접 push, 큰 업데이트 및 dev 테스트 완료 후 main PR. PR #3은 closed (main에 병합하지 않음).
+- dev 048ee72의 기존 8개 커밋을 보존하여 문서 merge bde5a208 완료. CI 변경 12f77185로 dev push 테스트 및 main-only release 조건 추가.
+- 기존 dev remote 구현 감사 보완. SQLite spike a42b9216 추가, 격리 환경 3/3 통과. 현재 전체 코드 테스트는 GitHub Actions 기준선 성공 확인까지만 완료.
+- [capabilities.md](capabilities.md), [ADR-0001](adr/0001-storage-stack.md) 작성.
+- 다음: 최신 dev CI 확인 → taxonomy와 API contract/데이터 안전 및 frontend 명세 확정 → 스택 ADR 확정. custom MCP의 실제 연결 제한은 명시적 fallback과 함께 추적한다.
+
+## 상세 도메인 설계 (2026-11-29)
+- dev 6721ac64 push CI [46176054083](https://github.com/zae-park/zae-vis/actions/runs/46176054083) 성공: 서버 3 OS, Flutter app, desktop 2 OS, release skipped. 이전 dev push 2건은 cancelled.
+- domain-spec.md: 여섯 유형의 생성/갱신/조회/만료, 엔티티/관계, 상태 전이, revision/fence, conflict/approval, context 및 예시를 상세화.
+- interface-contract.md, frontend-spec.md, data-safety.md: 계약, 화면 및 안전한 전환 초안 완료.
+- 설계 선택 제안: Working은 state view, Knowledge Base는 artifact/reference view; generic asset 중복 금지. 기본 자동 승인 범위 제한. 명령 멱등성/권한은 공통 서비스에서 처리.
+- 남은 Phase 0: UI/실행 스택 최종 ADR, 실제 ChatGPT custom MCP/대체 package PoC 및 데이터 전환 fixture 검증; 상세 문서 검토. 이번 작업은 문서만 변경, 신규 구현 없음. 새 커밋 CI는 별도 확인.
+
+## 도메인 확장성과 MVP 기술 선택 (2026-11-29)
+- dev 6e27d43f push CI 46178025860 success 확인.
+- 사용자 요청: 목표 아키텍처 유지, 확대 시 내부 상세가 보이는 Architecture view. semantic zoom L0~L3와 모드 요구사항 기록.
+- ADR-0002: Knowledge Lifecycle과 schema/domain evolution 분리, stable core + typed registry + explicit entity promotion, versioned migration.
+- ADR-0003: Node 24/TypeScript, SQLite single service, Flutter 우선 기준안. 별도 경쟁 스택 PoC/운영 호스팅 미검증.
+- Phase 1 backlog 분해 완료. Phase 0 남은 실제 검증: manual package/legacy import fixtures, custom MCP account/endpoint capability, UI prototype; 외부 제약은 별도로 기록. 이번 변경은 설계 문서이며 실제 UI/registry 구현 없음.
+
+## Phase 0 종료 (2026-11-29)
+- D008 사용자 확정: Python 백엔드. ADR-0004가 ADR-0003의 백엔드 선택을 대체.
+- D009 사용자 확정: 의미 변화는 AI 제안 + 이해하기 쉬운 자연어 질문 + 사용자 승인, 별도 Evolution Center. Concept Evolution 상세 계약 반영.
+- 이전 dev 53881e6e push CI 46179271606 success 확인. Python 3.13.5 격리 환경 합성 spike pytest 3/3 통과. 신규 CI 미확인.
+- Phase 0 설계 종료. 직접 MCP, 실제 legacy migration, UI PoC, Python production CI 등 미실측 항목은 phase0-exit.md 및 Phase 1 backlog로 이관. 다음 행동 P1-01 Python skeleton 및 CI. main 변경/신규 PR 없음.

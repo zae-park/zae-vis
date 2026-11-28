@@ -12,12 +12,13 @@ import { stdin, stdout } from "node:process";
 import { fileURLToPath } from "node:url";
 import { copyFile, mkdir } from "node:fs/promises";
 import { basename, extname } from "node:path";
-import { loadConfig, loadSources, saveSourceSettings, transcribeLanguageFor } from "./config.ts";
+import { loadConfig, loadSources, saveAppSettings, saveSourceSettings, transcribeLanguageFor } from "./config.ts";
 import { installSchedule, removeSchedule, scheduleStatus } from "./schedule.ts";
 import { listSources } from "./sources/index.ts";
 import { AUDIO_EXT, TEXT_EXT, transcribeFile, whisperxBin } from "./transcribe.ts";
 import { freePath, safeStem } from "./worklog.ts";
 import { copyRedacted, scanWorklog } from "./redact.ts";
+import { newRemoteToken, normalizeRemote, remoteToken, tokenHint } from "./remote.ts";
 
 // ── colours ────────────────────────────────────────────────────────────────
 const useColor = stdout.isTTY && !process.env.NO_COLOR;
@@ -235,6 +236,35 @@ export async function runLocal(cmd: string, args: string[]): Promise<string | nu
       if (!st.supported) return c.yellow(`macOS가 아니라 launchd를 쓸 수 없습니다. ${st.hint ?? ""}`);
       if (!st.installed) return `예약 없음. 'zaevis schedule install' 로 매일 ${cfg.dailyAt}에 수집·색인합니다.`;
       return `${st.loaded ? c.green("●") : c.yellow("●")} 매일 ${st.dailyAt} 수집·색인 ${st.loaded ? "" : "(등록됐지만 아직 로드되지 않음)"}\n${c.dim(st.plist)}`;
+    }
+    case "remote": {
+      // Browser access from other devices (remote.ts, docs/remote.md). Changes need a server restart.
+      const [action, sub, value] = args;
+      let r = cfg.remote;
+      const save = (next: typeof r) => {
+        r = normalizeRemote(next);
+        saveAppSettings({ remote: r });
+      };
+      let shown: string | null = null;
+      if (action === "on") {
+        save({ ...r, enabled: true });
+        if (!remoteToken()) shown = newRemoteToken();
+      } else if (action === "off") save({ ...r, enabled: false });
+      else if (action === "token") shown = newRemoteToken();
+      else if (action === "host" && (sub === "add" || sub === "remove") && value) {
+        const h = value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[/:].*$/, "");
+        save({ ...r, hosts: sub === "add" ? [...r.hosts, h] : r.hosts.filter((x) => x !== h) });
+        if (sub === "add" && !r.hosts.includes(h)) throw new CliError(`호스트 이름이 올바르지 않습니다: ${value}`);
+      } else if (action === "bind" && (sub === "all" || sub === "loopback")) save({ ...r, bind: sub });
+      else if (action && action !== "status") throw new CliError("사용법: zaevis remote [status | on | off | token | host add|remove <이름> | bind loopback|all]");
+      const lines = [
+        `${r.enabled ? c.green("●") : c.dim("○")} 원격 접속 ${r.enabled ? "켬" : "끔"} · 듣는 주소 ${r.enabled && r.bind === "all" ? "모든 네트워크 (http)" : "127.0.0.1 (같은 기기의 터널용)"}`,
+        `  호스트: ${r.hosts.length ? r.hosts.join(", ") : c.dim("없음 — zaevis remote host add <터널 주소>")}`,
+        `  토큰: ${shown ?? tokenHint(remoteToken()) ?? c.dim("없음 — zaevis remote token")}`,
+      ];
+      if (shown) lines.push(c.yellow("  토큰은 지금만 보입니다. 브라우저 로그인 화면에 붙여 넣으세요 (잃어버리면 zaevis remote token 으로 새로 만듭니다)."));
+      if (action && action !== "status") lines.push(c.dim("  서버를 다시 시작해야 적용됩니다: zaevis stop && zaevis start"));
+      return lines.join("\n");
     }
     case "redact": {
       const apply = args.includes("--apply");

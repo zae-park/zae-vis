@@ -88,7 +88,12 @@ AutoRAG Lite 검색 응답 형태는 공개 계약이 아니라서 `normalizeSea
 
 - 구조: `app/l10n.yaml` + `flutter_localizations`/gen_l10n. 생성 파일 `app/lib/l10n/app_localizations*.dart`도 커밋합니다.
 - 테스트는 `test/flutter_test_config.dart`가 시스템 언어를 한국어로 두므로 한국어 문구로 찾습니다.
-- **아직 한국어로만 나오는 것**: 서버가 만들어 앱이 그대로 보여 주는 글 — API 오류의 `message`, 시스템 알림, 상태 문구(`hint`, `loginHint`, 색인·전사 진행 메시지, 데이터소스 템플릿 제목 등, `server/src` 약 530곳). 다음 단계는 서버가 사람이 읽는 문장 대신 코드(`code` + 인자)를 함께 보내고 앱이 그 코드를 ARB 문자열로 바꾸는 것, 또는 요청 헤더 `Accept-Language`(앱 locale)를 보고 서버가 문장을 고르는 것입니다. 알림은 앱 밖에서 뜨므로 서버가 `config.appearance.locale`을 읽어 고르면 됩니다.
+- **서버가 만든 글**(API 오류의 `message`, 시스템 알림, `hint`·`loginHint`, 색인·전사·수집 진행 문구, 데이터소스·커넥터의 제목·설명·칸 이름)도 화면 언어를 따릅니다. 서버 `server/src/i18n.ts`의 `tr("한국어", "English")`를 그 문장이 있는 자리에 둡니다. 언어는 다음 순서로 정합니다.
+  1. 요청의 `Accept-Language`: 앱(`api.dart _LocaleClient`)이 모든 요청에 화면 언어를 붙입니다. 그 요청이 시작한 작업(정리·리포트)에도 `AsyncLocalStorage`로 이어집니다.
+  2. 환경 변수 `ZAEVIS_LOCALE=ko|en`: 앱이 마법사·설치 창에 출력을 보여 줄 때 `zaevis setup`·`ext install`에 넘깁니다(`backend_io.dart`). 오래 도는 서버(`zaevis start`)에는 넘기지 않습니다. 서버 테스트는 `test/locale.setup.ts`로 한국어에 고정합니다.
+  3. `config.appearance.locale`. `system`이면 OS 언어(`LC_ALL`·`LC_MESSAGES`·`LANG`)가 한국어일 때 한국어, 그 밖은 영어이고, `C` 로캘(설정 없는 서버)은 한국어입니다. 요청 밖에서 뜨는 알림(18:30 `daily.ts`)은 여기서 정합니다.
+  - 고정된 목록(데이터소스 템플릿, 기본 커넥터, 기록 종류 이름)은 한국어 원문을 그대로 두고, 영어 표(`TEMPLATE_EN`·`SOURCE_EN`·`KIND_EN`)로 내보낼 때 바꿉니다.
+- **아직 한국어만**: 터미널 전용 출력(`zaevis help`·`doctor`, `cli.ts`의 검색·로그·리포트 표시)과 서버 로그(`server.log`·`daily.log`)입니다. worklog에 쓰는 글(로그 머리, 수집 파일, 리포트 본문, 회의 초안 머리)은 데이터라 언어를 바꾸지 않습니다. 상태 파일에 남는 문구(정리 보고, 수집 메모)는 만들어진 때의 언어로 남습니다.
 - 질문·리포트·정리 프롬프트와 그 결과(에이전트가 쓰는 글)는 언어 설정과 상관없이 한국어입니다.
 
 외부 패키지는 `http` 하나만 씁니다. Markdown은 `widgets/markdown_view.dart`의 작은 렌더러가 worklog에서 쓰는 문법(제목, 목록, 체크박스, 코드, `[[링크]]`, `#태그`)만 처리합니다.

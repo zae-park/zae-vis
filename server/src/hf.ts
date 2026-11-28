@@ -4,6 +4,7 @@
 // copy HF_TOKEN into the environment.
 
 import { getSecret, setSecret } from "./rerank.ts";
+import { tr } from "./i18n.ts";
 
 /** Public client id of Hugging Face's own device-code login (`hf auth login`). */
 const CLIENT_ID = process.env.HF_DEVICE_CODE_OAUTH_CLIENT_ID ?? "26be6b09-91c5-47da-9861-d2d2bb7a7e36";
@@ -91,7 +92,7 @@ async function readJson(res: Response): Promise<Record<string, unknown>> {
 async function whoami(token: string, fetchImpl: FetchLike): Promise<string> {
   const res = await fetchImpl(`${ENDPOINT}/api/whoami-v2`, { headers: { authorization: `Bearer ${token}` } });
   const body = await readJson(res);
-  if (!res.ok || typeof body.name !== "string") throw new Error("Hugging Face가 로그인을 받아들이지 않았습니다.");
+  if (!res.ok || typeof body.name !== "string") throw new Error(tr("Hugging Face가 로그인을 받아들이지 않았습니다.", "Hugging Face did not accept the sign-in."));
   return body.name;
 }
 
@@ -159,7 +160,7 @@ export async function startHfLogin(fetchImpl: FetchLike = fetch, wait: (ms: numb
   const verificationUri = typeof body.verification_uri === "string" ? body.verification_uri : `${ENDPOINT}/oauth/device`;
   const complete = typeof body.verification_uri_complete === "string" ? body.verification_uri_complete : verificationUri;
   if (!res.ok || !deviceCode || !userCode) {
-    pending = { deviceCode: "", interval: 5, deadline: 0, view: { state: "error", error: "Hugging Face 로그인 페이지를 열지 못했습니다. 잠시 뒤 다시 시도하세요." } };
+    pending = { deviceCode: "", interval: 5, deadline: 0, view: { state: "error", error: tr("Hugging Face 로그인 페이지를 열지 못했습니다. 잠시 뒤 다시 시도하세요.", "Could not open the Hugging Face sign-in page. Try again in a moment.") } };
     return hfStatus();
   }
   const interval = Math.max(1, Number(body.interval) || 5);
@@ -196,14 +197,14 @@ async function watchLogin(deviceCode: string, interval: number, fetchImpl: Fetch
         continue;
       }
       if (error === "access_denied") {
-        pending = { deviceCode: "", interval: 5, deadline: 0, view: { state: "error", error: "로그인이 취소됐습니다." } };
+        pending = { deviceCode: "", interval: 5, deadline: 0, view: { state: "error", error: tr("로그인이 취소됐습니다.", "Sign-in was cancelled.") } };
         return;
       }
       if (error === "expired_token") break;
     }
-    if (pending?.view.state === "pending") pending = { deviceCode: "", interval: 5, deadline: 0, view: { state: "error", error: "로그인 시간이 지났습니다. 다시 시도하세요." } };
+    if (pending?.view.state === "pending") pending = { deviceCode: "", interval: 5, deadline: 0, view: { state: "error", error: tr("로그인 시간이 지났습니다. 다시 시도하세요.", "Sign-in timed out. Try again.") } };
   } catch (err) {
-    pending = { deviceCode: "", interval: 5, deadline: 0, view: { state: "error", error: (err as Error).message || "로그인에 실패했습니다." } };
+    pending = { deviceCode: "", interval: 5, deadline: 0, view: { state: "error", error: (err as Error).message || tr("로그인에 실패했습니다.", "Sign-in failed.") } };
   } finally {
     poll = null;
   }

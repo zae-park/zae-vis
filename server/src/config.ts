@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 import { normalizeAgentOrder, normalizeAgentSkip, DEFAULT_AGENT_ORDER } from "./rail.ts";
 import { normalizeReportsSetting, type ReportsSetting, type ReportsState } from "./reports.ts";
 import type { AgentId } from "./digest.ts";
+import { tr } from "./i18n.ts";
+import { normalizeRemote, type RemoteSetting } from "./remote.ts";
 
 export const stateDir = (): string => process.env.ZAEVIS_HOME ?? join(homedir(), ".zaevis");
 
@@ -18,7 +20,7 @@ function readJson<T>(file: string, fallback: T): T {
   try {
     return JSON.parse(readFileSync(file, "utf8")) as T;
   } catch (err) {
-    throw new Error(`${file} 을(를) 읽을 수 없습니다: ${(err as Error).message}`);
+    throw new Error(tr(`${file} 을(를) 읽을 수 없습니다`, `Cannot read ${file}`) + `: ${(err as Error).message}`);
   }
 }
 
@@ -32,6 +34,8 @@ export type AppConfig = {
   indexOnInject: boolean; // re-index right after a log line / transcript is added
   localEmbedding: boolean; // keep a local `minsync serve` embedding daemon for semantic search (default on)
   notifications: boolean; // OS notifications for digest / collect / transcription results (default on)
+  startAtLogin: boolean; // Windows: start the server when the user signs in (HKCU Run, see schedule.ts); default off
+  remote: RemoteSetting; // browser access from other devices (remote.ts, docs/remote.md); off by default
   speakers: boolean; // label who spoke in transcripts after the text is saved (default on, see diarize.ts)
   transcribeSpeed: "quiet" | "fast"; // whisperX CPU use: 4 threads (default) or every core (transcribe.ts)
   hotkey: string; // global quick-capture hotkey, e.g. "meta+shift+space"; "" = the platform default
@@ -89,6 +93,8 @@ export function loadConfig(): AppConfig {
     indexOnInject: fc.indexOnInject === true,
     localEmbedding: fc.localEmbedding !== false,
     notifications: fc.notifications !== false,
+    startAtLogin: fc.startAtLogin === true,
+    remote: normalizeRemote(fc.remote),
     speakers: fc.speakers !== false,
     transcribeSpeed: fc.transcribeSpeed === "fast" ? "fast" : "quiet",
     hotkey: typeof fc.hotkey === "string" ? fc.hotkey : "",
@@ -158,7 +164,7 @@ export function saveSourceSettings(name: string, patch: Record<string, unknown>)
 export function addCustomSource(src: CustomSource): void {
   const user = readJson<Record<string, any>>(sourcesFile(), {});
   const custom = Array.isArray(user.custom) ? (user.custom as CustomSource[]) : [];
-  if (custom.some((x) => x.name === src.name)) throw new Error(`이미 있는 이름입니다: ${src.name}`);
+  if (custom.some((x) => x.name === src.name)) throw new Error(tr(`이미 있는 이름입니다: ${src.name}`, `That name is taken: ${src.name}`));
   custom.push({ enabled: true, ...src });
   user.custom = custom;
   writeJson(sourcesFile(), user);
@@ -198,7 +204,7 @@ export function normalizeAppearance(raw: unknown): Appearance {
 }
 
 /** Update top-level settings in ~/.zaevis/config.json (dailyAt, indexOnInject, …). */
-export function saveAppSettings(patch: Partial<Pick<AppConfig, "dailyAt" | "indexOnInject" | "localEmbedding" | "notifications" | "speakers" | "transcribeSpeed" | "hotkey" | "appearance" | "language" | "transcribeLanguage" | "rerank" | "digest" | "reports" | "memoryPaths">>): void {
+export function saveAppSettings(patch: Partial<Pick<AppConfig, "dailyAt" | "indexOnInject" | "localEmbedding" | "notifications" | "startAtLogin" | "remote" | "speakers" | "transcribeSpeed" | "hotkey" | "appearance" | "language" | "transcribeLanguage" | "rerank" | "digest" | "reports" | "memoryPaths">>): void {
   const file = join(stateDir(), "config.json");
   writeJson(file, { ...readJson<Record<string, unknown>>(file, {}), ...patch });
 }

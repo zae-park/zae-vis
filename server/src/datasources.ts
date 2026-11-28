@@ -14,6 +14,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { expandHome, stateDir } from "./config.ts";
 import { allEnvSecrets, getEnvSecret, setEnvSecret } from "./rerank.ts";
+import { tr } from "./i18n.ts";
 
 export type FieldKind = "text" | "path" | "list" | "env";
 
@@ -217,13 +218,104 @@ export const TEMPLATES: DatasourceTemplate[] = [
   },
 ];
 
+// ── English for the template text above (the Korean stays the source; see i18n.ts) ──
+const TEMPLATE_EN: Record<string, string> = {
+  "Discord 데스크톱 앱에서 discrawl이 로컬로 받아쓰는 방식이라 봇 토큰이 필요 없습니다.": "discrawl reads the Discord desktop app locally, so no bot token is needed.",
+  "GitHub REST API로 저장소의 이슈와 PR을 가져옵니다. 토큰은 환경 변수로만 넘깁니다 (값은 저장하지 않음).": "Fetches a repository's issues and PRs with the GitHub REST API. The token is passed only through an environment variable (the value is not saved).",
+  "GitHub 릴리스 tar.gz (changeroa/lazykatok)": "GitHub release tar.gz (changeroa/lazykatok)",
+  "GitHub 이슈·PR": "GitHub issues & PRs",
+  "Hister 주소": "Hister address",
+  "Notion 통합(integration) 토큰은 notcrawl 설정에 넣고, 페이지를 그 통합에 공유한 뒤 notcrawl로 한 번 받아 두세요.": "Put the Notion integration token in notcrawl's settings, share the pages with that integration, then fetch once with notcrawl.",
+  "Obsidian 볼트": "Obsidian vault",
+  "RSS 2.0·Atom 피드를 주기적으로 받아 색인합니다 (설치할 것 없음).": "Fetches RSS 2.0 and Atom feeds regularly and indexes them (nothing to install).",
+  "RSS · 뉴스": "RSS · news",
+  "Spotlight 질의": "Spotlight query",
+  "Telegram 데스크톱 아카이브를 telecrawl로 한 번 받아 두세요 (로그인은 telecrawl에서).": "Fetch the Telegram desktop archive once with telecrawl (sign in there).",
+  "WhatsApp 데스크톱 아카이브를 wacrawl로 한 번 받아 두세요 (QR 로그인은 wacrawl에서).": "Fetch the WhatsApp desktop archive once with wacrawl (QR sign-in there).",
+  "`rclone config`로 리모트를 만들 때 클라우드에 로그인합니다 (OAuth). zaevis는 리모트 이름만 압니다.": "You sign in to the cloud (OAuth) when you create the remote with `rclone config`. zaevis only knows the remote's name.",
+  "`rclone listremotes`에 나오는 이름과 경로.": "The name and path as `rclone listremotes` shows it.",
+  "api.github.com에 Gist 목록·내용 요청을 보냅니다.": "Sends requests for your gist list and contents to api.github.com.",
+  "api.github.com에 저장소 목록·이슈·PR 요청을 보냅니다.": "Sends requests for the repositories' issues and PRs to api.github.com.",
+  "brew services start hister 로 서버를 켜고 브라우저 확장을 설치하세요. 토큰은 Hister 설정에서 켠 경우에만.": "Start the server with brew services start hister and install the browser extension. A token only if you turned one on in Hister.",
+  "cargo install --git https://github.com/NomaDamas/clawgallery (Rust·Python ML 의존성, 설치 안내 참고)": "cargo install --git https://github.com/NomaDamas/clawgallery (Rust and Python ML dependencies; see its install guide)",
+  "clawgallery가 OCR·시각 색인한 스크린샷·사진을 검색합니다.": "Searches screenshots and photos that clawgallery indexed with OCR and vision.",
+  "discrawl의 로컬 아카이브(데스크톱 앱 와이어탭, 봇 토큰 불필요)를 검색합니다.": "Searches discrawl's local archive (desktop app wiretap, no bot token).",
+  "drive · onedrive · dropbox … (선택)": "drive · onedrive · dropbox … (optional)",
+  "https://github.com/NomaDamas/mailcrawl 의 설치 안내대로 (Node·Go 필요)": "Follow the install guide at https://github.com/NomaDamas/mailcrawl (needs Node and Go)",
+  "kMDItemKind == 'PDF' && kMDItemTextContent == '*계약*'": "kMDItemKind == 'PDF' && kMDItemTextContent == '*contract*'",
+  "lazykatok이 맥 카카오톡에서 모은 대화 아카이브를 검색합니다.": "Searches the chat archive lazykatok collected from KakaoTalk on the Mac.",
+  "mailcrawl에 등록한 계정 id. 비우면 기본 계정.": "The account id registered in mailcrawl. Empty means the default account.",
+  "mailcrawl에서 계정을 추가하세요 (Gmail은 OAuth, IMAP은 앱 비밀번호). 비밀번호는 mailcrawl이 보관합니다.": "Add the account in mailcrawl (OAuth for Gmail, an app password for IMAP). mailcrawl keeps the password.",
+  "mailcrawl이 Gmail·IMAP·Maildir에서 받아 둔 메일 아카이브를 검색합니다. 계정 로그인은 mailcrawl에서 합니다.": "Searches the mail archive mailcrawl fetched from Gmail, IMAP or Maildir. You sign in to the account in mailcrawl.",
+  "mdfind로 Spotlight 질의에 맞는 파일을 찾아 본문을 색인합니다 (설치할 것 없음).": "Finds files matching a Spotlight query with mdfind and indexes their text (nothing to install).",
+  "notcrawl이 받아 둔 페이지·데이터베이스·블록 아카이브를 검색합니다 (키워드 검색).": "Searches the pages, databases and blocks notcrawl fetched (keyword search).",
+  "rclone 리모트": "rclone remote",
+  "rclone 리모트(Google Drive, OneDrive, Dropbox …)의 문서를 받아 색인합니다. rclone config로 리모트를 먼저 만드세요.": "Fetches and indexes documents from an rclone remote (Google Drive, OneDrive, Dropbox …). Create the remote with rclone config first.",
+  "rclone이 해당 클라우드에 접속합니다.": "rclone connects to that cloud.",
+  "slacrawl에서 Slack에 로그인해 한 번 수집(sync)해 두어야 합니다. zaevis에 토큰을 넣지 않습니다.": "Sign in to Slack in slacrawl and sync once. No token goes into zaevis.",
+  "slacrawl이 모아 둔 워크스페이스·채널·스레드 아카이브를 검색합니다. 먼저 slacrawl로 로그인·수집해 두세요.": "Searches the workspace, channel and thread archive slacrawl collected. Sign in and sync with slacrawl first.",
+  "slacrawl이 여러 워크스페이스를 담고 있을 때 어느 것을 볼지. 없으면 빈 결과만 나옵니다.": "Which workspace to read when slacrawl holds several. Without it, results are empty.",
+  "telecrawl의 로컬 데스크톱 아카이브를 검색합니다.": "Searches telecrawl's local desktop archive.",
+  "wacrawl의 로컬 아카이브를 검색합니다.": "Searches wacrawl's local archive.",
+  "계정 이름": "Account name",
+  "내 계정의 Gist를 가져와 색인합니다. 토큰 환경 변수가 없으면 `gh auth token`을 씁니다.": "Fetches and indexes your gists. Without the token variable it uses `gh auth token`.",
+  "데이터 폴더": "Data folder",
+  "로그인·토큰 없음. 사진 폴더만 지정합니다.": "No sign-in or token. Just pick the photo folder.",
+  "메일 (mailcrawl)": "Mail (mailcrawl)",
+  "메일 내보내기 (.mbox / .eml)": "Mail export (.mbox / .eml)",
+  "메일 앱에서 내보낸 .mbox·.eml 파일이나 폴더를 AutoRAG가 직접 읽습니다 (설치할 것 없음, 키워드 검색).": "AutoRAG reads .mbox and .eml files or folders exported from your mail app (nothing to install, keyword search).",
+  "메일함": "Mailbox",
+  "별도로 설치해 켜 둔 Hister 서버(확장 프로그램이 방문한 페이지를 모음)를 검색합니다.": "Searches a Hister server you installed and started (its extension collects the pages you visit).",
+  "볼트 폴더": "Vault folder",
+  "볼트의 Markdown 노트를 AutoRAG가 직접 색인합니다 (설치할 것 없음). 키워드·의미 검색 모두 됩니다.": "AutoRAG indexes the vault's Markdown notes directly (nothing to install). Both keyword and semantic search work.",
+  "브라우저 방문 기록 (Hister)": "Browser history (Hister)",
+  "비우면 CLI 기본 위치를 씁니다.": "Empty uses the CLI's default location.",
+  "비우면 lazykatok 기본 위치.": "Empty means lazykatok's default location.",
+  "비우면 mailcrawl 기본 위치.": "Empty means mailcrawl's default location.",
+  "사진 폴더": "Photo folder",
+  "사진·스크린샷 (clawgallery)": "Photos & screenshots (clawgallery)",
+  "서버를 띄운 셸에 이 변수가 있어야 합니다. 값이 아니라 이름만 저장됩니다.": "The shell that started the server must have this variable. Only the name is saved, not the value.",
+  "아카이브 파일": "Archive file",
+  "없음 — 이 맥 안에서 색인합니다.": "Nothing — indexed on this Mac.",
+  "없음": "Nothing",
+  "워크스페이스(팀) ID": "Workspace (team) ID",
+  "이 폴더 안에서만": "Only inside this folder",
+  "저장소": "Repositories",
+  "종류": "Kind",
+  "카카오톡 PC 앱의 로컬 데이터만 읽습니다. 로그인·토큰 없음.": "Reads only the KakaoTalk desktop app's local data. No sign-in or token.",
+  "카카오톡": "KakaoTalk",
+  "클라우드 드라이브 (rclone)": "Cloud drive (rclone)",
+  "토큰 환경 변수 이름": "Token environment variable name",
+  "파일·폴더": "Files & folders",
+  "피드 주소": "Feed URLs",
+  "피드 주소에 HTTP 요청을 보냅니다.": "Sends HTTP requests to the feed URLs.",
+  "한 줄에 하나씩, mdfind 문법.": "One per line, mdfind syntax.",
+  "한 줄에 하나씩, owner/repo 꼴.": "One per line, as owner/repo.",
+  "한 줄에 하나씩.": "One per line.",
+};
+
+/** A template string in the current language (unknown strings pass through). */
+const loc = (s: string): string => tr(s, TEMPLATE_EN[s] ?? s);
+const locOpt = (s: string | undefined): string | undefined => (s === undefined ? s : loc(s));
+
+/** The template as the app should show it: labels, help, descriptions in the current language. */
+function localized(t: DatasourceTemplate): Pick<DatasourceTemplate, "title" | "description" | "fields" | "cli" | "external"> {
+  return {
+    title: loc(t.title),
+    description: loc(t.description),
+    fields: t.fields.map((f) => ({ ...f, label: loc(f.label), ...(f.help !== undefined ? { help: loc(f.help) } : {}), ...(f.placeholder !== undefined ? { placeholder: loc(f.placeholder) } : {}) })),
+    cli: t.cli ? { ...t.cli, install: loc(t.cli.install), ...(t.cli.auth !== undefined ? { auth: locOpt(t.cli.auth) } : {}) } : t.cli,
+    external: locOpt(t.external),
+  };
+}
+
 export const templateByName = (name: string): DatasourceTemplate | undefined => TEMPLATES.find((t) => t.name === name);
 
 /** Korean label for a datasource id (template or alias) — used for search-hit labels too. */
 export function datasourceLabel(id: string, type?: string): string {
   const t = templateByName(type ?? id);
   if (!t) return id;
-  return type && type !== id ? `${t.title} (${id})` : t.title;
+  return type && type !== id ? `${loc(t.title)} (${id})` : loc(t.title);
 }
 
 // ── probe ──────────────────────────────────────────────────────────────────────
@@ -262,7 +354,7 @@ export type Probe = {
 };
 
 export function probe(t: DatasourceTemplate, connector: Record<string, unknown> = {}, env: NodeJS.ProcessEnv = process.env): Probe {
-  const unavailable = t.platform && t.platform !== process.platform ? `${t.platform === "darwin" ? "macOS" : t.platform}에서만 쓸 수 있습니다.` : null;
+  const unavailable = t.platform && t.platform !== process.platform ? ((os) => tr(`${os}에서만 쓸 수 있습니다.`, `Only available on ${os}.`))(t.platform === "darwin" ? "macOS" : t.platform) : null;
   const binPath = t.cli ? findBin(t.cli.bin, env) : null;
   const envs = t.fields
     .filter((f) => f.kind === "env")
@@ -295,24 +387,24 @@ export const extBinDir = (): string => join(stateDir(), "ext", "bin");
  */
 export function installPlan(bin: string, env: NodeJS.ProcessEnv = process.env): InstallPlan {
   const t = TEMPLATES.find((x) => x.cli?.bin === bin);
-  if (!t?.cli) return { kind: "none", reason: `모르는 도구입니다: ${bin}` };
+  if (!t?.cli) return { kind: "none", reason: tr(`모르는 도구입니다: ${bin}`, `Unknown tool: ${bin}`) };
   if (t.cli.npm) {
     const npm = findBin(process.platform === "win32" ? "npm.cmd" : "npm", env) ?? findBin("npm", env);
-    if (!npm) return { kind: "none", reason: `npm이 없습니다. Node.js를 설치한 뒤(brew install node 또는 nodejs.org) 다시 누르거나, 터미널에서: ${t.cli.install}` };
+    if (!npm) return { kind: "none", reason: tr(`npm이 없습니다. Node.js를 설치한 뒤(brew install node 또는 nodejs.org) 다시 누르거나, 터미널에서: ${t.cli.install}`, `npm is missing. Install Node.js (brew install node or nodejs.org) and press again, or in a terminal: ${t.cli.install}`) };
     return { kind: "npm", pkg: t.cli.npm, prefix: extNpmPrefix(), npm };
   }
   if (t.cli.brew) {
     const brew = findBin("brew", env);
-    if (!brew) return { kind: "none", reason: `Homebrew가 없습니다 (https://brew.sh 에서 설치). 터미널에서: ${t.cli.install}` };
+    if (!brew) return { kind: "none", reason: tr(`Homebrew가 없습니다 (https://brew.sh 에서 설치). 터미널에서: ${t.cli.install}`, `Homebrew is missing (install it from https://brew.sh). In a terminal: ${t.cli.install}`) };
     return { kind: "brew", pkg: t.cli.brew, brew };
   }
   if (t.cli.release) {
     const name = t.cli.release.asset(process.platform, process.arch);
-    if (!name) return { kind: "none", reason: `이 플랫폼용 릴리스가 없습니다. 설치 안내: ${t.cli.homepage ?? t.cli.install}` };
+    if (!name) return { kind: "none", reason: tr(`이 플랫폼용 릴리스가 없습니다. 설치 안내: ${t.cli.homepage ?? t.cli.install}`, `No release for this platform. Install guide: ${t.cli.homepage ?? t.cli.install}`) };
     const repo = t.cli.release.repo;
     return { kind: "release", repo, asset: (version) => name.replace("{version}", version), dir: extBinDir() };
   }
-  return { kind: "none", reason: `터미널에서 설치하세요: ${t.cli.install}` };
+  return { kind: "none", reason: tr(`터미널에서 설치하세요: ${t.cli.install}`, `Install it in a terminal: ${loc(t.cli.install)}`) };
 }
 
 // ── config.json `datasources` section ─────────────────────────────────────────
@@ -332,9 +424,9 @@ const SECRET_KEY = /token$|apikey$|api_key$|password|secret|credential/i;
 const ENV_NAME = /^[A-Z_][A-Z0-9_]{0,63}$/;
 
 function readConfig(file: string): Record<string, unknown> {
-  if (!existsSync(file)) throw new Error(`AutoRAG가 설정되지 않았습니다 (${file} 없음). 'zaevis setup'을 먼저 실행하세요.`);
+  if (!existsSync(file)) throw new Error(tr(`AutoRAG가 설정되지 않았습니다 (${file} 없음). 'zaevis setup'을 먼저 실행하세요.`, `AutoRAG is not set up (${file} is missing). Run 'zaevis setup' first.`));
   const v = JSON.parse(readFileSync(file, "utf8")) as unknown;
-  if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error(`${file} 이(가) JSON 객체가 아닙니다.`);
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error(tr(`${file} 이(가) JSON 객체가 아닙니다.`, `${file} is not a JSON object.`));
   return v as Record<string, unknown>;
 }
 
@@ -370,7 +462,7 @@ const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => (typeof 
 export function shapeConnector(t: DatasourceTemplate, input: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(input)) {
-    if (SECRET_KEY.test(k) && !/Env$/.test(k)) throw new Error(`'${k}'는 저장할 수 없습니다. 토큰·비밀번호 값은 환경 변수에 두고 그 이름만 적으세요.`);
+    if (SECRET_KEY.test(k) && !/Env$/.test(k)) throw new Error(tr(`'${k}'는 저장할 수 없습니다. 토큰·비밀번호 값은 환경 변수에 두고 그 이름만 적으세요.`, `'${k}' cannot be saved. Keep token and password values in an environment variable and enter only its name.`));
     const f = t.fields.find((x) => x.key === k);
     if (!f) {
       if (v !== null && v !== undefined && v !== "") out[k] = v;
@@ -386,7 +478,7 @@ export function shapeConnector(t: DatasourceTemplate, input: Record<string, unkn
       case "env": {
         const name = String(v ?? "").trim();
         if (!name) break;
-        if (!ENV_NAME.test(name)) throw new Error(`'${f.label}'은(는) 환경 변수 이름이어야 합니다 (예: GITHUB_TOKEN). 값을 넣지 마세요.`);
+        if (!ENV_NAME.test(name)) throw new Error(tr(`'${f.label}'은(는) 환경 변수 이름이어야 합니다 (예: GITHUB_TOKEN). 값을 넣지 마세요.`, `'${loc(f.label)}' must be an environment variable name (e.g. GITHUB_TOKEN), not its value.`));
         out[k] = name;
         break;
       }
@@ -404,9 +496,9 @@ export function shapeConnector(t: DatasourceTemplate, input: Record<string, unkn
   for (const f of t.fields) {
     if (!f.required) continue;
     const v = out[f.key];
-    if (v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) throw new Error(`'${f.label}'을(를) 입력하세요.`);
+    if (v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) throw new Error(tr(`'${f.label}'을(를) 입력하세요.`, `Enter '${loc(f.label)}'.`));
   }
-  if (t.name === "github") for (const r of out.repos as string[]) if (!/^[\w.-]+\/[\w.-]+$/.test(r)) throw new Error(`저장소는 owner/repo 꼴이어야 합니다: ${r}`);
+  if (t.name === "github") for (const r of out.repos as string[]) if (!/^[\w.-]+\/[\w.-]+$/.test(r)) throw new Error(tr(`저장소는 owner/repo 꼴이어야 합니다: ${r}`, `Repositories must be owner/repo: ${r}`));
   if (t.name === "rss") for (const f of out.feeds as Array<{ url: string }>) if (!/^https?:\/\//.test(f.url)) throw new Error(`피드 주소는 http(s)://로 시작해야 합니다: ${f.url}`);
   return out;
 }
@@ -437,14 +529,14 @@ export type SavePatch = {
  * template on first save). Other keys in config.json are untouched. Returns the stored entry.
  */
 export function saveDatasource(autoragConfig: string, name: string, patch: SavePatch): DatasourceEntry {
-  if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(name)) throw new Error("이름은 영문 소문자·숫자·-·_ 로 40자 이내여야 합니다.");
+  if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(name)) throw new Error(tr("이름은 영문 소문자·숫자·-·_ 로 40자 이내여야 합니다.", "Names use lowercase letters, digits, - and _, up to 40 characters."));
   const cfg = readConfig(autoragConfig);
   const all = readDatasources(autoragConfig);
   const prev = all[name];
   const type = patch.type ?? prev?.type;
-  if (type && type === name) throw new Error("별칭 이름은 템플릿 이름과 달라야 합니다.");
+  if (type && type === name) throw new Error(tr("별칭 이름은 템플릿 이름과 달라야 합니다.", "An alias must differ from the template name."));
   const t = templateByName(type ?? name);
-  if (!t) throw new Error(`모르는 데이터소스입니다: ${type ?? name}`);
+  if (!t) throw new Error(tr(`모르는 데이터소스입니다: ${type ?? name}`, `Unknown datasource: ${type ?? name}`));
   const p = probe(t, patch.connector ?? prev?.connector ?? {});
   if (p.unavailable) throw new Error(p.unavailable);
   const next: DatasourceEntry = { ...(prev ?? {}) };
@@ -463,7 +555,7 @@ export function saveDatasource(autoragConfig: string, name: string, patch: SaveP
   }
   if (patch.secrets) {
     for (const [k, v] of Object.entries(patch.secrets)) {
-      if (!ENV_NAME.test(k)) throw new Error(`환경 변수 이름이 아닙니다: ${k}`);
+      if (!ENV_NAME.test(k)) throw new Error(tr(`환경 변수 이름이 아닙니다: ${k}`, `Not an environment variable name: ${k}`));
       setEnvSecret(k, typeof v === "string" ? v : "");
     }
   }
@@ -526,7 +618,7 @@ export function syncRecords(result: unknown, error: string | undefined, names: s
     if (!name) continue;
     const at = typeof r.indexedAt === "number" ? new Date(r.indexedAt).toISOString() : now;
     const diag = Array.isArray(r.diagnostics) ? (r.diagnostics as Array<{ message?: string }>).map((d) => d?.message).filter(Boolean).join("; ") : "";
-    out[name] = r.ok === false ? { lastSync: at, ok: false, error: String(r.error ?? diag ?? "실패") } : { lastSync: at, ok: true, ...(typeof r.chunkCount === "number" ? { chunks: r.chunkCount } : {}) };
+    out[name] = r.ok === false ? { lastSync: at, ok: false, error: String(r.error ?? diag ?? tr("실패", "failed")) } : { lastSync: at, ok: true, ...(typeof r.chunkCount === "number" ? { chunks: r.chunkCount } : {}) };
   }
   return out;
 }
@@ -584,10 +676,7 @@ export function listStatus(autoragConfig: string, autorag: AutoragDatasource[] |
     name,
     template: t.name,
     title: datasourceLabel(name, e?.type),
-    description: t.description,
-    fields: t.fields,
-    cli: t.cli ?? null,
-    external: t.external ?? null,
+    ...(({ description, fields, cli, external }) => ({ description, fields, cli: cli ?? null, external: external ?? null }))(localized(t)),
     probe: probe(t, e?.connector ?? {}, env),
     configured: e !== undefined,
     enabled: e !== undefined && e.enabled !== false,

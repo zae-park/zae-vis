@@ -26,6 +26,7 @@ import { candidateFiles, candidateLines, foundFile, listWorklogFiles, type Candi
 import { routeLine, type ChatIntent, type Judge } from "./route.ts";
 import { fallbackCandidates, plannedRail, quotaReason, replyQuota, withStop, type RailStop } from "./rail.ts";
 import { redact } from "./redact.ts";
+import { tr } from "./i18n.ts";
 
 export type AskSource = { n: number; path: string; label: string; passage: string };
 /** The agent's question back when the request could mean different things in the records. */
@@ -67,7 +68,11 @@ const HISTORY_ANSWER_CHARS = 600;
 const SHORT_FOLLOWUP_CHARS = 16;
 const MAX_CONVERSATIONS = 50;
 
-export const NO_AGENT_MESSAGE = "답을 쓸 에이전트가 없습니다. Claude Code·Codex·Gemini CLI 중 하나를 설치하거나 설정 → 검색 결과 재정렬에서 OpenRouter 키를 저장하세요.";
+export const noAgentMessage = (): string =>
+  tr(
+    "답을 쓸 에이전트가 없습니다. Claude Code·Codex·Gemini CLI 중 하나를 설치하거나 설정 → 검색 결과 재정렬에서 OpenRouter 키를 저장하세요.",
+    "No agent can write the answer. Install Claude Code, Codex or Gemini CLI, or save an OpenRouter key in Settings → Search result reranking.",
+  );
 
 // ── prompt ─────────────────────────────────────────────────────────────────────
 
@@ -98,7 +103,7 @@ export async function fileSources(worklogDir: string, files: FoundFile[], budget
     if (!text) continue;
     const passage = text.length <= left ? text : `${text.slice(0, left)}\n…(이하 생략, 전체 ${text.length}자)`;
     left -= Math.min(text.length, left);
-    out.push({ n: out.length + 1, path: f.path, label: [f.date, f.kind, "파일 전체"].filter(Boolean).join(" · "), passage });
+    out.push({ n: out.length + 1, path: f.path, label: [f.date, f.kind, tr("파일 전체", "whole file")].filter(Boolean).join(" · "), passage });
   }
   return out;
 }
@@ -121,7 +126,11 @@ export const DIGEST_PREFIX = "정리:";
 /** The reply is the digest directive ("정리:" on its first line). */
 export const isDigestDirective = (text: string): boolean => (text.trim().split("\n")[0] ?? "").replace(/^\*\*|\*\*$/g, "").trim().startsWith(DIGEST_PREFIX);
 
-export const DIGEST_STARTED = "정리를 시작했습니다. 지금까지의 기록을 먼저 수집한 뒤, 마지막 정리 이후의 날들을 로그 줄로 옮깁니다(몇 분 걸립니다). 메모리 탭 맨 위에서 진행을 볼 수 있고, 끝나면 그 줄로 다시 물어볼 수 있습니다.";
+export const digestStarted = (): string =>
+  tr(
+    "정리를 시작했습니다. 지금까지의 기록을 먼저 수집한 뒤, 마지막 정리 이후의 날들을 로그 줄로 옮깁니다(몇 분 걸립니다). 메모리 탭 맨 위에서 진행을 볼 수 있고, 끝나면 그 줄로 다시 물어볼 수 있습니다.",
+    "Digest started. It collects your records first, then turns the days since the last digest into log lines (a few minutes). Follow it at the top of the Memory tab, and ask again once it is done.",
+  );
 
 export function buildAskPrompt(q: string, sources: AskSource[], history: Pick<AskResult, "q" | "answer" | "clarify">[] = [], extra: { files?: Candidate[]; canRead?: boolean; canDigest?: boolean } = {}): string {
   const list = sources.map((s) => `[${s.n}] (${s.label}) ${s.path}\n${s.passage}`).join("\n\n") || "(검색된 발췌 없음)";
@@ -346,7 +355,7 @@ export class AgentFailed extends Error {
 /** The user stopped the question; not a failure of the agent. */
 export class Cancelled extends Error {
   constructor() {
-    super("질문을 멈췄습니다.");
+    super(tr("질문을 멈췄습니다.", "Question stopped."));
   }
 }
 
@@ -400,10 +409,10 @@ export class AskRunner {
     digestNow?: () => Promise<{ started: boolean; reason?: string }>;
   }): Promise<AskOutcome> {
     const question = q.trim();
-    if (!question) return { ok: false, status: 400, error: "missing_query", message: "질문을 입력하세요." };
+    if (!question) return { ok: false, status: 400, error: "missing_query", message: tr("질문을 입력하세요.", "Type a question.") };
     const routing = !!opts.judge && opts.force !== "answer";
     if (!opts.agent && !routing) return this.noAgent(opts.agents);
-    if (this.running) return { ok: false, status: 409, error: "busy", message: `아직 답을 만드는 중입니다: "${this.running.q.slice(0, 40)}"` };
+    if (this.running) return { ok: false, status: 409, error: "busy", message: tr(`아직 답을 만드는 중입니다: "${this.running.q.slice(0, 40)}"`, `Still answering: "${this.running.q.slice(0, 40)}"`) };
     const topK = Math.min(Math.max(opts.topK ?? DEFAULT_TOP_K, 1), MAX_TOP_K);
     const started = Date.now();
     const existing = opts.conversationId ? this.store.get(opts.conversationId) : null;
@@ -413,7 +422,7 @@ export class AskRunner {
     this.running = { q: question, startedAt: new Date(started).toISOString(), agent: chain[0]?.id ?? "claude", conversationId: existing?.id ?? null, rail };
     const abort = new AbortController();
     this.abort = abort;
-    const cancelled = (): AskOutcome => ({ ok: false, status: 409, error: "cancelled", message: "질문을 멈췄습니다.", rail: this.running?.rail });
+    const cancelled = (): AskOutcome => ({ ok: false, status: 409, error: "cancelled", message: tr("질문을 멈췄습니다.", "Question stopped."), rail: this.running?.rail });
     try {
       const previous = existing?.turns.at(-1);
       // fetch a few more than needed so weak hits can be dropped
@@ -468,7 +477,7 @@ export class AskRunner {
       }
       if (!opts.agent) return this.noAgent(opts.agents);
       let sources = mergeSources(named, searched, topK);
-      if (!sources.length && !candidates.length) return { ok: false, status: 404, error: "no_hits", message: `"${question}"과 관련된 기록을 찾지 못했습니다.` };
+      if (!sources.length && !candidates.length) return { ok: false, status: 404, error: "no_hits", message: tr(`"${question}"과 관련된 기록을 찾지 못했습니다.`, `Found no records about "${question}".`) };
 
       const generate = async (prompt: string) =>
         generateWithFallback(chain, prompt, opts.setting.model, opts.worklogDir, {
@@ -505,7 +514,7 @@ export class AskRunner {
       if (opts.digestNow && isDigestDirective(produced.text)) {
         const d = await opts.digestNow();
         this.opts.log?.(`정리 요청: ${d.started ? "시작" : d.reason}`);
-        const answer = d.started ? DIGEST_STARTED : `정리를 시작하지 못했습니다: ${d.reason ?? "알 수 없는 이유"}`;
+        const answer = d.started ? digestStarted() : tr(`정리를 시작하지 못했습니다: ${d.reason ?? "알 수 없는 이유"}`, `Could not start the digest: ${d.reason ?? "unknown reason"}`);
         const route = { by: (jevDecided ? "jev" : "agent") as AskRoute["by"], intent: "digest" as const };
         return { ok: true, result: save({ q: question, answer, sources: [], agent: produced.agent.id, ms: Date.now() - started, at: new Date().toISOString(), rail: produced.rail, route }) };
       }
@@ -532,7 +541,7 @@ export class AskRunner {
   }
 
   private noAgent(agents?: AgentInfo[]): AskOutcome {
-    return { ok: false, status: 409, error: "no_agent", message: agents ? `답을 쓸 ${noAgentReason(agents)}` : NO_AGENT_MESSAGE };
+    return { ok: false, status: 409, error: "no_agent", message: agents ? noAgentReason(agents) : noAgentMessage() };
   }
 }
 
@@ -547,9 +556,9 @@ export async function generateText(agent: AgentInfo, rawPrompt: string, model: s
   const prompt = redact(rawPrompt);
   if (agent.id === "openrouter") {
     const key = openrouterKey();
-    if (!key) throw new Error("OpenRouter 키가 없습니다.");
+    if (!key) throw new Error(tr("OpenRouter 키가 없습니다.", "There is no OpenRouter key."));
     const text = await chatText(key, model || DEFAULT_OPENROUTER_MODEL, prompt, opts.fetchImpl, opts.timeoutMs, opts.signal);
-    if (!text) throw new Error("모델이 빈 답을 돌려줬습니다.");
+    if (!text) throw new Error(tr("모델이 빈 답을 돌려줬습니다.", "The model returned an empty answer."));
     return text;
   }
   const exec = opts.exec ?? execCli;
@@ -564,8 +573,8 @@ export async function generateText(agent: AgentInfo, rawPrompt: string, model: s
     text = cleanAnswer(text);
     const quota = replyQuota(text, `${r.stderr}\n${r.stdout}`, r.ok);
     if (quota) throw new Error(quota);
-    if (!r.ok && !text) throw new Error(`${agent.title} 실행 실패: ${(r.stderr || r.stdout).split("\n").slice(-3).join(" / ") || "출력 없음"}`);
-    if (!text) throw new Error(`${agent.title}가 답을 돌려주지 않았습니다. ${r.stderr.split("\n").slice(-2).join(" / ")}`.trim());
+    if (!r.ok && !text) throw new Error(tr(`${agent.title} 실행 실패`, `${agent.title} failed`) + `: ${(r.stderr || r.stdout).split("\n").slice(-3).join(" / ") || tr("출력 없음", "no output")}`);
+    if (!text) throw new Error(`${tr(`${agent.title}가 답을 돌려주지 않았습니다.`, `${agent.title} returned no answer.`)} ${r.stderr.split("\n").slice(-2).join(" / ")}`.trim());
     return text;
   } finally {
     if (tmp) await rm(tmp, { recursive: true, force: true });
@@ -580,7 +589,7 @@ export async function generateWithFallback(agents: AgentInfo[], prompt: string, 
   let rail = opts.planned ? opts.planned.map((s) => ({ ...s })) : agents.map((a) => ({ id: a.id, title: a.title, metered: a.id === "openrouter", state: "ready" as const }));
   const note = () => opts.onTrail?.(rail.map((s) => ({ ...s })));
   note();
-  let last = "답을 쓰지 못했습니다.";
+  let last = tr("답을 쓰지 못했습니다.", "Could not write an answer.");
   for (const agent of agents) {
     if (opts.signal?.aborted) throw new Cancelled();
     rail = withStop(rail, agent.id, "running");
@@ -596,7 +605,7 @@ export async function generateWithFallback(agents: AgentInfo[], prompt: string, 
       const quota = quotaReason(message);
       if (quota) {
         rail = withStop(rail, agent.id, "quota", quota);
-        last = rail.filter((s) => s.state === "quota").map((s) => `${s.title} 할당량 (${s.reason})`).join(" → ");
+        last = rail.filter((s) => s.state === "quota").map((s) => tr(`${s.title} 할당량 (${s.reason})`, `${s.title} quota (${s.reason})`)).join(" → ");
         note();
         continue;
       }
@@ -605,5 +614,5 @@ export async function generateWithFallback(agents: AgentInfo[], prompt: string, 
       throw new AgentFailed(message, rail);
     }
   }
-  throw new AgentFailed(`${last}. 넘길 서비스가 없습니다.`, rail);
+  throw new AgentFailed(`${last}. ${tr("넘길 서비스가 없습니다.", "No service left to hand it to.")}`, rail);
 }
