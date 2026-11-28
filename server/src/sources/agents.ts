@@ -12,6 +12,7 @@ import { expandHome } from "../config.ts";
 import { redact } from "../redact.ts";
 import { collectClaudeSessions, readJsonl, renderSession, setReply, type SessionDay } from "./claudeCode.ts";
 import { clip, dayKey, type Source } from "./types.ts";
+import { tr } from "../i18n.ts";
 
 type Entry = Record<string, any>;
 type PerDay = Record<string, Array<{ at: number; md: string }>>;
@@ -271,11 +272,11 @@ export const agentsSource: Source = {
     const notes: string[] = [];
     const merge = (label: string, r: { perDay: PerDay; sessions: number } | null) => {
       if (r === null) {
-        notes.push(`${label} 기록 없음`);
+        notes.push(tr(`${label} 기록 없음`, `${label}: no history`));
         return;
       }
       for (const [day, list] of Object.entries(r.perDay)) (perDay[day] ??= []).push(...list);
-      notes.push(`${label} ${r.sessions}개`);
+      notes.push(tr(`${label} ${r.sessions}개`, `${label} ${r.sessions}`));
     };
     if (on("claude")) {
       const r = await collectClaudeSessions(expandHome(String(settings.claudeDir ?? "~/.claude/projects")), from, to, home);
@@ -291,6 +292,6 @@ export const agentsSource: Source = {
     }
     const days: Record<string, string> = {};
     for (const [day, list] of Object.entries(perDay)) days[day] = list.sort((a, b) => a.at - b.at).map((x) => redact(x.md)).join("\n\n");
-    return { days, note: notes.join(" · ") || "켜진 도구 없음" };
+    return { days, note: notes.join(" · ") || tr("켜진 도구 없음", "no tools turned on") };
   },
 };

@@ -11,6 +11,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { stateDir } from "./config.ts";
+import { tr } from "./i18n.ts";
 
 const run = promisify(execFile);
 const BASE_LABEL = "io.github.zaepark.zaevis.daily";
@@ -29,7 +30,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 export function parseTime(hhmm: string): { hour: number; minute: number } {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
-  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) throw new Error(`시각 형식이 올바르지 않습니다: ${hhmm} (예: 18:30)`);
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) throw new Error(tr(`시각 형식이 올바르지 않습니다: ${hhmm} (예: 18:30)`, `Bad time: ${hhmm} (e.g. 18:30)`));
   return { hour: Number(m[1]), minute: Number(m[2]) };
 }
 
@@ -119,7 +120,7 @@ export async function scheduleStatus(dailyAtHint = "18:30"): Promise<ScheduleSta
 
 export function cronHint(dailyAt: string): string {
   const { hour, minute } = parseTime(dailyAt);
-  return `crontab -e 에 추가: ${minute} ${hour} * * * ${zaevisBin()} daily --if-stale`;
+  return tr(`crontab -e 에 추가: `, `Add with crontab -e: `) + `${minute} ${hour} * * * ${zaevisBin()} daily --if-stale`;
 }
 
 export async function installSchedule(dailyAt: string): Promise<ScheduleStatus> {

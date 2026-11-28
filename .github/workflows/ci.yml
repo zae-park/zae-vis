@@ -32,7 +32,7 @@ jobs:
       - if: runner.os != 'Windows'
         run: npm test
       - if: runner.os == 'Windows'
-        run: node --test --test-reporter=spec --test-timeout=120000 --test-force-exit "test/*.test.ts"
+        run: node --test --import ./test/locale.setup.ts --test-reporter=spec --test-timeout=120000 --test-force-exit "test/*.test.ts"
       - name: zaevis launcher smoke (help, doctor)
         shell: bash
         run: |

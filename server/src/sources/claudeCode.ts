@@ -9,6 +9,7 @@ import { createInterface } from "node:readline";
 import { expandHome } from "../config.ts";
 import { redact } from "../redact.ts";
 import { clip, dayKey, hhmm, type Source } from "./types.ts";
+import { tr } from "../i18n.ts";
 
 type Entry = Record<string, any>;
 
@@ -181,9 +182,9 @@ export const claudeCodeSource: Source = {
   async collect({ from, to, settings }) {
     const root = expandHome(String(settings.projectsDir ?? "~/.claude/projects"));
     const r = await collectClaudeSessions(root, from, to);
-    if (!r) throw new Error(`세션 기록 폴더가 없습니다: ${root}`);
+    if (!r) throw new Error(tr(`세션 기록 폴더가 없습니다: ${root}`, `No session history folder: ${root}`));
     const days: Record<string, string> = {};
     for (const [day, list] of Object.entries(r.perDay)) days[day] = list.sort((a, b) => a.at - b.at).map((x) => x.md).join("\n\n");
-    return { days, note: `세션 ${r.sessions}개` };
+    return { days, note: tr(`세션 ${r.sessions}개`, `${r.sessions} sessions`) };
   },
 };

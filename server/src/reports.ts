@@ -18,10 +18,13 @@ import { fallbackCandidates, plannedRail, type RailStop } from "./rail.ts";
 import { loadState, saveState, stateDir, type AppConfig } from "./config.ts";
 import { DEFAULT_OPENROUTER_MODEL, lastDigestOk, type AgentId, type AgentInfo } from "./digest.ts";
 import { parseFrontMatter, parseLog } from "./worklog.ts";
+import { tr } from "./i18n.ts";
 
 export type ReportKind = "daily" | "weekly" | "monthly";
 export const KINDS: readonly ReportKind[] = ["daily", "weekly", "monthly"];
 export const KIND_LABEL: Record<ReportKind, string> = { daily: "일간", weekly: "주간", monthly: "월간" };
+/** KIND_LABEL is for report files (data); this is for messages the user reads in the app. */
+export const kindLabel = (kind: ReportKind): string => tr(KIND_LABEL[kind], { daily: "Daily", weekly: "Weekly", monthly: "Monthly" }[kind]);
 
 export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 export const WEEKDAYS: readonly Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -88,7 +91,7 @@ export function mergeReportsSetting(cur: ReportsSetting, patch: Record<string, u
   if (d && typeof d === "object") {
     if (typeof d.enabled === "boolean") next.daily.enabled = d.enabled;
     if (d.days !== undefined) {
-      if (!Array.isArray(d.days) || !d.days.every(isWeekday)) throw new Error("daily.days 는 mon…sun 중에서 골라야 합니다.");
+      if (!Array.isArray(d.days) || !d.days.every(isWeekday)) throw new Error(tr("daily.days 는 mon…sun 중에서 골라야 합니다.", "daily.days must be picked from mon…sun."));
       next.daily.days = WEEKDAYS.filter((w) => (d.days as Weekday[]).includes(w)); // canonical order, no duplicates
     }
   }
@@ -96,7 +99,7 @@ export function mergeReportsSetting(cur: ReportsSetting, patch: Record<string, u
   if (w && typeof w === "object") {
     if (typeof w.enabled === "boolean") next.weekly.enabled = w.enabled;
     if (w.day !== undefined) {
-      if (!isWeekday(w.day)) throw new Error("weekly.day 는 mon…sun 중 하나여야 합니다.");
+      if (!isWeekday(w.day)) throw new Error(tr("weekly.day 는 mon…sun 중 하나여야 합니다.", "weekly.day must be one of mon…sun."));
       next.weekly.day = w.day;
     }
   }
@@ -104,7 +107,7 @@ export function mergeReportsSetting(cur: ReportsSetting, patch: Record<string, u
   if (m && typeof m === "object") {
     if (typeof m.enabled === "boolean") next.monthly.enabled = m.enabled;
     if (m.day !== undefined) {
-      if (!Number.isInteger(m.day) || (m.day as number) < 1 || (m.day as number) > 28) throw new Error("monthly.day 는 1~28 사이여야 합니다.");
+      if (!Number.isInteger(m.day) || (m.day as number) < 1 || (m.day as number) > 28) throw new Error(tr("monthly.day 는 1~28 사이여야 합니다.", "monthly.day must be between 1 and 28."));
       next.monthly.day = m.day as number;
     }
   }
@@ -454,7 +457,7 @@ export class ReportRunner {
    */
   run(cfg: Pick<AppConfig, "worklogDir" | "digest">, agent: AgentInfo, kind: ReportKind, period: string, chain?: AgentInfo[], how: { prepare?: () => Promise<void> } = {}): Promise<ReportRun> {
     if (this.running) return this.running.promise;
-    if (!isValidPeriod(kind, period)) return Promise.reject(new Error(`기간 형식이 올바르지 않습니다: ${period}`));
+    if (!isValidPeriod(kind, period)) return Promise.reject(new Error(tr(`기간 형식이 올바르지 않습니다: ${period}`, `Bad period: ${period}`)));
     const startedAt = new Date().toISOString();
     const started = Date.now();
     const logFile = join(stateDir(), "reports.log");
@@ -489,7 +492,7 @@ export class ReportRunner {
           await writeFile(file, frontMatter({ kind, period, range: `${range.from}..${range.to}`, createdAt, agent: "none", inputs: 0 }) + body + "\n");
           run = { kind, period, at: createdAt, ok: true, agent: agent.id, ms: Date.now() - started, path, empty: true };
           log(`${title}: 새 기록 없음 → ${path}`);
-          this.opts.notify?.(`${KIND_LABEL[kind]} 리포트`, `${range.label} — 새 기록이 없습니다.`);
+          this.opts.notify?.(tr(`${KIND_LABEL[kind]} 리포트`, `${kindLabel(kind)} report`), tr(`${range.label} — 새 기록이 없습니다.`, `${period} — no new records.`));
           const state = loadState();
           state.reports = { lastRun: { ...(state.reports?.lastRun ?? {}), [kind]: run } };
           saveState(state);
@@ -520,12 +523,15 @@ export class ReportRunner {
         run = { kind, period, at: createdAt, ok: true, agent: produced.agent.id, ms: Date.now() - started, path, rail: produced.rail };
         log(`${title} 완료 (${run.ms}ms, ${produced.agent.title}) → ${path}`);
         const skipped = produced.rail.filter((s) => s.state === "quota").map((s) => s.title);
-        this.opts.notify?.(`${KIND_LABEL[kind]} 리포트 준비`, `${skipped.length ? `${skipped.join(", ")} 할당량 → ${produced.agent.title}. ` : ""}${range.label} — 리포트 탭에서 보세요.`);
+        this.opts.notify?.(
+          tr(`${KIND_LABEL[kind]} 리포트 준비`, `${kindLabel(kind)} report ready`),
+          tr(`${skipped.length ? `${skipped.join(", ")} 할당량 → ${produced.agent.title}. ` : ""}${range.label} — 리포트 탭에서 보세요.`, `${skipped.length ? `${skipped.join(", ")} quota → ${produced.agent.title}. ` : ""}${period} — see the Reports tab.`),
+        );
       } catch (err) {
         const failed = err as Error & { rail?: RailStop[] };
         run = { kind, period, at: new Date().toISOString(), ok: false, agent: this.running?.agent ?? agent.id, ms: Date.now() - started, error: failed.message, ...(failed.rail ? { rail: failed.rail } : this.rail.length ? { rail: this.rail } : {}) };
         log(`${title} 실패: ${run.error}`);
-        this.opts.notify?.(`${KIND_LABEL[kind]} 리포트 실패`, run.error ?? "");
+        this.opts.notify?.(tr(`${KIND_LABEL[kind]} 리포트 실패`, `${kindLabel(kind)} report failed`), run.error ?? "");
       }
       const state = loadState();
       state.reports = { lastRun: { ...(state.reports?.lastRun ?? {}), [kind]: run } };

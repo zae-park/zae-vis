@@ -14,6 +14,7 @@ import { contentDisposition } from "./files.ts";
 import { normalizeAppearance, normalizeLanguage, type Appearance } from "./config.ts";
 import { cleanSpeakerName, renameSpeakers, transcriptSpeakers } from "./diarize.ts";
 import { freePath, safeStem, type Worklog } from "./worklog.ts";
+import { localeFromHeader, runWithLocale, tr } from "./i18n.ts";
 
 export type CollectReportLike = Array<{ name: string; ok: boolean; days: string[]; note?: string; error?: string }>;
 
@@ -194,7 +195,7 @@ async function readJson(req: IncomingMessage, limit = 64 * 1024): Promise<Record
   let body = "";
   for await (const chunk of req) {
     body += chunk;
-    if (body.length > limit) throw new HttpError(413, "요청이 너무 큽니다");
+    if (body.length > limit) throw new HttpError(413, tr("요청이 너무 큽니다", "The request is too large"));
   }
   if (!body) return {};
   const v = JSON.parse(body);
@@ -207,7 +208,7 @@ async function readBuffer(req: IncomingMessage, limit: number): Promise<Buffer> 
   for await (const chunk of req) {
     const b = chunk as Buffer;
     size += b.length;
-    if (size > limit) throw new HttpError(413, "요청이 너무 큽니다");
+    if (size > limit) throw new HttpError(413, tr("요청이 너무 큽니다", "The request is too large"));
     chunks.push(b);
   }
   return Buffer.concat(chunks, size);
@@ -285,8 +286,8 @@ export function createApp(opts: AppOptions): Server {
           startedAt: progress?.startedAt ?? now,
           beat: now,
           outputAt: now,
-          current: { name: "index", title: "검색 색인", line: "모은 기록을 검색에 넣는 중", fraction: null },
-          steps: [...steps, { name: "index", title: "검색 색인", state: "running", line: "모은 기록을 검색에 넣는 중", since: now }],
+          current: { name: "index", title: tr("검색 색인", "Search index"), line: tr("모은 기록을 검색에 넣는 중", "Adding the collected records to search"), fraction: null },
+          steps: [...steps, { name: "index", title: tr("검색 색인", "Search index"), state: "running", line: tr("모은 기록을 검색에 넣는 중", "Adding the collected records to search"), since: now }],
         };
         startRefresh(false);
         const beat = setInterval(() => {
@@ -345,7 +346,7 @@ export function createApp(opts: AppOptions): Server {
           "collect",
           c?.error
             ? { state: "failed", note: c.error }
-            : { state: "done", note: `${touched.length ? `${touched.length}일 치 새 기록` : "새 기록 없음"}${failed ? ` · 실패 ${failed}개` : ""}` },
+            : { state: "done", note: `${touched.length ? tr(`${touched.length}일 치 새 기록`, `new records for ${touched.length} day(s)`) : tr("새 기록 없음", "no new records")}${failed ? tr(` · 실패 ${failed}개`, ` · ${failed} failed`) : ""}` },
         );
         step("index", c && !c.error ? (lastRefresh?.ok ? { state: "done" } : { state: "failed", note: lastRefresh?.error ?? "" }) : { state: "skipped" });
       } else {
@@ -370,7 +371,10 @@ export function createApp(opts: AppOptions): Server {
       });
   }
 
-  return createServer(async (req, res) => {
+  // Every response (and work it starts) speaks the app's screen language, sent as Accept-Language.
+  return createServer((req, res) => runWithLocale(localeFromHeader(req.headers["accept-language"]), () => handle(req, res)));
+
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const origin = req.headers.origin;
     if (origin && LOCAL_ORIGIN.test(origin)) {
       res.setHeader("access-control-allow-origin", origin);
@@ -398,7 +402,7 @@ export function createApp(opts: AppOptions): Server {
         if (req.method === "GET" && opts.webDir && (await serveStatic(opts.webDir, url.pathname, res))) return;
         if (req.method === "GET" && url.pathname === "/") {
           res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-          res.end("웹 앱이 아직 빌드되지 않았습니다. 터미널에서 `zaevis run web`을 실행하세요.\n");
+          res.end(tr("웹 앱이 아직 빌드되지 않았습니다. 터미널에서 `zaevis run web`을 실행하세요.\n", "The web app is not built yet. Run `zaevis run web` in a terminal.\n"));
           return;
         }
         return notFound(res);
@@ -460,7 +464,7 @@ export function createApp(opts: AppOptions): Server {
           if (!opts.ask || arg) return notFound(res);
           const b = await readJson(req);
           const q = typeof b.q === "string" ? b.q.trim() : "";
-          if (!q) return send(res, 400, { error: "missing_query", message: "질문을 입력하세요." });
+          if (!q) return send(res, 400, { error: "missing_query", message: tr("질문을 입력하세요.", "Type a question.") });
           const topK = typeof b.topK === "number" && Number.isFinite(b.topK) ? b.topK : undefined;
           const conversationId = typeof b.conversationId === "string" && b.conversationId ? b.conversationId : undefined;
           const shown = Array.isArray(b.shown)
@@ -507,10 +511,10 @@ export function createApp(opts: AppOptions): Server {
           if (arg !== "relabel") return notFound(res);
           const b = await readJson(req);
           const rel = typeof b.path === "string" ? b.path.trim() : "";
-          if (!/^(inbox|processed)\/transcripts\/[^/\\]+\.txt$/.test(rel) || rel.includes("..")) return send(res, 400, { error: "bad_path", message: "전사본(.txt)만 화자를 붙일 수 있습니다." });
-          if (!opts.audio?.relabel) return send(res, 501, { error: "unsupported", message: "이 서버는 전사를 하지 않습니다." });
+          if (!/^(inbox|processed)\/transcripts\/[^/\\]+\.txt$/.test(rel) || rel.includes("..")) return send(res, 400, { error: "bad_path", message: tr("전사본(.txt)만 화자를 붙일 수 있습니다.", "Only transcripts (.txt) can get speakers.") });
+          if (!opts.audio?.relabel) return send(res, 501, { error: "unsupported", message: tr("이 서버는 전사를 하지 않습니다.", "This server does not transcribe.") });
           if (!existsSync(join(worklog.root, rel))) return notFound(res);
-          if (!(await audioForTranscript(worklog.root, rel))) return send(res, 404, { error: "no_audio", message: "원본 녹음이 processed/audio에 없어 화자를 붙일 수 없습니다." });
+          if (!(await audioForTranscript(worklog.root, rel))) return send(res, 404, { error: "no_audio", message: tr("원본 녹음이 processed/audio에 없어 화자를 붙일 수 없습니다.", "The original recording is not in processed/audio, so speakers cannot be added.") });
           const name = rel.split("/").pop()!;
           const busy = (opts.audio.jobs() as Array<{ file?: string; state?: string }>).some((j) => j.file === name && (j.state === "queued" || j.state === "running"));
           if (!busy) opts.audio.relabel(rel);
@@ -523,12 +527,12 @@ export function createApp(opts: AppOptions): Server {
           if (arg !== "speakers") return notFound(res);
           const b = await readJson(req);
           const rel = typeof b.path === "string" ? b.path.trim() : "";
-          if (!/^(inbox|processed)\/transcripts\/[^/\\]+\.txt$/.test(rel) || rel.includes("..")) return send(res, 400, { error: "bad_path", message: "전사본(.txt)만 바꿀 수 있습니다." });
+          if (!/^(inbox|processed)\/transcripts\/[^/\\]+\.txt$/.test(rel) || rel.includes("..")) return send(res, 400, { error: "bad_path", message: tr("전사본(.txt)만 바꿀 수 있습니다.", "Only transcripts (.txt) can be changed.") });
           const raw = b.names && typeof b.names === "object" ? (b.names as Record<string, unknown>) : {};
           const names: Record<string, string> = {};
           for (const [label, value] of Object.entries(raw)) {
             const name = typeof value === "string" ? cleanSpeakerName(value) : null;
-            if (!name) return send(res, 400, { error: "bad_name", message: "이름은 한 줄, 20자 이하, 대괄호 없이 적어 주세요." });
+            if (!name) return send(res, 400, { error: "bad_name", message: tr("이름은 한 줄, 20자 이하, 대괄호 없이 적어 주세요.", "Names must be one line, at most 20 characters, without brackets.") });
             names[label] = name;
           }
           const file = join(worklog.root, rel);
@@ -597,7 +601,7 @@ export function createApp(opts: AppOptions): Server {
           // PUT /api/logs/:month { raw, text?, tags?, projects?, date? } — edits one line by its current text
           if (!arg) return notFound(res);
           const b = await readJson(req);
-          if (typeof b.raw !== "string" || !b.raw.trim()) throw new HttpError(400, "raw(현재 줄)가 필요합니다.");
+          if (typeof b.raw !== "string" || !b.raw.trim()) throw new HttpError(400, tr("raw(현재 줄)가 필요합니다.", "raw (the current line) is required."));
           const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : undefined);
           let r;
           try {
@@ -610,7 +614,7 @@ export function createApp(opts: AppOptions): Server {
           } catch (err) {
             throw new HttpError(400, (err as Error).message);
           }
-          if (!r) return send(res, 409, { error: "line_changed", message: "그 줄을 찾지 못했습니다. 파일이 바뀌었을 수 있으니 새로고침 뒤 다시 시도하세요." });
+          if (!r) return send(res, 409, { error: "line_changed", message: tr("그 줄을 찾지 못했습니다. 파일이 바뀌었을 수 있으니 새로고침 뒤 다시 시도하세요.", "That line was not found. The file may have changed; refresh and try again.") });
           if (opts.settings?.indexOnInject()) startRefresh(false);
           return send(res, 200, r);
         }
@@ -619,8 +623,8 @@ export function createApp(opts: AppOptions): Server {
           // DELETE /api/logs/:month { raw }
           if (!arg) return notFound(res);
           const b = await readJson(req);
-          if (typeof b.raw !== "string" || !b.raw.trim()) throw new HttpError(400, "raw(현재 줄)가 필요합니다.");
-          if (!(await worklog.deleteLog(arg, b.raw))) return send(res, 409, { error: "line_changed", message: "그 줄을 찾지 못했습니다. 새로고침 뒤 다시 시도하세요." });
+          if (typeof b.raw !== "string" || !b.raw.trim()) throw new HttpError(400, tr("raw(현재 줄)가 필요합니다.", "raw (the current line) is required."));
+          if (!(await worklog.deleteLog(arg, b.raw))) return send(res, 409, { error: "line_changed", message: tr("그 줄을 찾지 못했습니다. 새로고침 뒤 다시 시도하세요.", "That line was not found. Refresh and try again.") });
           if (opts.settings?.indexOnInject()) startRefresh(false);
           return send(res, 200, { ok: true });
         }
@@ -631,8 +635,8 @@ export function createApp(opts: AppOptions): Server {
         case "DELETE /inbox": {
           if (arg !== "audio" || !opts.audio?.cancel) return notFound(res);
           const name = url.searchParams.get("name") ?? "";
-          if (!name || name !== basename(name)) throw new HttpError(400, "파일 이름이 필요합니다.");
-          if (!opts.audio.cancel(name)) return send(res, 404, { error: "not_running", message: "진행 중인 전사가 없습니다." });
+          if (!name || name !== basename(name)) throw new HttpError(400, tr("파일 이름이 필요합니다.", "A file name is required."));
+          if (!opts.audio.cancel(name)) return send(res, 404, { error: "not_running", message: tr("진행 중인 전사가 없습니다.", "No transcription is running.") });
           return send(res, 200, { ok: true, file: name });
         }
 
@@ -651,7 +655,7 @@ export function createApp(opts: AppOptions): Server {
           if (arg === "audio" && opts.audio) {
             const name = url.searchParams.get("name") ?? "";
             const ext = extname(name).toLowerCase();
-            if (!AUDIO_EXT.has(ext)) throw new HttpError(400, `지원하지 않는 형식입니다: ${ext || "(확장자 없음)"}`);
+            if (!AUDIO_EXT.has(ext)) throw new HttpError(400, tr(`지원하지 않는 형식입니다: ${ext || "(확장자 없음)"}`, `Unsupported format: ${ext || "(no extension)"}`));
             const dir = opts.audio.dir();
             await mkdir(dir, { recursive: true });
             const dest = freePath(dir, safeStem(name), ext);
@@ -660,7 +664,7 @@ export function createApp(opts: AppOptions): Server {
             try {
               for await (const chunk of req) {
                 size += (chunk as Buffer).length;
-                if (size > MAX_AUDIO) throw new HttpError(413, "파일이 너무 큽니다 (최대 1GB)");
+                if (size > MAX_AUDIO) throw new HttpError(413, tr("파일이 너무 큽니다 (최대 1GB)", "The file is too large (1 GB max)"));
                 if (!out.write(chunk)) await new Promise((r) => out.once("drain", r));
               }
               await new Promise<void>((r, j) => out.end((e?: Error | null) => (e ? j(e) : r())));
@@ -679,11 +683,11 @@ export function createApp(opts: AppOptions): Server {
           // POST /api/asr { mode: live|meeting, language?, name? } → { id, mode }
           // POST /api/asr/:id/audio  (body: PCM16) → { events[], partial, text }
           // POST /api/asr/:id/stop → { events[], text, draft? }  (meeting draft under inbox/transcripts/)
-          if (!opts.asr) return send(res, 409, { error: "no_asr", message: "음성 인식이 없습니다. 설정 → 녹음에서 whisperX를 설치하세요." });
+          if (!opts.asr) return send(res, 409, { error: "no_asr", message: tr("음성 인식이 없습니다. 설정 → 녹음에서 whisperX를 설치하세요.", "Speech recognition is not installed. Install whisperX in Settings → Recording.") });
           if (!arg) {
             const b = await readJson(req);
             const mode = b.mode === "meeting" ? "meeting" : b.mode === "live" ? "live" : null;
-            if (!mode) throw new HttpError(400, "mode는 live 또는 meeting 이어야 합니다");
+            if (!mode) throw new HttpError(400, tr("mode는 live 또는 meeting 이어야 합니다", "mode must be live or meeting"));
             const language = typeof b.language === "string" && b.language ? b.language : undefined;
             const name = typeof b.name === "string" && b.name.length <= 120 && !/[\\/:*?"<>|\0]/.test(b.name) ? b.name : undefined;
             try {
@@ -695,12 +699,12 @@ export function createApp(opts: AppOptions): Server {
           const action = parts[3];
           if (action === "audio") {
             const pcm = await readBuffer(req, MAX_ASR_CHUNK);
-            if (pcm.length < 2) throw new HttpError(400, "오디오가 비어 있습니다");
+            if (pcm.length < 2) throw new HttpError(400, tr("오디오가 비어 있습니다", "The audio is empty"));
             try {
               return send(res, 200, await opts.asr.push(arg, pcm));
             } catch (err) {
               const msg = (err as Error).message;
-              if (/세션|없습니다|끝났/.test(msg)) return send(res, 404, { error: "no_session", message: msg });
+              if (/세션|없습니다|끝났|session/i.test(msg)) return send(res, 404, { error: "no_session", message: msg });
               throw new HttpError(400, msg);
             }
           }
@@ -724,7 +728,7 @@ export function createApp(opts: AppOptions): Server {
           // Speech typed into the chat: the audio is a temporary file, deleted after reading; nothing is kept.
           if (!opts.voice || arg) return notFound(res);
           const ext = extname(url.searchParams.get("name") ?? "voice.wav").toLowerCase() || ".wav";
-          if (!AUDIO_EXT.has(ext)) throw new HttpError(400, `지원하지 않는 형식입니다: ${ext}`);
+          if (!AUDIO_EXT.has(ext)) throw new HttpError(400, tr(`지원하지 않는 형식입니다: ${ext}`, `Unsupported format: ${ext}`));
           const dir = await mkdtemp(join(tmpdir(), "zaevis-voice-"));
           const file = join(dir, `voice${ext}`);
           const started = Date.now();
@@ -735,7 +739,7 @@ export function createApp(opts: AppOptions): Server {
             try {
               for await (const chunk of req) {
                 size += (chunk as Buffer).length;
-                if (size > MAX_VOICE) throw new HttpError(413, "음성이 너무 깁니다 (최대 약 5분)");
+                if (size > MAX_VOICE) throw new HttpError(413, tr("음성이 너무 깁니다 (최대 약 5분)", "The recording is too long (about 5 minutes max)"));
                 if (!out.write(chunk)) await new Promise((r) => out.once("drain", r));
               }
               await new Promise<void>((r, j) => out.end((e?: Error | null) => (e ? j(e) : r())));
@@ -743,7 +747,7 @@ export function createApp(opts: AppOptions): Server {
               out.destroy();
               throw err;
             }
-            if (size < 1000) throw new HttpError(400, "녹음된 소리가 없습니다");
+            if (size < 1000) throw new HttpError(400, tr("녹음된 소리가 없습니다", "Nothing was recorded"));
             text = await opts.voice.transcribe(file);
           } finally {
             // gone before the reply: the recording never outlives the request
@@ -766,8 +770,8 @@ export function createApp(opts: AppOptions): Server {
           const b = await readJson(req);
           const name = String(b.name ?? "").trim();
           const command = String(b.command ?? "").trim();
-          if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(name)) throw new HttpError(400, "이름은 영문 소문자·숫자·-·_ 로 40자 이내여야 합니다.");
-          if (!command) throw new HttpError(400, "실행할 명령이 비어 있습니다.");
+          if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(name)) throw new HttpError(400, tr("이름은 영문 소문자·숫자·-·_ 로 40자 이내여야 합니다.", "Names use lowercase letters, digits, - and _, up to 40 characters."));
+          if (!command) throw new HttpError(400, tr("실행할 명령이 비어 있습니다.", "The command to run is empty."));
           try {
             opts.sources.add({ name, command, description: typeof b.description === "string" ? b.description : undefined });
           } catch (err) {
@@ -789,7 +793,7 @@ export function createApp(opts: AppOptions): Server {
 
         case "DELETE /sources":
           if (!opts.sources || !arg) return notFound(res);
-          return opts.sources.remove(arg) ? send(res, 200, { ok: true }) : send(res, 400, { error: "기본 데이터소스는 끌 수만 있고 지울 수 없습니다." });
+          return opts.sources.remove(arg) ? send(res, 200, { ok: true }) : send(res, 400, { error: "builtin", message: tr("기본 데이터소스는 끌 수만 있고 지울 수 없습니다.", "Built-in sources can be turned off but not removed.") });
 
         // ── external AutoRAG datasources ──────────────────────────────────
         case "GET /datasources":
@@ -825,7 +829,7 @@ export function createApp(opts: AppOptions): Server {
         case "POST /datasources": {
           // POST /api/datasources/:name/sync — AutoRAG syncs every enabled connection (there is no per-connection refresh)
           if (!opts.datasources || !arg || parts[3] !== "sync") return notFound(res);
-          if (refreshing) return send(res, 409, { error: "busy", message: "이미 색인이 진행 중입니다. 끝난 뒤 다시 시도하세요." });
+          if (refreshing) return send(res, 409, { error: "busy", message: tr("이미 색인이 진행 중입니다. 끝난 뒤 다시 시도하세요.", "Indexing is already running. Try again when it finishes.") });
           startRefresh(false, ["datasources"]);
           return send(res, 202, { syncing: true });
         }
@@ -937,7 +941,7 @@ export function createApp(opts: AppOptions): Server {
             // POST /api/digest/proposals/:id { action: "apply", lines?, projects?, summaries?, processed? } | { action: "dismiss" }
             const b = await readJson(req);
             const r = await opts.digest.act(parts[3], b);
-            return r ? send(res, 200, r) : send(res, 409, { error: "not_pending", message: "검토할 제안이 없거나 이미 처리됐습니다." });
+            return r ? send(res, 200, r) : send(res, 409, { error: "not_pending", message: tr("검토할 제안이 없거나 이미 처리됐습니다.", "There is no proposal to review, or it was already handled.") });
           }
           return notFound(res);
         }
@@ -997,5 +1001,5 @@ export function createApp(opts: AppOptions): Server {
       console.error(err);
       return send(res, 500, { error: "internal", message: String((err as Error)?.message ?? err) });
     }
-  });
+  }
 }

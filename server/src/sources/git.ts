@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { expandHome } from "../config.ts";
 import { redact } from "../redact.ts";
 import { addTo, dayKey, hhmm, type Source } from "./types.ts";
+import { tr } from "../i18n.ts";
 
 const run = promisify(execFile);
 
@@ -97,7 +98,7 @@ export const gitSource: Source = {
   async collect({ from, to, settings, log }) {
     const root = expandHome(String(settings.reposRoot ?? "~"));
     const git = gitBinary();
-    if (!git) throw new Error("git이 없습니다 (Xcode 명령줄 도구: 터미널에서 xcode-select --install).");
+    if (!git) throw new Error(tr("git이 없습니다 (Xcode 명령줄 도구: 터미널에서 xcode-select --install).", "git is missing (Xcode command line tools: run xcode-select --install in a terminal)."));
     const repos = await findRepos(root, Number(settings.depth ?? 3));
     const commits: Commit[] = [];
     for (const repo of repos) {
@@ -125,6 +126,6 @@ export const gitSource: Source = {
         .join("\n\n");
     }
     const authors = new Set(commits.map((c) => c.author)).size;
-    return { days, note: `커밋 ${commits.length}개 · 작성자 ${authors}명 · 저장소 ${repos.length}개 탐색` };
+    return { days, note: tr(`커밋 ${commits.length}개 · 작성자 ${authors}명 · 저장소 ${repos.length}개 탐색`, `${commits.length} commits · ${authors} authors · ${repos.length} repositories scanned`) };
   },
 };

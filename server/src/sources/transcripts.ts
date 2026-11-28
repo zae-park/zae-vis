@@ -9,6 +9,7 @@ import { hfStatus } from "../hf.ts";
 import { AUDIO_EXT, TEXT_EXT, datedStem, transcribeFile, TranscribeCancelled, whisperxBin } from "../transcribe.ts";
 import { addTo, dayKey, type Source } from "./types.ts";
 import { copyRedacted } from "../redact.ts";
+import { tr } from "../i18n.ts";
 
 async function files(dir: string): Promise<string[]> {
   try {
@@ -97,6 +98,12 @@ export const transcriptsSource: Source = {
     }
     const days: Record<string, string> = {};
     for (const [d, lines] of Object.entries(byDay)) days[d] = lines.join("\n");
-    return { days, note: `가져옴 ${imported}개 · 전사 ${transcribed}개${audio.length > transcribed ? ` · 대기 ${audio.length - transcribed}개` : ""}` };
+    return {
+      days,
+      note: tr(
+        `가져옴 ${imported}개 · 전사 ${transcribed}개${audio.length > transcribed ? ` · 대기 ${audio.length - transcribed}개` : ""}`,
+        `${imported} imported · ${transcribed} transcribed${audio.length > transcribed ? ` · ${audio.length - transcribed} waiting` : ""}`,
+      ),
+    };
   },
 };

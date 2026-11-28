@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { normalizeAgentOrder, normalizeAgentSkip, DEFAULT_AGENT_ORDER } from "./rail.ts";
 import { normalizeReportsSetting, type ReportsSetting, type ReportsState } from "./reports.ts";
 import type { AgentId } from "./digest.ts";
+import { tr } from "./i18n.ts";
 
 export const stateDir = (): string => process.env.ZAEVIS_HOME ?? join(homedir(), ".zaevis");
 
@@ -18,7 +19,7 @@ function readJson<T>(file: string, fallback: T): T {
   try {
     return JSON.parse(readFileSync(file, "utf8")) as T;
   } catch (err) {
-    throw new Error(`${file} 을(를) 읽을 수 없습니다: ${(err as Error).message}`);
+    throw new Error(tr(`${file} 을(를) 읽을 수 없습니다`, `Cannot read ${file}`) + `: ${(err as Error).message}`);
   }
 }
 
@@ -158,7 +159,7 @@ export function saveSourceSettings(name: string, patch: Record<string, unknown>)
 export function addCustomSource(src: CustomSource): void {
   const user = readJson<Record<string, any>>(sourcesFile(), {});
   const custom = Array.isArray(user.custom) ? (user.custom as CustomSource[]) : [];
-  if (custom.some((x) => x.name === src.name)) throw new Error(`이미 있는 이름입니다: ${src.name}`);
+  if (custom.some((x) => x.name === src.name)) throw new Error(tr(`이미 있는 이름입니다: ${src.name}`, `That name is taken: ${src.name}`));
   custom.push({ enabled: true, ...src });
   user.custom = custom;
   writeJson(sourcesFile(), user);

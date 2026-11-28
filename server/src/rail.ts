@@ -6,6 +6,7 @@
 // the user drags the blocks; `digest.skip` drops a block without forgetting its place.
 
 import type { AgentId, AgentInfo, DigestSetting } from "./digest.ts";
+import { tr } from "./i18n.ts";
 
 export const DEFAULT_AGENT_ORDER: readonly AgentId[] = ["claude", "codex", "cursor", "gemini", "openrouter"];
 
@@ -107,10 +108,10 @@ export function plannedRail(setting: Pick<DigestSetting, "agent" | "order" | "sk
   const willTry = new Set(fallbackCandidates(setting, agents).map((a) => a.id));
   return agentsInOrder(setting, agents).map((a) => {
     const metered = a.id === "openrouter";
-    if (skip.has(a.id)) return { id: a.id, title: a.title, metered, state: "off", reason: "이 순서에서 빼 두었습니다" };
+    if (skip.has(a.id)) return { id: a.id, title: a.title, metered, state: "off", reason: tr("이 순서에서 빼 두었습니다", "Left out of this order") };
     if (!a.available) return { id: a.id, title: a.title, metered, state: "off", reason: a.detail };
-    if (a.loggedIn === false) return { id: a.id, title: a.title, metered, state: "login", reason: a.loginHint ?? "로그인 필요" };
-    if (!willTry.has(a.id)) return { id: a.id, title: a.title, metered, state: "off", reason: pinned ? "다른 서비스를 고정해 두었습니다" : a.detail };
+    if (a.loggedIn === false) return { id: a.id, title: a.title, metered, state: "login", reason: a.loginHint ?? tr("로그인 필요", "Sign-in needed") };
+    if (!willTry.has(a.id)) return { id: a.id, title: a.title, metered, state: "off", reason: pinned ? tr("다른 서비스를 고정해 두었습니다", "Another service is pinned") : a.detail };
     return { id: a.id, title: a.title, metered, state: "ready" };
   });
 }

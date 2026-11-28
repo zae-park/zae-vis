@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { expandHome } from "../config.ts";
 import { redact } from "../redact.ts";
 import { addTo, clip, dayKey, hhmm, type Source } from "./types.ts";
+import { tr } from "../i18n.ts";
 
 const TRIVIAL = /^(ls|ll|la|l|cd|pwd|clear|exit|history|z|j|cls|q|:q|fg|bg|jobs|which|echo|cat|less|head|tail|man|code|open|vim?|nvim|nano)(\s|$)/;
 
@@ -120,7 +121,7 @@ export const shellHistorySource: Source = {
     try {
       buf = await readFile(file);
     } catch {
-      throw new Error(`히스토리 파일이 없습니다: ${file}`);
+      throw new Error(tr(`히스토리 파일이 없습니다: ${file}`, `No history file: ${file}`));
     }
     const { entries } = parseZshHistory(unmetafy(buf));
     const undatedDay = dayKey(to);
@@ -141,6 +142,6 @@ export const shellHistorySource: Source = {
     }
     const days: Record<string, string> = {};
     for (const [d, lines] of Object.entries(byDay)) days[d] = lines.join("\n");
-    return { days, note: `명령 ${n}개` };
+    return { days, note: tr(`명령 ${n}개`, `${n} commands`) };
   },
 };

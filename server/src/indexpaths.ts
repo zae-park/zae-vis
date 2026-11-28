@@ -6,6 +6,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, isAbsolute, resolve, sep } from "node:path";
 import type { AppConfig } from "./config.ts";
 import { writeJson } from "./config.ts";
+import { tr } from "./i18n.ts";
 
 /** Worklog first, then each extra folder once. */
 export function indexRoots(cfg: Pick<AppConfig, "worklogDir" | "memoryPaths">): string[] {
@@ -80,8 +81,8 @@ export function readIndexedFile(rel: string, roots: string[]): { path: string; m
 /** True when `p` is a directory that is not the worklog and not the whole home folder. */
 export function acceptMemoryPath(p: string, worklogDir: string, home: string): string {
   const abs = resolve(p);
-  if (abs === resolve(worklogDir)) throw new Error("기록 폴더는 이미 색인됩니다.");
-  if (abs === resolve(home) || abs === "/") throw new Error("홈 폴더 전체는 색인하지 않습니다. 노트가 있는 폴더를 지정하세요.");
-  if (!existsSync(abs) || !statSync(abs).isDirectory()) throw new Error(`폴더가 없습니다: ${abs}`);
+  if (abs === resolve(worklogDir)) throw new Error(tr("기록 폴더는 이미 색인됩니다.", "The worklog folder is already indexed."));
+  if (abs === resolve(home) || abs === "/") throw new Error(tr("홈 폴더 전체는 색인하지 않습니다. 노트가 있는 폴더를 지정하세요.", "The whole home folder is not indexed. Pick the folder that has your notes."));
+  if (!existsSync(abs) || !statSync(abs).isDirectory()) throw new Error(tr(`폴더가 없습니다: ${abs}`, `No such folder: ${abs}`));
   return abs;
 }
