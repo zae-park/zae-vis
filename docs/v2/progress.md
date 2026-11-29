@@ -1,6 +1,6 @@
 # 개발 상태 및 의사결정
 
-2026-11-29 | Phase 0 설계 종료 / Phase 1 준비 | 기준 커밋 522c9305afd26e16b9fafe48eef1e5a8a9e125fa
+2026-11-29 | Phase 1 진행 중 | 기준 커밋 522c9305afd26e16b9fafe48eef1e5a8a9e125fa
 
 ## 확정 방향
 - D001: 지식 및 작업 상태 자산화, 자동관리, 에이전트 간 공유 및 인계가 제품 목표.
@@ -58,3 +58,8 @@
 - D009 사용자 확정: 의미 변화는 AI 제안 + 이해하기 쉬운 자연어 질문 + 사용자 승인, 별도 Evolution Center. Concept Evolution 상세 계약 반영.
 - 이전 dev 53881e6e push CI 46179271606 success 확인. Python 3.13.5 격리 환경 합성 spike pytest 3/3 통과. 신규 CI 미확인.
 - Phase 0 설계 종료. 직접 MCP, 실제 legacy migration, UI PoC, Python production CI 등 미실측 항목은 phase0-exit.md 및 Phase 1 backlog로 이관. 다음 행동 P1-01 Python skeleton 및 CI. main 변경/신규 PR 없음.
+
+## Phase 1 시작 (2026-11-30)
+- Phase 0는 main merge c56dbf0 완료. dev 단위 push 유지.
+- P1-01: Python 패키지/계층 skeleton, 별도 data path, health endpoint, boundary tests, Python 3.12/3.13 × 3 OS CI 추가. 레거시 CI/코드/데이터 유지.
+- 신규 테스트 실행 및 CI 결과 미확인. uv.lock은 CI artifact 생성 후 검토/커밋해야 하므로 P1-01 검증 대기. 다음 P1-02 core/registry.

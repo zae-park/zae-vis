@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "zaevis-core"
+version = "0.1.0"
+requires-python = ">=3.12,<3.14"
+dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1", "pydantic>=2.10,<3", "jsonschema>=4.23,<5", "sqlalchemy>=2.0,<3", "alembic>=1.14,<2"]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "ruff>=0.11,<1", "pyright>=1.1.400,<2", "types-jsonschema>=4.23"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/zaevis"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "spikes/phase0"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+include = ["src", "tests"]
+venvPath = "."
+venv = ".venv"
