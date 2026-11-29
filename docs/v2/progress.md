@@ -79,3 +79,10 @@
 - 여섯 View의 표시·원천 메타데이터, 검토 필수 Lifecycle Policy, 타입과 scope를 검증하는 Relationship 카탈로그를 추가했다. Type은 Schema/Policy/View 참조를 검증하고 Working은 상태 view로 유지한다.
 - 불변 ConceptDefinition과 versioned type/concept 참조, draft 제출, 영향 분석 및 stale 판정, 사용자 Decision을 추가했다. Hash는 proposal ID, scope, 변경 종류, revision, 대상, 증거, 영향 및 plan을 묶는다. 비호환 변경은 새 ID를 요구한다. 승인 결과는 registry를 변경하지 않는다(I01/I03/I09/I11의 primitive 범위).
 - Linux Python 3.12 및 3.13 pytest 14건 통과, Ruff 및 Pyright strict 통과. 미구현 경계는 인증 principal 연동, 부모 scope 존재 검사, durable proposal/decision 저장, 대상 snapshot 검증과 staged activation 서비스, I12의 migration 통합 검증이다. 다음 P1-03에서 SQLite의 트랜잭션 및 migration 기반을 구축한다.
+
+## P1-03 SQLite Repository 및 Migration 기반 (2026-11-30)
+
+- SQLite workspace 저장소, revision CAS, project 부모 외래 키, 버전·SQL checksum·UTC 시각을 포함한 원장을 추가했다. 설계는 [ADR-0005](adr/0005-sqlite-migration-ledger.md)에 기록했다.
+- 합성 v1 fixture의 업그레이드와 재실행, checksum 및 미래 버전 거절, 기존 비-v2 DB 보존, 실패 시 DDL·데이터·원장 rollback, SQLite 스냅샷 backup/restore 및 stale revision 거절을 검증했다. 실제 사용자 파일을 테스트에 사용하지 않았다.
+- Linux Python 3.12.14와 3.13.5에서 각각 pytest 19건 통과. Ruff 및 Pyright strict 통과. 변경 전 원격 Python CI 실패 이후 [P1-01 수정 CI](https://github.com/zae-park/zae-vis/actions/runs/46287924868), [P1-02 CI](https://github.com/zae-park/zae-vis/actions/runs/46288181791)가 성공했다. P1-03 원격 실행은 push 후 확인한다.
+- 다음 P1-04 event/source/artifact 정본 저장. 다중 프로세스 부하, 실제 legacy import, artifact 파일 포함 운영 복구, durable Concept Evolution 및 승인 후 staged activation은 미검증이다.
