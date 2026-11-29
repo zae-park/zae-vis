@@ -68,7 +68,7 @@ def test_concept_relations_validate_schema_scope_and_target() -> None:
     with pytest.raises(PermissionError):
         new.validate(registry, (replace(old, scope=Scope(new_id())),))
     with pytest.raises(ValueError, match="unknown type or schema version"):
-        replace(new, schemas=(SchemaRef("semantic.fact", 2),)).validate(registry, (old,))
+        replace(new, schemas=(SchemaRef("semantic.fact", 3),)).validate(registry, (old,))
     with pytest.raises(ValueError, match="endpoint type"):
         registry.validate_relationship(
             "derived_from", ReferenceKind.CONCEPT, scope, ReferenceKind.CONCEPT, scope,

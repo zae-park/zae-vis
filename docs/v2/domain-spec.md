@@ -110,3 +110,16 @@ Knowledge Lifecycle과 별도로 [Schema & Domain Evolution](adr/0002-schema-evo
 
 ## 11. 개념 진화 및 승인
 [Concept Evolution 상세 계약](concept-evolution.md)을 추가 도메인 기준으로 적용한다. ConceptDefinition, EvolutionProposal, EvolutionDecision, MigrationRun을 별도 관리하고, type/schema/relationship/policy/view registry는 논리적 책임으로 분리한다. I11: 의미 변경은 유효한 사용자 승인 및 plan/revision 검증 없이 활성화 금지. I12: 불명확한 재분류 및 미검증 migration은 현재 정본을 덮어쓰지 않는다.
+
+## P1-05 지식 검토 및 출처 계약
+
+| 단계 | 의미 |
+|---|---|
+| Reference Validity | 대상 종류·ID·존재 및 scope를 확인한다. Knowledge 제출·승인에는 인증된 actor의 대상 READ Grant도 필요하다. |
+| Content Integrity | 원본 바이트 또는 locator가 가리키는 바이트를 읽어 digest를 확인한다. 메타데이터만으로 추정하지 않으며 관리 파일 writer와 함께 후속 구현한다. |
+| Evidence Support | 해석한 근거가 해당 주장을 뒷받침하는지 확인한다. 신뢰도와 추출 confidence는 참고 값이다. |
+| User Review | 인증된 사용자가 Proposal을 승인하거나 거절한다. 별도로 근거의 뒷받침을 명시적으로 확인한 승인만 revision을 `verified`로 표시한다. 이 확인은 원본 바이트의 자동 무결성 검사를 대신하지 않는다. |
+
+제출 시 후보와 출처를 고정한다. 승인 시 출처와 Registry를 재검증하고, 사용자 결정·새 revision·CAS를 같은 트랜잭션에 기록한다. stale 또는 겹치는 기존 사실은 conflict 결정으로 남긴다. 승인자는 현재 revision에 대한 정정을 승인할 수 있고, 동일 사실에 근거를 추가할 때는 기존 asset을 대상으로 보존할 출처와 새 출처를 함께 제출한다. archive는 현재 포인터와 이력을 보존하면서 현재 조회에서 제외한다. 조회 시 현재 revision에 반개구간 `[valid_from, valid_until)`을 적용하고 과거 revision은 번호로 읽는다. 인증 및 조회 Grant 검사는 Application에서 처리한다.
+
+Semantic v1은 문자열 값으로 유지한다. v2는 문자열·숫자·Boolean과 선택 `unit`, `qualifiers`를 받는다. 비교 키는 정확한 scope·subject·predicate·qualifiers다. 유효기간이 겹칠 때만 값과 단위를 비교한다. 숫자와 Boolean은 별개 값이다. 단위 환산, 표현 동치 판단, 자동 병합은 후속 단계다. Knowledge의 stable type ID는 유지하고 스키마 버전은 각 revision에서 지정한다. View facet은 등록된 TypeDefinition에서 파생한다. Working은 task/checkpoint 상태 view로 유지한다.

@@ -94,3 +94,11 @@
 - 구조적 scope 포함 검사와 DB 부모 확인을 분리했다. workspace/project scope를 지원하며 task scope는 P1-06 저장소가 생길 때까지 거절한다. Application은 인증된 Actor와 DB Grant를 전달해야 한다.
 - Concept Plan Hash 검토 결과와 영구 저장의 불변 snapshot 키 및 동일 키·상이한 내용 거절 조건을 [Concept Evolution 계약](concept-evolution.md)에 기록했다. 영구 Concept/Schema 저장소와 승인 후 실행은 후속 작업이다. [데이터 보호 계획](data-safety.md)에 파일 공개와 DB 커밋 순서, 실패 및 orphan 정리 정책을 추가했다. 관리 파일 writer·정리·파일 포함 복구는 미구현이다.
 - Linux Python 3.12.14 및 3.13.5에서 locked Ruff, Pyright Strict, pytest 각 31건 통과. 합성 DB만 사용했다. 새 원격 CI는 push 후 확인. 다음 P1-05 knowledge asset/revision/proposal에서 출처 검사 계약을 재사용한다.
+
+## P1-05 Knowledge Asset / Revision / Proposal (2026-11-30)
+
+- 기준 `9054a83`의 Python 3.12/3.13 × 3 OS CI 성공은 사용자 확인. v1–v3 SQL을 보존하고 v4를 추가했다. stable asset ID, immutable revision·후보·출처, 사용자 결정 및 상태, validity, 신뢰도·confidence·검증 상태를 저장한다. 승인과 새 revision, 현재 포인터 CAS를 함께 커밋하고 archive는 이력을 보존한다.
+- 기존 Registry에서 Semantic v1을 유지하고 숫자·Boolean·문자열 및 선택 unit/qualifiers를 지원하는 v2를 추가했다. 알 수 없는 타입·버전과 잘못된 payload는 거절한다. 결정론적 비교는 scope와 유효기간을 구별하고, 기존 사실에 대한 근거 추가와 상충하는 값을 별도 결과로 기록한다.
+- Reference Validity, Content Integrity, Evidence Support, User Review를 분리했다. 승인만으로 추론을 verified로 승격하지 않는다. Event replay, correction, redaction, purge 및 별도 유지보수 경계를 [데이터 보호 계획](data-safety.md)에 기록했다.
+- Linux Python 3.12.14 및 3.13.5에서 locked Ruff, Pyright Strict, pytest 각 36건 통과. 합성 v3 원장·Event 보존, 불변성, 출처 권한, stale 승인, archive, 승인 시 강제 실패 rollback을 검증했다. 이 커밋의 원격 CI는 push 후 확인한다.
+- 후속 범위는 파일 콘텐츠 무결성 검증, 의미적 동치/자동 병합, purge 도구, 인증 및 DB Grant 조회 연동이다. 다음 P1-06 Project / Task / Checkpoint / Handoff에서 실제 task 부모 검증을 연결한다.

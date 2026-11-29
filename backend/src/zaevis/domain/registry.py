@@ -155,4 +155,16 @@ BUILTIN_TYPES = (
                  "decision_status": "string"}),
     _definition("reference.document", "Document", View.KNOWLEDGE_BASE,
                 {"artifact_version_id": "string", "title": "string"}),
+    TypeDefinition("semantic.fact", 2, "Fact", (View.SEMANTIC,), json.dumps({
+        "type": "object",
+        "properties": {
+            "subject": {"type": "string"},
+            "predicate": {"type": "string"},
+            "value": {"type": ["string", "number", "boolean"]},
+            "unit": {"type": "string", "minLength": 1},
+            "qualifiers": {"type": "object"},
+        },
+        "required": ["subject", "predicate", "value"],
+        "additionalProperties": False,
+    })),
 )

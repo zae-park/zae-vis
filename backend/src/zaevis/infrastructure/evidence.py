@@ -20,22 +20,22 @@ _EVENT_FIELDS = """
 """
 
 
-def _uuid(value: str | None) -> UUID | None:
+def optional_uuid(value: str | None) -> UUID | None:
     return None if value is None else UUID(value)
 
 
-def _scope(workspace_id: str, project_id: str | None) -> Scope:
-    return Scope(UUID(workspace_id), _uuid(project_id))
+def stored_scope(workspace_id: str, project_id: str | None) -> Scope:
+    return Scope(UUID(workspace_id), optional_uuid(project_id))
 
 
-def _scope_values(scope: Scope) -> tuple[str, str | None]:
+def scope_values(scope: Scope) -> tuple[str, str | None]:
     if scope.task_id is not None:
         raise ValueError("task-scoped storage requires the task repository")
     return str(scope.workspace_id), str(scope.project_id) if scope.project_id else None
 
 
-def _check_parent(connection: sqlite3.Connection, scope: Scope) -> None:
-    workspace, project = _scope_values(scope)
+def check_scope_parent(connection: sqlite3.Connection, scope: Scope) -> None:
+    workspace, project = scope_values(scope)
     if project is None:
         parent = connection.execute("SELECT 1 FROM workspace WHERE id = ?", (workspace,))
     else:
@@ -50,7 +50,7 @@ def _event(row: _EventRow) -> Event:
     (id_, workspace, project, source, external, kind,
      occurred, recorded, payload, digest, redaction) = row
     return Event(
-        UUID(id_), _scope(workspace, project), source, external, kind,
+        UUID(id_), stored_scope(workspace, project), source, external, kind,
         datetime.fromisoformat(occurred), datetime.fromisoformat(recorded),
         payload, digest, redaction,
     )
@@ -60,12 +60,12 @@ def _artifact_scope(connection: sqlite3.Connection, artifact_id: UUID) -> Scope 
     row = cast(tuple[str, str | None] | None, connection.execute(
         "SELECT workspace_id, project_id FROM artifact WHERE id = ?", (str(artifact_id),)
     ).fetchone())
-    return None if row is None else _scope(*row)
+    return None if row is None else stored_scope(*row)
 
 
-def _validate_source(
+def resolve_source_scope(
     connection: sqlite3.Connection, source: SourceRef, consumer_scope: Scope,
-) -> None:
+) -> Scope:
     if source.event_id is not None:
         result = connection.execute(
             "SELECT workspace_id, project_id FROM event WHERE id = ?", (str(source.event_id),)
@@ -78,8 +78,10 @@ def _validate_source(
     row = cast(tuple[str, str | None] | None, result.fetchone())
     if row is None:
         raise ValueError("source target does not exist")
-    if not _scope(*row).contains(consumer_scope):
+    scope = stored_scope(*row)
+    if not scope.contains(consumer_scope):
         raise PermissionError("source target outside consumer scope")
+    return scope
 
 
 class SQLiteEvidenceRepository:
@@ -90,9 +92,9 @@ class SQLiteEvidenceRepository:
         return sqlite3.connect(f"{self._path.as_uri()}?mode=ro", uri=True)
 
     def ingest_event(self, event: Event) -> Event:
-        workspace, project = _scope_values(event.scope)
+        workspace, project = scope_values(event.scope)
         with transaction(self._path) as connection:
-            _check_parent(connection, event.scope)
+            check_scope_parent(connection, event.scope)
             row = cast(_EventRow | None, connection.execute(f"""
                 SELECT {_EVENT_FIELDS} FROM event
                 WHERE workspace_id = ? AND source_instance = ? AND external_id = ?
@@ -115,7 +117,7 @@ class SQLiteEvidenceRepository:
 
     def get_event(self, event_id: UUID, consumer_scope: Scope) -> Event | None:
         with closing(self._reader()) as connection:
-            _check_parent(connection, consumer_scope)
+            check_scope_parent(connection, consumer_scope)
             row = cast(_EventRow | None, connection.execute(
                 f"SELECT {_EVENT_FIELDS} FROM event WHERE id = ?", (str(event_id),)
             ).fetchone())
@@ -125,16 +127,16 @@ class SQLiteEvidenceRepository:
         return event if event.scope.contains(consumer_scope) else None
 
     def create_artifact(self, artifact: Artifact) -> None:
-        workspace, project = _scope_values(artifact.scope)
+        workspace, project = scope_values(artifact.scope)
         with transaction(self._path) as connection:
-            _check_parent(connection, artifact.scope)
+            check_scope_parent(connection, artifact.scope)
             connection.execute(
                 "INSERT INTO artifact VALUES (?, ?, ?)", (str(artifact.id), workspace, project)
             )
 
     def get_artifact(self, artifact_id: UUID, consumer_scope: Scope) -> Artifact | None:
         with closing(self._reader()) as connection:
-            _check_parent(connection, consumer_scope)
+            check_scope_parent(connection, consumer_scope)
             scope = _artifact_scope(connection, artifact_id)
         if scope is None or not scope.contains(consumer_scope):
             return None
@@ -142,7 +144,7 @@ class SQLiteEvidenceRepository:
 
     def append_version(self, version: ArtifactVersion, scope: Scope) -> None:
         with transaction(self._path) as connection:
-            _check_parent(connection, scope)
+            check_scope_parent(connection, scope)
             owner = _artifact_scope(connection, version.artifact_id)
             if owner is None:
                 raise ValueError("artifact does not exist")
@@ -150,7 +152,7 @@ class SQLiteEvidenceRepository:
                 raise PermissionError("version requires artifact owner scope")
             version_id = str(version.id)
             for position, source in enumerate(version.provenance):
-                _validate_source(connection, source, owner)
+                resolve_source_scope(connection, source, owner)
                 connection.execute("""
                     INSERT INTO artifact_version_source VALUES (?, ?, ?, ?, ?, ?)
                 """, (
@@ -165,14 +167,14 @@ class SQLiteEvidenceRepository:
 
     def get_version(self, version_id: UUID, consumer_scope: Scope) -> ArtifactVersion | None:
         with closing(self._reader()) as connection:
-            _check_parent(connection, consumer_scope)
+            check_scope_parent(connection, consumer_scope)
             row = cast(tuple[str, str, str, str, str, str | None] | None, connection.execute("""
                 SELECT v.artifact_id, v.digest, v.media_type, v.storage_ref,
                        a.workspace_id, a.project_id
                 FROM artifact_version AS v JOIN artifact AS a ON a.id = v.artifact_id
                 WHERE v.id = ?
             """, (str(version_id),)).fetchone())
-            if row is None or not _scope(row[4], row[5]).contains(consumer_scope):
+            if row is None or not stored_scope(row[4], row[5]).contains(consumer_scope):
                 return None
             sources = cast(list[tuple[str, str, str | None, str | None]], connection.execute("""
                 SELECT locator, observed_hash, event_id, artifact_version_id
@@ -180,11 +182,11 @@ class SQLiteEvidenceRepository:
             """, (str(version_id),)).fetchall())
         artifact_id, digest, media_type, storage_ref, _, _ = row
         return ArtifactVersion(version_id, UUID(artifact_id), digest, media_type, storage_ref, tuple(
-            SourceRef(locator, digest, _uuid(event_id), _uuid(source_version_id))
+            SourceRef(locator, digest, optional_uuid(event_id), optional_uuid(source_version_id))
             for locator, digest, event_id, source_version_id in sources
         ))
 
     def validate_source(self, source: SourceRef, consumer_scope: Scope) -> None:
         with closing(self._reader()) as connection:
-            _check_parent(connection, consumer_scope)
-            _validate_source(connection, source, consumer_scope)
+            check_scope_parent(connection, consumer_scope)
+            resolve_source_scope(connection, source, consumer_scope)

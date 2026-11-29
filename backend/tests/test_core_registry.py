@@ -41,7 +41,7 @@ def test_registry_versions_and_validation() -> None:
     registry = Registry(JsonSchemaValidator(), BUILTIN_TYPES)
     assert len(View) == 6
     registry.validate("semantic.fact", 1, '{"subject":"a","predicate":"b","value":"c"}')
-    for name, version in (("unknown.type", 1), ("semantic.fact", 2)):
+    for name, version in (("unknown.type", 1), ("semantic.fact", 3)):
         with pytest.raises(ValueError):
             registry.resolve(name, version)
     with pytest.raises(ValidationError):
