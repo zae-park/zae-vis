@@ -1,9 +1,9 @@
 """Versioned declarative registry; no external validation SDK in domain."""
+import json
+import re
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
-import json
-import re
 
 from zaevis.domain.core import Scope, require_revision
 

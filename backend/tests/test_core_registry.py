@@ -4,7 +4,13 @@ import pytest
 from jsonschema import ValidationError
 
 from zaevis.domain.core import Action, Actor, ActorKind, Grant, Scope, authorize, new_id
-from zaevis.domain.evolution import ChangeKind, Choice, EvolutionProposal, ProposalStatus, decide
+from zaevis.domain.evolution import (
+    ChangeKind,
+    Choice,
+    EvolutionProposal,
+    ProposalStatus,
+    decide,
+)
 from zaevis.domain.registry import BUILTIN_TYPES, Registry, TypeDefinition, View
 from zaevis.infrastructure.schema import JsonSchemaValidator
 

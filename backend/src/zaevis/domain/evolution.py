@@ -1,8 +1,8 @@
 """Approval primitives only: approval never activates a registry definition."""
+import hashlib
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
-import hashlib
 from uuid import UUID
 
 from zaevis.domain.core import Action, Actor, Grant, Scope, authorize, require_revision

@@ -68,3 +68,8 @@
 - P1-01 Python CI run 46283640769: 6개 OS/Python 조합 success. 레거시 CI 46283640651 Windows Node test 실패, 나머지 서버/app/desktop 성공. 원인 미확인. uv.lock 미커밋.
 - UUID, scope containment, actor/grant 기본 거절 및 사용자 전용 evolution 승인 primitive. 코드 관리형 versioned registry 및 JSON Schema adapter, 6개 view/5개 초기 asset type (Working은 상태 view). unknown version/외부 schema ref 거절. 승인 plan hash/revision mismatch는 stale; 승인 자체는 registry 변경하지 않음.
 - 신규 코드 CI 대기. 관계/정책/view metadata 상세 registry, concept definition, 부모 scope DB 검증, 인증 principal, durable proposal/decision, migration 실행은 미구현. P1-02 부분 구현으로 기록. 다음: CI/lockfile 확인 및 registry 상세 보완 후 P1-03.
+
+## P1-01 잠긴 Python 개발 환경 (2026-11-30)
+
+- dev 9e9cabe에서 [Python CI 46284543766](https://github.com/zae-park/zae-vis/actions/runs/46284543766) 실패, [레거시 CI 46284543959](https://github.com/zae-park/zae-vis/actions/runs/46284543959) 성공 확인. 로컬에서 Ruff import 정렬 3건과 예외 타입 1건, Pyright strict의 jsonschema 타입 경계 2건을 재현하고 수정했다.
+- `backend/uv.lock`을 추가하고 CI에 `--locked`를 적용했다. Linux Python 3.12.14 및 3.13.5에서 Ruff, Pyright, pytest 10건 통과. 로컬 HTTP `/health` 응답 확인. 수정 후 Windows/macOS 원격 CI 미검증.
