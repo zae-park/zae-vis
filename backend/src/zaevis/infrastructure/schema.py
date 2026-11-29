@@ -1,0 +1,38 @@
+"""JSON Schema adapter. External references are not supported in the MVP."""
+import json
+from typing import cast
+
+from jsonschema import Draft202012Validator
+
+
+def _parse(raw: str) -> object:
+    def invalid_constant(value: str) -> object:
+        raise ValueError(f"invalid JSON constant: {value}")
+
+    return cast(object, json.loads(raw, parse_constant=invalid_constant))
+
+
+def _check_refs(value: object) -> None:
+    if isinstance(value, dict):
+        mapping = cast(dict[str, object], value)
+        for key, child in mapping.items():
+            if key in {"$ref", "$dynamicRef", "$recursiveRef"}:
+                raise ValueError("schema references are not supported")
+            _check_refs(child)
+    elif isinstance(value, list):
+        for child in cast(list[object], value):
+            _check_refs(child)
+
+
+class JsonSchemaValidator:
+    def check_schema(self, schema_json: str) -> None:
+        schema = _parse(schema_json)
+        if not isinstance(schema, dict):
+            raise ValueError("object schema required")
+        _check_refs(schema)
+        Draft202012Validator.check_schema(cast(dict[str, object], schema))
+
+    def validate(self, schema_json: str, payload_json: str) -> None:
+        self.check_schema(schema_json)
+        schema = cast(dict[str, object], _parse(schema_json))
+        Draft202012Validator(schema).validate(_parse(payload_json))

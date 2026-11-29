@@ -63,3 +63,8 @@
 - Phase 0는 main merge c56dbf0 완료. dev 단위 push 유지.
 - P1-01: Python 패키지/계층 skeleton, 별도 data path, health endpoint, boundary tests, Python 3.12/3.13 × 3 OS CI 추가. 레거시 CI/코드/데이터 유지.
 - 신규 테스트 실행 및 CI 결과 미확인. uv.lock은 CI artifact 생성 후 검토/커밋해야 하므로 P1-01 검증 대기. 다음 P1-02 core/registry.
+
+## P1-02 core/registry 첫 구현 (2026-11-30)
+- P1-01 Python CI run 46283640769: 6개 OS/Python 조합 success. 레거시 CI 46283640651 Windows Node test 실패, 나머지 서버/app/desktop 성공. 원인 미확인. uv.lock 미커밋.
+- UUID, scope containment, actor/grant 기본 거절 및 사용자 전용 evolution 승인 primitive. 코드 관리형 versioned registry 및 JSON Schema adapter, 6개 view/5개 초기 asset type (Working은 상태 view). unknown version/외부 schema ref 거절. 승인 plan hash/revision mismatch는 stale; 승인 자체는 registry 변경하지 않음.
+- 신규 코드 CI 대기. 관계/정책/view metadata 상세 registry, concept definition, 부모 scope DB 검증, 인증 principal, durable proposal/decision, migration 실행은 미구현. P1-02 부분 구현으로 기록. 다음: CI/lockfile 확인 및 registry 상세 보완 후 P1-03.
