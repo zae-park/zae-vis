@@ -1,0 +1,190 @@
+"""SQLite implementation of the scoped evidence repository."""
+
+import sqlite3
+from contextlib import closing
+from datetime import datetime
+from pathlib import Path
+from typing import cast
+from uuid import UUID
+
+from zaevis.domain.core import Scope
+from zaevis.domain.evidence import Artifact, ArtifactVersion, Event, SourceRef
+from zaevis.infrastructure.sqlite import transaction
+from zaevis.ports.evidence import EventConflict
+
+type _EventRow = tuple[str, str, str | None, str, str, str, str, str, str, str, str | None]
+
+_EVENT_FIELDS = """
+    id, workspace_id, project_id, source_instance, external_id, event_kind,
+    occurred_at, recorded_at, payload_ref, payload_hash, redaction
+"""
+
+
+def _uuid(value: str | None) -> UUID | None:
+    return None if value is None else UUID(value)
+
+
+def _scope(workspace_id: str, project_id: str | None) -> Scope:
+    return Scope(UUID(workspace_id), _uuid(project_id))
+
+
+def _scope_values(scope: Scope) -> tuple[str, str | None]:
+    if scope.task_id is not None:
+        raise ValueError("task-scoped storage requires the task repository")
+    return str(scope.workspace_id), str(scope.project_id) if scope.project_id else None
+
+
+def _check_parent(connection: sqlite3.Connection, scope: Scope) -> None:
+    workspace, project = _scope_values(scope)
+    if project is None:
+        parent = connection.execute("SELECT 1 FROM workspace WHERE id = ?", (workspace,))
+    else:
+        parent = connection.execute(
+            "SELECT 1 FROM project WHERE workspace_id = ? AND id = ?", (workspace, project)
+        )
+    if parent.fetchone() is None:
+        raise ValueError("missing evidence scope parent")
+
+
+def _event(row: _EventRow) -> Event:
+    (id_, workspace, project, source, external, kind,
+     occurred, recorded, payload, digest, redaction) = row
+    return Event(
+        UUID(id_), _scope(workspace, project), source, external, kind,
+        datetime.fromisoformat(occurred), datetime.fromisoformat(recorded),
+        payload, digest, redaction,
+    )
+
+
+def _artifact_scope(connection: sqlite3.Connection, artifact_id: UUID) -> Scope | None:
+    row = cast(tuple[str, str | None] | None, connection.execute(
+        "SELECT workspace_id, project_id FROM artifact WHERE id = ?", (str(artifact_id),)
+    ).fetchone())
+    return None if row is None else _scope(*row)
+
+
+def _validate_source(
+    connection: sqlite3.Connection, source: SourceRef, consumer_scope: Scope,
+) -> None:
+    if source.event_id is not None:
+        result = connection.execute(
+            "SELECT workspace_id, project_id FROM event WHERE id = ?", (str(source.event_id),)
+        )
+    else:
+        result = connection.execute("""
+            SELECT a.workspace_id, a.project_id FROM artifact_version AS v
+            JOIN artifact AS a ON a.id = v.artifact_id WHERE v.id = ?
+        """, (str(source.artifact_version_id),))
+    row = cast(tuple[str, str | None] | None, result.fetchone())
+    if row is None:
+        raise ValueError("source target does not exist")
+    if not _scope(*row).contains(consumer_scope):
+        raise PermissionError("source target outside consumer scope")
+
+
+class SQLiteEvidenceRepository:
+    def __init__(self, path: Path) -> None:
+        self._path = path.resolve()
+
+    def _reader(self) -> sqlite3.Connection:
+        return sqlite3.connect(f"{self._path.as_uri()}?mode=ro", uri=True)
+
+    def ingest_event(self, event: Event) -> Event:
+        workspace, project = _scope_values(event.scope)
+        with transaction(self._path) as connection:
+            _check_parent(connection, event.scope)
+            row = cast(_EventRow | None, connection.execute(f"""
+                SELECT {_EVENT_FIELDS} FROM event
+                WHERE workspace_id = ? AND source_instance = ? AND external_id = ?
+            """, (workspace, event.source_instance, event.external_id)).fetchone())
+            if row is not None:
+                stored = _event(row)
+                if stored.scope != event.scope:
+                    raise PermissionError("event identity belongs to another scope")
+                if stored.payload_hash != event.payload_hash:
+                    raise EventConflict("event identity already has a different payload hash")
+                return stored
+            connection.execute(f"""
+                INSERT INTO event ({_EVENT_FIELDS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                str(event.id), workspace, project, event.source_instance, event.external_id,
+                event.event_kind, event.occurred_at.isoformat(), event.recorded_at.isoformat(),
+                event.payload_ref, event.payload_hash, event.redaction,
+            ))
+        return event
+
+    def get_event(self, event_id: UUID, consumer_scope: Scope) -> Event | None:
+        with closing(self._reader()) as connection:
+            _check_parent(connection, consumer_scope)
+            row = cast(_EventRow | None, connection.execute(
+                f"SELECT {_EVENT_FIELDS} FROM event WHERE id = ?", (str(event_id),)
+            ).fetchone())
+        if row is None:
+            return None
+        event = _event(row)
+        return event if event.scope.contains(consumer_scope) else None
+
+    def create_artifact(self, artifact: Artifact) -> None:
+        workspace, project = _scope_values(artifact.scope)
+        with transaction(self._path) as connection:
+            _check_parent(connection, artifact.scope)
+            connection.execute(
+                "INSERT INTO artifact VALUES (?, ?, ?)", (str(artifact.id), workspace, project)
+            )
+
+    def get_artifact(self, artifact_id: UUID, consumer_scope: Scope) -> Artifact | None:
+        with closing(self._reader()) as connection:
+            _check_parent(connection, consumer_scope)
+            scope = _artifact_scope(connection, artifact_id)
+        if scope is None or not scope.contains(consumer_scope):
+            return None
+        return Artifact(artifact_id, scope)
+
+    def append_version(self, version: ArtifactVersion, scope: Scope) -> None:
+        with transaction(self._path) as connection:
+            _check_parent(connection, scope)
+            owner = _artifact_scope(connection, version.artifact_id)
+            if owner is None:
+                raise ValueError("artifact does not exist")
+            if owner != scope:
+                raise PermissionError("version requires artifact owner scope")
+            version_id = str(version.id)
+            for position, source in enumerate(version.provenance):
+                _validate_source(connection, source, owner)
+                connection.execute("""
+                    INSERT INTO artifact_version_source VALUES (?, ?, ?, ?, ?, ?)
+                """, (
+                    version_id, position, source.locator, source.observed_hash,
+                    str(source.event_id) if source.event_id else None,
+                    str(source.artifact_version_id) if source.artifact_version_id else None,
+                ))
+            connection.execute("INSERT INTO artifact_version VALUES (?, ?, ?, ?, ?)", (
+                version_id, str(version.artifact_id), version.digest, version.media_type,
+                version.storage_ref,
+            ))
+
+    def get_version(self, version_id: UUID, consumer_scope: Scope) -> ArtifactVersion | None:
+        with closing(self._reader()) as connection:
+            _check_parent(connection, consumer_scope)
+            row = cast(tuple[str, str, str, str, str, str | None] | None, connection.execute("""
+                SELECT v.artifact_id, v.digest, v.media_type, v.storage_ref,
+                       a.workspace_id, a.project_id
+                FROM artifact_version AS v JOIN artifact AS a ON a.id = v.artifact_id
+                WHERE v.id = ?
+            """, (str(version_id),)).fetchone())
+            if row is None or not _scope(row[4], row[5]).contains(consumer_scope):
+                return None
+            sources = cast(list[tuple[str, str, str | None, str | None]], connection.execute("""
+                SELECT locator, observed_hash, event_id, artifact_version_id
+                FROM artifact_version_source WHERE version_id = ? ORDER BY position
+            """, (str(version_id),)).fetchall())
+        artifact_id, digest, media_type, storage_ref, _, _ = row
+        return ArtifactVersion(version_id, UUID(artifact_id), digest, media_type, storage_ref, tuple(
+            SourceRef(locator, digest, _uuid(event_id), _uuid(source_version_id))
+            for locator, digest, event_id, source_version_id in sources
+        ))
+
+    def validate_source(self, source: SourceRef, consumer_scope: Scope) -> None:
+        with closing(self._reader()) as connection:
+            _check_parent(connection, consumer_scope)
+            _validate_source(connection, source, consumer_scope)

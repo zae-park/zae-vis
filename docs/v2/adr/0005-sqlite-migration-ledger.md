@@ -9,3 +9,4 @@ ADR-0004의 Python/SQLite 선택을 유지한다. 최초 정본 스키마는 inf
 - 원장이 없는 비어 있지 않은 DB는 대상으로 거절한다. 기존 DB의 업그레이드는 운영 흐름에서 스냅샷을 먼저 확보한다. 복구는 별도 파일로 수행하고 무결성, 외래 키, 원장 및 업무 데이터를 검증한 뒤 사용한다.
 - workspace 저장소는 ID를 유지하고 revision 조건부 갱신을 적용한다. project의 workspace 참조는 SQLite 외래 키로 확인한다.
 - DB 스키마 원장과 Concept Evolution의 승인 및 MigrationRun은 별개다. 승인 결과에서 SQL을 읽거나 실행하는 경로는 추가하지 않는다.
+- 개별 마이그레이션 SQL에는 SQLite authorizer를 적용한다. 트랜잭션과 savepoint 제어, ATTACH/DETACH, PRAGMA를 거절한다. 외부 트랜잭션과 원장 기록은 실행기만 제어한다.

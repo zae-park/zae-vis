@@ -86,3 +86,11 @@
 - 합성 v1 fixture의 업그레이드와 재실행, checksum 및 미래 버전 거절, 기존 비-v2 DB 보존, 실패 시 DDL·데이터·원장 rollback, SQLite 스냅샷 backup/restore 및 stale revision 거절을 검증했다. 실제 사용자 파일을 테스트에 사용하지 않았다.
 - Linux Python 3.12.14와 3.13.5에서 각각 pytest 19건 통과. Ruff 및 Pyright strict 통과. 변경 전 원격 Python CI 실패 이후 [P1-01 수정 CI](https://github.com/zae-park/zae-vis/actions/runs/46287924868), [P1-02 CI](https://github.com/zae-park/zae-vis/actions/runs/46288181791)가 성공했다. P1-03 원격 실행은 push 후 확인한다.
 - 다음 P1-04 event/source/artifact 정본 저장. 다중 프로세스 부하, 실제 legacy import, artifact 파일 포함 운영 복구, durable Concept Evolution 및 승인 후 staged activation은 미검증이다.
+
+## P1-04 Event / SourceRef / Artifact (2026-11-30)
+
+- 기준 `98f4ce6`의 Python 6개 환경 및 기존 Node/Flutter CI 통과는 사용자 확인. 마이그레이션 문장에 SQLite authorizer를 적용해 transaction/savepoint 제어, ATTACH/DETACH, PRAGMA를 막고 DDL과 원장이 함께 롤백되는 회귀 테스트를 추가했다. v1/v2 SQL은 유지하고 증거 저장용 v3만 추가했다.
+- 불변 Event, SourceRef, Artifact, ArtifactVersion과 저장소 계약·SQLite 구현을 추가했다. workspace별 동일 source/external ID와 hash의 replay는 최초 레코드를 반환하고 다른 hash는 충돌한다. 버전과 provenance는 같은 트랜잭션에서 저장한다. 외래 키, 출처의 단일 대상 제약, scope 검사, 변경·삭제·교체 방어를 테스트했다.
+- 구조적 scope 포함 검사와 DB 부모 확인을 분리했다. workspace/project scope를 지원하며 task scope는 P1-06 저장소가 생길 때까지 거절한다. Application은 인증된 Actor와 DB Grant를 전달해야 한다.
+- Concept Plan Hash 검토 결과와 영구 저장의 불변 snapshot 키 및 동일 키·상이한 내용 거절 조건을 [Concept Evolution 계약](concept-evolution.md)에 기록했다. 영구 Concept/Schema 저장소와 승인 후 실행은 후속 작업이다. [데이터 보호 계획](data-safety.md)에 파일 공개와 DB 커밋 순서, 실패 및 orphan 정리 정책을 추가했다. 관리 파일 writer·정리·파일 포함 복구는 미구현이다.
+- Linux Python 3.12.14 및 3.13.5에서 locked Ruff, Pyright Strict, pytest 각 31건 통과. 합성 DB만 사용했다. 새 원격 CI는 push 후 확인. 다음 P1-05 knowledge asset/revision/proposal에서 출처 검사 계약을 재사용한다.

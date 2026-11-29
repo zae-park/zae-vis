@@ -56,3 +56,9 @@ Phase 3: 제안/조회 interface; agent는 승인 권한 없음이 기본.
 Phase 4: 승인된 concept refs를 context에 포함.
 Phase 6: drift detector, 자연어 질문 자동 생성, impact 분석, 자동 수집과 연계.
 Phase 8: 의미 변화 탐지/재분류 정확도 및 사용자 질문 부담 평가.
+
+### 영구 저장 시 revision과 승인 대상의 결합
+
+Concept revision은 `(workspace_id, concept_id, revision)`, Schema version은 `(registry namespace, type_id, schema_version)`으로 식별한다. 각 키는 정규화된 내용 하나만 가리킨다. 영구 저장소는 두 키에 각각 유일 제약을 두고 append-only로 구현한다. 동일 키·동일 내용의 retry는 기존 레코드를 반환할 수 있으며, 동일 키·다른 내용은 충돌로 거절한다. 새 revision을 만들 때도 개념의 workspace와 stable ID를 재할당하지 않는다.
+
+현재 plan hash는 workspace와 개념 revision 참조를 묶는다. 참조가 실제 내용을 고정하려면 리뷰 전에 이전·후보 개념 revision 및 각 schema version을 신뢰 가능한 저장소에 불변 스냅샷으로 보관해야 한다. 승인 및 실행 서비스는 같은 workspace에서 그 스냅샷을 해석하고, 현재 활성 revision 및 승인 hash를 다시 확인한다. 구조적 scope 포함 관계와 DB의 부모 존재 검사는 별개다. Actor는 인증된 principal로부터, Grant는 DB에서 조회한다. 요청 payload로 권한이나 현재 revision을 정할 수 없다. 이 저장 및 실행 경로는 후속 작업이다.

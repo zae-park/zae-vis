@@ -8,6 +8,8 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from zaevis.infrastructure.evidence_schema import EVIDENCE_V3
+
 
 @dataclass(frozen=True, slots=True)
 class Migration:
@@ -35,6 +37,7 @@ MIGRATIONS = (
             PRIMARY KEY (workspace_id, id)
         ) STRICT
     """,)),
+    Migration(3, EVIDENCE_V3),
 )
 
 
@@ -50,6 +53,18 @@ def transaction(path: Path) -> Generator[sqlite3.Connection]:
             if connection.in_transaction:
                 connection.execute("ROLLBACK")
             raise
+
+
+def _migration_authorizer(
+    action: int, _arg1: str | None, _arg2: str | None,
+    _database: str | None, _source: str | None,
+) -> int:
+    if action in {
+        sqlite3.SQLITE_TRANSACTION, sqlite3.SQLITE_SAVEPOINT,
+        sqlite3.SQLITE_ATTACH, sqlite3.SQLITE_DETACH, sqlite3.SQLITE_PRAGMA,
+    }:
+        return sqlite3.SQLITE_DENY
+    return sqlite3.SQLITE_OK
 
 
 def migrate(path: Path, migrations: tuple[Migration, ...] = MIGRATIONS) -> int:
@@ -76,8 +91,12 @@ def migrate(path: Path, migrations: tuple[Migration, ...] = MIGRATIONS) -> int:
         if applied != expected[:len(applied)]:
             raise ValueError("unknown migration history or checksum mismatch")
         for migration in migrations[len(applied):]:
-            for statement in migration.statements:
-                connection.execute(statement)
+            connection.set_authorizer(_migration_authorizer)
+            try:
+                for statement in migration.statements:
+                    connection.execute(statement)
+            finally:
+                connection.set_authorizer(None)
             connection.execute(
                 "INSERT INTO schema_migration(version, checksum) VALUES (?, ?)",
                 (migration.version, migration.checksum),

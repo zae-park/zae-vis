@@ -26,7 +26,7 @@ def test_upgrade_old_fixture_and_replay(tmp_path: Path) -> None:
     repository: WorkspaceRepository = SQLiteWorkspaceRepository(path)
     original = Workspace(new_id(), "Synthetic V1")
     repository.create(original)
-    assert migrate(path) == migrate(path) == 2
+    assert migrate(path) == migrate(path) == len(MIGRATIONS)
     assert SQLiteWorkspaceRepository(path).get(original.id) == original
     with transaction(path) as connection:
         rows = connection.execute(
@@ -56,7 +56,7 @@ def test_failed_migration_rolls_back_schema_and_ledger(tmp_path: Path) -> None:
         assert connection.execute(
             "SELECT name FROM sqlite_schema WHERE name = 'partial'"
         ).fetchone() is None
-    assert migrate(path) == 2
+    assert migrate(path) == len(MIGRATIONS)
 
 
 def test_migration_rejects_unknown_history_and_unowned_db(tmp_path: Path) -> None:
@@ -98,7 +98,7 @@ def test_workspace_cas_backup_restore_and_preservation(tmp_path: Path) -> None:
     with pytest.raises(FileExistsError):
         copy_database(path, backup)
     copy_database(backup, restored)
-    assert migrate(restored) == 2
+    assert migrate(restored) == len(MIGRATIONS)
     assert SQLiteWorkspaceRepository(restored).get(workspace.id) == workspace
     assert writer.get(workspace.id) == updated
 
@@ -111,3 +111,25 @@ def test_copy_rejects_broken_source_and_removes_incomplete_destination(tmp_path:
         copy_database(source, destination)
     assert not destination.exists()
     assert source.read_bytes() == b"not SQLite"
+
+
+@pytest.mark.parametrize("statement", [
+    "/* disguised */ END TRANSACTION",
+    "COMMIT",
+    "ROLLBACK",
+    "SAVEPOINT injected",
+    "RELEASE injected",
+    "ATTACH DATABASE ':memory:' AS injected",
+    "PRAGMA foreign_keys = OFF",
+])
+def test_migration_cannot_control_transaction(tmp_path: Path, statement: str) -> None:
+    path = tmp_path / "guard.db"
+    migrate(path, MIGRATIONS[:1])
+    migration = Migration(2, ("CREATE TABLE partial (value TEXT)", statement))
+    with pytest.raises(sqlite3.DatabaseError, match="not authorized"):
+        migrate(path, (MIGRATIONS[0], migration))
+    with transaction(path) as connection:
+        assert connection.execute("SELECT version FROM schema_migration").fetchall() == [(1,)]
+        assert connection.execute(
+            "SELECT name FROM sqlite_schema WHERE name = 'partial'"
+        ).fetchone() is None

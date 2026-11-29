@@ -18,3 +18,17 @@
 
 ## 검증
 합성 fixture: duplicate event, malformed log, unknown source, same ID changed hash, stale state, disallowed secret, missing artifact, interrupted import, repeat import, restore corruption. 기대: 원본 불변, 실패 보고, no duplicate, unauthorized denied, checksum 검증, 복구 후 관계 보존. 실제 fixture 테스트는 아직 미실행.
+
+## P1-04 원본과 파일의 커밋 경계
+
+Event의 재처리 키는 `(workspace_id, source_instance, external_id)`이며 입력 scope가 기존과 같을 때만 replay로 처리한다. 같은 hash는 기존 Event를 반환하고 다른 hash는 충돌을 반환한다. 원본 교체는 새 식별자와 명시적 provenance로 표현한다. Artifact ID는 버전 간 동일하며, 각 버전은 독립 ID, SHA-256, media type, storage reference, 순서가 있는 출처 목록을 가진다. SourceRef의 observed hash는 locator로 관찰한 내용의 hash이며 대상 전체 파일의 digest와 다를 수 있다.
+
+현재 SQLite 저장소는 메타데이터만 기록한다. 관리 파일 writer를 연결할 때에는 다음 순서를 적용한다.
+
+1. v2 전용 디렉터리 안의 임시 파일에 기록한 뒤 SHA-256을 계산·검증한다. 공유 경로나 외부 URL을 관리 파일처럼 덮어쓰지 않는다.
+2. 임시 파일을 flush하고 디스크에 동기화한 후, 같은 파일시스템의 content-addressed 최종 경로에 원자적으로 공개한다. 이미 존재하는 객체는 digest를 검증하고 재사용한다. DB에 기록하기 전에 최종 디렉터리 엔트리도 지원 플랫폼에서 동기화한다.
+3. 최종 파일이 준비된 뒤 DB 트랜잭션에서 Event 또는 Artifact Version과 provenance를 커밋한다. 파일 단계 실패 시 DB를 기록하지 않고 writer가 만든 임시 파일만 정리한다.
+4. DB 실패나 프로세스 중단으로 남은 최종 파일은 즉시 삭제하지 않는다. DB를 재조회해 replay나 다른 레코드가 참조하는지 확인한다. 정리 작업은 쓰기 작업과 조율하고 유예기간을 지난 미참조 객체만 삭제한다. 미확정 commit은 재시도 전에 DB에서 확인한다.
+5. 스냅샷의 DB 참조와 파일 manifest를 함께 백업하고, 복구 시 파일 hash를 다시 확인한다. 변경 가능한 외부 URL은 참조 내역으로 관리하며 보존이 필요한 경우 별도 스냅샷을 만든다.
+
+파일 writer, orphan 정리 도구, DB와 파일을 묶는 백업은 후속 작업이며 여기서는 구현하지 않는다.

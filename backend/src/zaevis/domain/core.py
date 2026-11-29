@@ -25,6 +25,7 @@ class Scope:
             raise ValueError("task requires project")
 
     def contains(self, other: "Scope") -> bool:
+        """Check the scope hierarchy structurally; storage verifies parent existence."""
         return (
             self.workspace_id == other.workspace_id
             and (self.project_id is None or self.project_id == other.project_id)
@@ -63,6 +64,7 @@ class Grant:
 
 def authorize(actor: Actor, grants: tuple[Grant, ...], action: Action,
               scope: Scope, now: datetime) -> None:
+    """Evaluate an authenticated actor and grants loaded by the application."""
     if now.utcoffset() is None:
         raise ValueError("timezone required")
     if actor.workspace_id != scope.workspace_id:
