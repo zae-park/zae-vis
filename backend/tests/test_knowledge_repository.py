@@ -78,7 +78,7 @@ def scenario(tmp_path: Path) -> Scenario:
     source = evidence.ingest_event(Event(
         new_id(), scope, "synthetic", "sample", "note", _NOW, _NOW, "sample", _HASH,
     ))
-    assert migrate(path) == migrate(path) == 4
+    assert migrate(path) == migrate(path) == len(MIGRATIONS)
     with transaction(path) as connection:
         assert connection.execute(
             "SELECT version, checksum, applied_at FROM schema_migration WHERE version <= 3 ORDER BY version"
@@ -266,3 +266,74 @@ def test_withdraw_and_reject_leave_assets_untouched(scenario: Scenario) -> None:
     assert s.repo.decide(rejected.id, ReviewChoice.REJECT, s.reviewer, s.grants, _NOW).status == ProposalStatus.REJECTED
     with transaction(s.path) as connection:
         assert connection.execute("SELECT count(*) FROM knowledge_asset").fetchone() == (0,)
+
+
+def test_fact_identity_and_evidence_policy(scenario: Scenario) -> None:
+    from zaevis.domain.knowledge import EvidenceChange
+
+    s = scenario
+    asset = s.create()
+    for payload in (
+        '{"subject":"other","predicate":"status","value":"cold"}',
+        '{"subject":"room","predicate":"temperature","value":"cold"}',
+        '{"subject":"room","predicate":"status","value":"cold","qualifiers":{"area":"other"}}',
+    ):
+        changed = replace(s.candidate, content=TypedContent("semantic.fact", 2, payload))
+        proposal = Proposal(new_id(), s.scope, ProposalOperation.UPDATE, changed, asset, 1)
+        s.submit(proposal)
+        with pytest.raises(ValueError, match="fact identity"):
+            s.repo.decide(proposal.id, ReviewChoice.APPROVE, s.reviewer, s.grants, _NOW)
+    adjusted = replace(s.candidate, sources=(replace(s.candidate.sources[0], locator="line:2"),))
+    remove = Proposal(new_id(), s.scope, ProposalOperation.UPDATE, adjusted, asset, 1)
+    s.submit(remove)
+    with pytest.raises(ValueError, match="source removal"):
+        s.repo.decide(remove.id, ReviewChoice.APPROVE, s.reviewer, s.grants, _NOW)
+    correction = replace(remove, id=new_id(), evidence_change=EvidenceChange.CORRECT,
+                         reason="Corrected locator")
+    s.submit(correction)
+    assert s.repo.decide(correction.id, ReviewChoice.APPROVE, s.reviewer, s.grants, _NOW).status == ProposalStatus.APPROVED
+    old = s.repo.get_revision(asset, 1, s.scope)
+    assert old is not None and old.candidate.sources == s.candidate.sources
+
+
+def test_latest_and_valid_time_with_structured_conflict(scenario: Scenario) -> None:
+    s = scenario
+    start = _NOW + timedelta(microseconds=1)
+    end = start + timedelta(hours=1)
+    asset = s.create()
+    candidate = replace(s.candidate, validity=ValidityPeriod(start, end))
+    scheduled = Proposal(new_id(), s.scope, ProposalOperation.UPDATE, candidate, asset, 1)
+    s.submit(scheduled)
+    s.repo.decide(scheduled.id, ReviewChoice.APPROVE, s.reviewer, s.grants, _NOW)
+    first = s.repo.get_revision(asset, 1, s.scope)
+    latest = s.repo.get_latest(asset, s.scope)
+    assert latest is not None and latest.revision == 2
+    assert s.repo.get_current(asset, s.scope, _NOW) == first
+    assert s.repo.get_current(asset, s.scope, start) == latest
+    assert s.repo.get_current(asset, s.scope, end) == first
+    competing = Proposal(new_id(), s.scope, ProposalOperation.CREATE, candidate)
+    s.submit(competing)
+    result = s.repo.decide(competing.id, ReviewChoice.APPROVE, s.reviewer, s.grants, _NOW)
+    assert result.conflict is not None and result.conflict.kind == "additional_evidence"
+    assert result.conflict.asset_id == asset and result.conflict.revision == 2
+    assert result.conflict.proposal_id == competing.id and result.conflict.proposed_validity == candidate.validity
+    assert s.repo.get_proposal(competing.id, s.scope) == result
+
+
+def test_pre_schedule_conflict_names_effective_revision(scenario: Scenario) -> None:
+    s = scenario
+    asset = s.create()
+    boundary = _NOW + timedelta(days=1)
+    future = replace(s.candidate, validity=ValidityPeriod(boundary))
+    update = Proposal(new_id(), s.scope, ProposalOperation.UPDATE, future, asset, 1)
+    s.submit(update)
+    s.repo.decide(update.id, ReviewChoice.APPROVE, s.reviewer, s.grants, _NOW)
+    conflicting = replace(
+        s.candidate, content=replace(s.candidate.content, payload_json=s.candidate.content.payload_json.replace("cold", "hot")),
+        validity=ValidityPeriod(_NOW, boundary),
+    )
+    proposal = Proposal(new_id(), s.scope, ProposalOperation.CREATE, conflicting)
+    s.submit(proposal)
+    result = s.repo.decide(proposal.id, ReviewChoice.APPROVE, s.reviewer, s.grants, _NOW)
+    assert result.conflict is not None and result.conflict.revision == 1
+    assert result.conflict.kind == "conflict"

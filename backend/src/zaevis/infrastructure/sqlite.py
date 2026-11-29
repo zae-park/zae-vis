@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from zaevis.infrastructure.evidence_schema import EVIDENCE_V3
-from zaevis.infrastructure.knowledge_schema import KNOWLEDGE_V4
+from zaevis.infrastructure.knowledge_schema import KNOWLEDGE_V4, KNOWLEDGE_V5
+from zaevis.infrastructure.work_schema import WORK_V6
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +41,8 @@ MIGRATIONS = (
     """,)),
     Migration(3, EVIDENCE_V3),
     Migration(4, KNOWLEDGE_V4),
+    Migration(5, KNOWLEDGE_V5),
+    Migration(6, WORK_V6),
 )
 
 

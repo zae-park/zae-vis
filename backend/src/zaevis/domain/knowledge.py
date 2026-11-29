@@ -1,4 +1,5 @@
 """Knowledge proposals and immutable revisions, independent of storage."""
+from __future__ import annotations
 
 import json
 from dataclasses import dataclass
@@ -57,7 +58,7 @@ class ValidityPeriod:
             self.valid_until is None or at < self.valid_until
         )
 
-    def overlaps(self, other: "ValidityPeriod") -> bool:
+    def overlaps(self, other: ValidityPeriod) -> bool:
         return not (
             (self.valid_until and other.valid_from and self.valid_until <= other.valid_from)
             or (other.valid_until and self.valid_from and other.valid_until <= self.valid_from)
@@ -146,6 +147,12 @@ class AssetRevision:
         return self.candidate.epistemic_state
 
 
+class EvidenceChange(StrEnum):
+    PRESERVE = "preserve"
+    CORRECT = "correct"
+    WITHDRAW = "withdraw"
+
+
 @dataclass(frozen=True, slots=True)
 class Proposal:
     id: UUID
@@ -155,8 +162,13 @@ class Proposal:
     target_id: UUID | None = None
     expected_revision: int | None = None
     reason: str | None = None
+    evidence_change: EvidenceChange = EvidenceChange.PRESERVE
 
     def __post_init__(self) -> None:
+        if self.evidence_change != EvidenceChange.PRESERVE and (
+            self.operation != ProposalOperation.UPDATE or not (self.reason and self.reason.strip())
+        ):
+            raise ValueError("evidence correction or withdrawal requires an update reason")
         if self.operation == ProposalOperation.CREATE:
             if self.target_id is not None or self.expected_revision is not None:
                 raise ValueError("create must not reference an existing asset")
@@ -175,6 +187,7 @@ class ProposalRecord:
     status: ProposalStatus = ProposalStatus.PENDING
     review: ReviewMetadata | None = None
     approved_asset_id: UUID | None = None
+    conflict: ConflictMetadata | None = None
 
 
 class FactComparison(StrEnum):
@@ -195,10 +208,7 @@ def compare_facts(
         return FactComparison.DIFFERENT_FACT
     a = cast(dict[str, object], json.loads(left.content.payload_json))
     b = cast(dict[str, object], json.loads(right.content.payload_json))
-    if any(a.get(key) != b.get(key) for key in ("subject", "predicate")) or (
-        json.dumps(a.get("qualifiers", {}), sort_keys=True)
-        != json.dumps(b.get("qualifiers", {}), sort_keys=True)
-    ):
+    if fact_identity(left.content) != fact_identity(right.content):
         return FactComparison.DIFFERENT_FACT
     if not left.validity.overlaps(right.validity):
         return FactComparison.DIFFERENT_PERIOD
@@ -207,3 +217,20 @@ def compare_facts(
             and isinstance(left_value, bool) == isinstance(right_value, bool)):
         return FactComparison.ADDITIONAL_EVIDENCE
     return FactComparison.CONFLICT
+
+
+@dataclass(frozen=True, slots=True)
+class ConflictMetadata:
+    kind: str
+    asset_id: UUID
+    revision: int
+    proposal_id: UUID
+    existing_validity: ValidityPeriod
+    proposed_validity: ValidityPeriod | None
+
+
+def fact_identity(content: TypedContent) -> tuple[str, str, str]:
+    data = cast(dict[str, object], json.loads(content.payload_json))
+    return str(data["subject"]), str(data["predicate"]), json.dumps(
+        data.get("qualifiers", {}), sort_keys=True,
+    )

@@ -30,13 +30,18 @@ def stored_scope(workspace_id: str, project_id: str | None) -> Scope:
 
 def scope_values(scope: Scope) -> tuple[str, str | None]:
     if scope.task_id is not None:
-        raise ValueError("task-scoped storage requires the task repository")
+        raise ValueError("task-local evidence and knowledge writes are not supported")
     return str(scope.workspace_id), str(scope.project_id) if scope.project_id else None
 
 
 def check_scope_parent(connection: sqlite3.Connection, scope: Scope) -> None:
-    workspace, project = scope_values(scope)
-    if project is None:
+    workspace = str(scope.workspace_id)
+    project = str(scope.project_id) if scope.project_id else None
+    if scope.task_id is not None:
+        parent = connection.execute("""
+            SELECT 1 FROM work_task WHERE workspace_id = ? AND project_id = ? AND id = ?
+        """, (workspace, project, str(scope.task_id)))
+    elif project is None:
         parent = connection.execute("SELECT 1 FROM workspace WHERE id = ?", (workspace,))
     else:
         parent = connection.execute(
@@ -63,25 +68,34 @@ def _artifact_scope(connection: sqlite3.Connection, artifact_id: UUID) -> Scope 
     return None if row is None else stored_scope(*row)
 
 
-def resolve_source_scope(
-    connection: sqlite3.Connection, source: SourceRef, consumer_scope: Scope,
+def resolve_artifact_version_scope(
+    connection: sqlite3.Connection, version_id: UUID, consumer_scope: Scope,
 ) -> Scope:
-    if source.event_id is not None:
-        result = connection.execute(
-            "SELECT workspace_id, project_id FROM event WHERE id = ?", (str(source.event_id),)
-        )
-    else:
-        result = connection.execute("""
-            SELECT a.workspace_id, a.project_id FROM artifact_version AS v
-            JOIN artifact AS a ON a.id = v.artifact_id WHERE v.id = ?
-        """, (str(source.artifact_version_id),))
-    row = cast(tuple[str, str | None] | None, result.fetchone())
+    row = cast(tuple[str, str | None] | None, connection.execute("""
+        SELECT a.workspace_id, a.project_id FROM artifact_version AS v
+        JOIN artifact AS a ON a.id = v.artifact_id WHERE v.id = ?
+    """, (str(version_id),)).fetchone())
+    return _reference_scope(row, consumer_scope)
+
+
+def _reference_scope(row: tuple[str, str | None] | None, consumer_scope: Scope) -> Scope:
     if row is None:
         raise ValueError("source target does not exist")
     scope = stored_scope(*row)
     if not scope.contains(consumer_scope):
         raise PermissionError("source target outside consumer scope")
     return scope
+
+
+def resolve_source_scope(
+    connection: sqlite3.Connection, source: SourceRef, consumer_scope: Scope,
+) -> Scope:
+    if source.artifact_version_id is not None:
+        return resolve_artifact_version_scope(connection, source.artifact_version_id, consumer_scope)
+    result = connection.execute(
+        "SELECT workspace_id, project_id FROM event WHERE id = ?", (str(source.event_id),)
+    )
+    return _reference_scope(cast(tuple[str, str | None] | None, result.fetchone()), consumer_scope)
 
 
 class SQLiteEvidenceRepository:

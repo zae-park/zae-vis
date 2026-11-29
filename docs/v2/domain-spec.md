@@ -120,6 +120,18 @@ Knowledge Lifecycle과 별도로 [Schema & Domain Evolution](adr/0002-schema-evo
 | Evidence Support | 해석한 근거가 해당 주장을 뒷받침하는지 확인한다. 신뢰도와 추출 confidence는 참고 값이다. |
 | User Review | 인증된 사용자가 Proposal을 승인하거나 거절한다. 별도로 근거의 뒷받침을 명시적으로 확인한 승인만 revision을 `verified`로 표시한다. 이 확인은 원본 바이트의 자동 무결성 검사를 대신하지 않는다. |
 
-제출 시 후보와 출처를 고정한다. 승인 시 출처와 Registry를 재검증하고, 사용자 결정·새 revision·CAS를 같은 트랜잭션에 기록한다. stale 또는 겹치는 기존 사실은 conflict 결정으로 남긴다. 승인자는 현재 revision에 대한 정정을 승인할 수 있고, 동일 사실에 근거를 추가할 때는 기존 asset을 대상으로 보존할 출처와 새 출처를 함께 제출한다. archive는 현재 포인터와 이력을 보존하면서 현재 조회에서 제외한다. 조회 시 현재 revision에 반개구간 `[valid_from, valid_until)`을 적용하고 과거 revision은 번호로 읽는다. 인증 및 조회 Grant 검사는 Application에서 처리한다.
+제출 시 후보와 출처를 고정한다. 승인 시 출처와 Registry를 재검증하고, 사용자 결정·새 revision·CAS를 같은 트랜잭션에 기록한다. stale 또는 겹치는 기존 사실은 conflict 결정으로 남긴다. 승인자는 현재 revision에 대한 정정을 승인할 수 있고, 동일 사실에 근거를 추가할 때는 기존 asset을 대상으로 보존할 출처와 새 출처를 함께 제출한다. archive는 현재 포인터와 이력을 보존하면서 현재 조회에서 제외한다. 시점 조회에는 반개구간 `[valid_from, valid_until)`을 적용하고 과거 revision은 번호로 읽을 수 있다. 인증 및 조회 Grant 검사는 Application에서 처리한다.
 
 Semantic v1은 문자열 값으로 유지한다. v2는 문자열·숫자·Boolean과 선택 `unit`, `qualifiers`를 받는다. 비교 키는 정확한 scope·subject·predicate·qualifiers다. 유효기간이 겹칠 때만 값과 단위를 비교한다. 숫자와 Boolean은 별개 값이다. 단위 환산, 표현 동치 판단, 자동 병합은 후속 단계다. Knowledge의 stable type ID는 유지하고 스키마 버전은 각 revision에서 지정한다. View facet은 등록된 TypeDefinition에서 파생한다. Working은 task/checkpoint 상태 view로 유지한다.
+
+## P1-05 보완 규칙
+
+Semantic Fact의 정체성은 정확한 scope, subject, predicate 및 정규화한 qualifiers로 구성한다. 값·단위·출처는 revision마다 바꿀 수 있다. JSON 표현 차이와 빈 qualifiers는 같은 정체성으로 처리한다. subject나 predicate 철자 변경처럼 해당 키가 바뀌는 정정은 새 Asset을 제안하고 기존 Asset의 archive를 별도로 검토한다. 동일 Asset ID를 다른 키로 재할당하지 않는다.
+
+`get_latest`는 기록 순서의 마지막 승인 Revision을 반환한다. Transaction Time은 정본에 기록된 순서와 검토 시각을 뜻하며 Revision 번호가 동일 Asset의 기록 순서를 결정한다. `get_current(at)`는 현재 알려진 Revision 중 Valid Time의 반개구간에 해당하는 가장 높은 Revision을 반환한다. 미래 Revision의 시작 전과 유한 기간의 종료 후에는 해당 시점의 이전 유효 Revision이 조회될 수 있다. Archive는 현재 조회 전체에서 제외한다. 과거 시스템이 당시 알고 있던 상태를 재현하는 Transaction Time 질의, archive 시점 질의, 범용 bitemporal DB는 후속 범위다.
+
+기본 변경 정책은 직전 기록의 모든 출처를 보존한다. 출처 정정 또는 철회는 명시적인 정책과 사유, 사용자 승인으로 새 Revision에 반영한다. 기존 Revision과 근거는 보존되며 개인정보 삭제는 별도 Purge 절차를 따른다. 충돌 기록에는 종류, 기존 Asset ID 및 Revision, Proposal ID, 기존·후보 유효기간이 포함된다. 기존 레코드 비교는 동일 scope 내 순차 탐색을 사용한다. 데이터와 성능을 측정한 뒤 Fact Identity 인덱스를 검토한다.
+
+## P1-06 작업 상태 저장
+
+[ADR-0006](adr/0006-task-revision-handoff.md)에 Project State, Task Revision, Checkpoint 및 Lease/Fence에 의한 인계 저장 계약을 기록했다. Working Memory는 해당 상태를 읽으며 별도 Knowledge Asset을 생성하지 않는다.

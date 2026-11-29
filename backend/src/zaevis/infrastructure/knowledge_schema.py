@@ -175,3 +175,37 @@ KNOWLEDGE_V4 = (
         if (table, operation) != ("knowledge_asset", "UPDATE")
     ),
 )
+
+
+KNOWLEDGE_V5 = (
+    """
+    CREATE TABLE knowledge_evidence_policy (
+        proposal_id TEXT PRIMARY KEY NOT NULL REFERENCES knowledge_proposal(id)
+            DEFERRABLE INITIALLY DEFERRED,
+        evidence_change TEXT NOT NULL CHECK (evidence_change IN ('correct', 'withdraw'))
+    ) STRICT
+    """,
+    """CREATE TRIGGER knowledge_evidence_policy_sealed BEFORE INSERT ON knowledge_evidence_policy
+       WHEN EXISTS (SELECT 1 FROM knowledge_proposal WHERE id = NEW.proposal_id)
+       BEGIN SELECT RAISE(ABORT, 'immutable knowledge evidence policy'); END""",
+    """CREATE TRIGGER knowledge_evidence_policy_update BEFORE UPDATE ON knowledge_evidence_policy
+       BEGIN SELECT RAISE(ABORT, 'immutable knowledge evidence policy'); END""",
+    """CREATE TRIGGER knowledge_evidence_policy_delete BEFORE DELETE ON knowledge_evidence_policy
+       BEGIN SELECT RAISE(ABORT, 'immutable knowledge evidence policy'); END""",
+    """
+    CREATE TABLE knowledge_conflict (
+        proposal_id TEXT PRIMARY KEY REFERENCES knowledge_decision(proposal_id),
+        kind TEXT NOT NULL CHECK (kind IN ('stale_revision', 'conflict', 'additional_evidence')),
+        asset_id TEXT NOT NULL,
+        revision INTEGER NOT NULL,
+        FOREIGN KEY (asset_id, revision) REFERENCES knowledge_revision(asset_id, revision)
+    ) STRICT
+    """,
+    """CREATE TRIGGER knowledge_conflict_update BEFORE UPDATE ON knowledge_conflict
+       BEGIN SELECT RAISE(ABORT, 'immutable knowledge conflict'); END""",
+    """CREATE TRIGGER knowledge_conflict_delete BEFORE DELETE ON knowledge_conflict
+       BEGIN SELECT RAISE(ABORT, 'immutable knowledge conflict'); END""",
+    """CREATE TRIGGER knowledge_conflict_insert_once BEFORE INSERT ON knowledge_conflict
+       WHEN EXISTS (SELECT 1 FROM knowledge_conflict WHERE proposal_id = NEW.proposal_id)
+       BEGIN SELECT RAISE(ABORT, 'immutable knowledge conflict'); END""",
+)

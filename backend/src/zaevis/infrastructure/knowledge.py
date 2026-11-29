@@ -4,7 +4,7 @@ import json
 import sqlite3
 from collections.abc import Generator
 from contextlib import closing, contextmanager
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 from uuid import UUID
@@ -22,7 +22,9 @@ from zaevis.domain.evidence import SourceRef
 from zaevis.domain.knowledge import (
     AssetRevision,
     Candidate,
+    ConflictMetadata,
     EpistemicState,
+    EvidenceChange,
     FactComparison,
     KnowledgeAsset,
     LifecycleState,
@@ -35,6 +37,7 @@ from zaevis.domain.knowledge import (
     TypedContent,
     ValidityPeriod,
     compare_facts,
+    fact_identity,
     utc,
 )
 from zaevis.domain.registry import Registry
@@ -50,7 +53,7 @@ from zaevis.infrastructure.sqlite import transaction
 type _ProposalRow = tuple[
     str, str | None, str, str | None, int | None, str, str | None,
     str | None, int | None, str | None, str | None, str | None, str | None,
-    str | None, float | None,
+    str | None, float | None, str,
 ]
 type _DecisionRow = tuple[str, str, str, int, str | None, str | None]
 
@@ -79,13 +82,14 @@ def _proposal(connection: sqlite3.Connection, proposal_id: UUID) -> ProposalReco
     row = cast(_ProposalRow | None, connection.execute("""
         SELECT workspace_id, project_id, operation, target_id, expected_revision, author_id, reason,
                type_id, schema_version, payload, epistemic_state, valid_from, valid_until,
-               source_reliability, extraction_confidence
-        FROM knowledge_proposal WHERE id = ?
+               source_reliability, extraction_confidence, coalesce(policy.evidence_change, 'preserve')
+        FROM knowledge_proposal AS p LEFT JOIN knowledge_evidence_policy AS policy
+        ON policy.proposal_id = p.id WHERE p.id = ?
     """, (str(proposal_id),)).fetchone())
     if row is None:
         return None
     (workspace, project, operation, target, expected, author, reason, type_id, schema_version,
-     payload, epistemic, valid_from, valid_until, reliability, confidence) = row
+     payload, epistemic, valid_from, valid_until, reliability, confidence, evidence_change) = row
     candidate = None
     if type_id is not None and schema_version is not None and payload is not None and epistemic is not None:
         sources = cast(list[tuple[str, str, str | None, str | None]], connection.execute("""
@@ -100,7 +104,7 @@ def _proposal(connection: sqlite3.Connection, proposal_id: UUID) -> ProposalReco
             reliability, confidence,
         )
     proposal = Proposal(proposal_id, stored_scope(workspace, project), ProposalOperation(operation),
-                        candidate, optional_uuid(target), expected, reason)
+                        candidate, optional_uuid(target), expected, reason, EvidenceChange(evidence_change))
     decision = cast(_DecisionRow | None, connection.execute("""
         SELECT status, actor_id, reviewed_at, support_confirmed, explanation, approved_asset_id
         FROM knowledge_decision WHERE proposal_id = ?
@@ -109,7 +113,22 @@ def _proposal(connection: sqlite3.Connection, proposal_id: UUID) -> ProposalReco
         return ProposalRecord(proposal, UUID(author))
     status, actor, reviewed_at, support, explanation, approved_asset = decision
     review = ReviewMetadata(UUID(actor), datetime.fromisoformat(reviewed_at), bool(support), explanation)
-    return ProposalRecord(proposal, UUID(author), ProposalStatus(status), review, optional_uuid(approved_asset))
+    conflict = None
+    if status == ProposalStatus.CONFLICT:
+        conflict_row = cast(tuple[str, str, int, str | None, str | None] | None, connection.execute("""
+            SELECT c.kind, c.asset_id, c.revision, p.valid_from, p.valid_until
+            FROM knowledge_conflict AS c
+            JOIN knowledge_revision AS r ON r.asset_id = c.asset_id AND r.revision = c.revision
+            JOIN knowledge_proposal AS p ON p.id = r.proposal_id
+            WHERE c.proposal_id = ?
+        """, (str(proposal_id),)).fetchone())
+        if conflict_row is not None:
+            kind, asset_id, revision, start, end = conflict_row
+            conflict = ConflictMetadata(kind, UUID(asset_id), revision, proposal_id,
+                                        ValidityPeriod(_date(start), _date(end)),
+                                        candidate.validity if candidate else None)
+    return ProposalRecord(proposal, UUID(author), ProposalStatus(status), review,
+                          optional_uuid(approved_asset), conflict)
 
 
 def _revision(connection: sqlite3.Connection, asset_id: UUID, revision: int) -> AssetRevision | None:
@@ -139,27 +158,73 @@ def _decision(
     return ProposalRecord(record.proposal, record.author_id, status, review, asset_id)
 
 
+def _conflict(
+    connection: sqlite3.Connection, record: ProposalRecord, review: ReviewMetadata,
+    kind: str, existing: AssetRevision,
+) -> ProposalRecord:
+    reviewed = ReviewMetadata(review.actor_id, review.reviewed_at, explanation=kind)
+    _decision(connection, record, ProposalStatus.CONFLICT, reviewed)
+    connection.execute("INSERT INTO knowledge_conflict VALUES (?, ?, ?, ?)", (
+        str(record.proposal.id), kind, str(existing.asset_id), existing.revision,
+    ))
+    candidate = record.proposal.candidate
+    return ProposalRecord(record.proposal, record.author_id, ProposalStatus.CONFLICT,
+                          reviewed, conflict=ConflictMetadata(
+                              kind, existing.asset_id, existing.revision, record.proposal.id,
+                              existing.candidate.validity, candidate.validity if candidate else None,
+                          ))
+
+
+def _revision_periods(
+    connection: sqlite3.Connection, asset_id: UUID, current: int,
+) -> list[tuple[int, ValidityPeriod]]:
+    rows = cast(list[tuple[int, str | None, str | None]], connection.execute("""
+        SELECT r.revision, p.valid_from, p.valid_until FROM knowledge_revision AS r
+        JOIN knowledge_proposal AS p ON p.id = r.proposal_id
+        WHERE r.asset_id = ? AND r.revision <= ? ORDER BY r.revision DESC
+    """, (str(asset_id), current)).fetchall())
+    return [(number, ValidityPeriod(_date(start), _date(end))) for number, start, end in rows]
+
+
+def _effective_revisions(
+    periods: list[tuple[int, ValidityPeriod]], window: ValidityPeriod,
+) -> tuple[int, ...]:
+    # The selected revision only changes at a validity boundary.
+    points = {window.valid_from or datetime.min.replace(tzinfo=UTC)}
+    for _, period in periods:
+        points.update(boundary for boundary in (period.valid_from, period.valid_until)
+                      if boundary is not None and window.contains(boundary))
+    numbers = {
+        next((number for number, period in periods if period.contains(point)), None)
+        for point in points
+    }
+    return tuple(sorted((number for number in numbers if number is not None), reverse=True))
+
+
 def _semantic_collision(
     connection: sqlite3.Connection, proposal: Proposal, candidate: Candidate,
-) -> FactComparison | None:
+) -> tuple[FactComparison, AssetRevision] | None:
     if candidate.content.type_id != "semantic.fact":
         return None
     workspace, project = scope_values(proposal.scope)
     rows = cast(list[tuple[str, int]], connection.execute("""
         SELECT id, current_revision FROM knowledge_asset
         WHERE workspace_id = ? AND project_id IS ? AND type_id = 'semantic.fact'
-          AND lifecycle = 'active' AND id IS NOT ?
+          AND lifecycle = 'active' AND id IS NOT ? ORDER BY id
     """, (workspace, project, str(proposal.target_id) if proposal.target_id else None)).fetchall())
     duplicate = None
     for id_, revision in rows:
-        other = _revision(connection, UUID(id_), revision)
-        if other is None:
-            raise ValueError("missing persisted knowledge revision")
-        comparison = compare_facts(proposal.scope, candidate, proposal.scope, other.candidate)
-        if comparison == FactComparison.CONFLICT:
-            return comparison
-        if comparison == FactComparison.ADDITIONAL_EVIDENCE:
-            duplicate = comparison
+        asset_id = UUID(id_)
+        periods = _revision_periods(connection, asset_id, revision)
+        for effective in _effective_revisions(periods, candidate.validity):
+            other = _revision(connection, asset_id, effective)
+            if other is None:
+                raise ValueError("missing persisted knowledge revision")
+            comparison = compare_facts(proposal.scope, candidate, proposal.scope, other.candidate)
+            if comparison == FactComparison.CONFLICT:
+                return comparison, other
+            if comparison == FactComparison.ADDITIONAL_EVIDENCE and duplicate is None:
+                duplicate = comparison, other
     return duplicate
 
 
@@ -211,6 +276,10 @@ class SQLiteKnowledgeRepository:
                      str(source.event_id) if source.event_id else None,
                      str(source.artifact_version_id) if source.artifact_version_id else None)
                     for position, source in enumerate(candidate.sources)
+                ))
+            if proposal.evidence_change != EvidenceChange.PRESERVE:
+                connection.execute("INSERT INTO knowledge_evidence_policy VALUES (?, ?)", (
+                    str(proposal.id), proposal.evidence_change,
                 ))
             connection.execute("""
                 INSERT INTO knowledge_proposal (
@@ -267,20 +336,28 @@ class SQLiteKnowledgeRepository:
         proposal = record.proposal
         candidate = proposal.candidate
         target = _asset(connection, proposal.target_id) if proposal.target_id else None
-        if proposal.target_id is not None and (
-            target is None or target.scope != proposal.scope
-            or target.lifecycle != LifecycleState.ACTIVE
-            or target.current_revision != proposal.expected_revision
-        ):
-            return _decision(connection, record, ProposalStatus.CONFLICT,
-                             ReviewMetadata(actor.id, review.reviewed_at, explanation="stale asset revision"))
+        prior = _revision(connection, target.id, target.current_revision) if target else None
+        if proposal.target_id is not None:
+            if target is None or prior is None or target.scope != proposal.scope:
+                raise ValueError("asset target unavailable in proposal scope")
+            if target.lifecycle != LifecycleState.ACTIVE or target.current_revision != proposal.expected_revision:
+                return _conflict(connection, record, review, "stale_revision", prior)
         if candidate is not None:
             self._validate_candidate(connection, candidate, proposal.scope, actor, grants, review.reviewed_at)
+            if prior is not None:
+                previous = prior.candidate
+                if candidate.content.type_id == "semantic.fact" and (
+                    fact_identity(candidate.content) != fact_identity(previous.content)
+                ):
+                    raise ValueError("fact identity changes require a new asset")
+                if proposal.evidence_change == EvidenceChange.PRESERVE and (
+                    not set(previous.sources).issubset(candidate.sources)
+                ):
+                    raise ValueError("source removal requires explicit correction or withdrawal")
             collision = _semantic_collision(connection, proposal, candidate)
             if collision is not None:
-                return _decision(connection, record, ProposalStatus.CONFLICT, ReviewMetadata(
-                    actor.id, review.reviewed_at, explanation=collision.value,
-                ))
+                kind, existing = collision
+                return _conflict(connection, record, review, kind.value, existing)
         asset_id = target.id if target else new_id()
         if target is None:
             if candidate is None:
@@ -329,5 +406,14 @@ class SQLiteKnowledgeRepository:
             asset = _asset(connection, asset_id)
             if asset is None or not asset.scope.contains(scope) or asset.lifecycle != LifecycleState.ACTIVE:
                 return None
-            revision = _revision(connection, asset_id, asset.current_revision)
-            return revision if revision is not None and revision.candidate.validity.contains(at) else None
+            for number, validity in _revision_periods(connection, asset_id, asset.current_revision):
+                if validity.contains(at):
+                    return _revision(connection, asset_id, number)
+            return None
+
+    def get_latest(self, asset_id: UUID, scope: Scope) -> AssetRevision | None:
+        with self._reader(scope) as connection:
+            asset = _asset(connection, asset_id)
+            if asset is None or not asset.scope.contains(scope):
+                return None
+            return _revision(connection, asset_id, asset.current_revision)

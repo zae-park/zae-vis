@@ -75,7 +75,7 @@ def test_parent_entities_are_checked(database: tuple[Path, Scope, Scope, Scope])
             repository.create_artifact(Artifact(new_id(), scope))
     task = Scope(project.workspace_id, project.project_id, new_id())
     assert workspace.contains(task)
-    with pytest.raises(ValueError, match="requires the task repository"):
+    with pytest.raises(ValueError, match="task-local evidence"):
         repository.ingest_event(_event(task))
 
 

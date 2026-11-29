@@ -102,3 +102,11 @@
 - Reference Validity, Content Integrity, Evidence Support, User Review를 분리했다. 승인만으로 추론을 verified로 승격하지 않는다. Event replay, correction, redaction, purge 및 별도 유지보수 경계를 [데이터 보호 계획](data-safety.md)에 기록했다.
 - Linux Python 3.12.14 및 3.13.5에서 locked Ruff, Pyright Strict, pytest 각 36건 통과. 합성 v3 원장·Event 보존, 불변성, 출처 권한, stale 승인, archive, 승인 시 강제 실패 rollback을 검증했다. 이 커밋의 원격 CI는 push 후 확인한다.
 - 후속 범위는 파일 콘텐츠 무결성 검증, 의미적 동치/자동 병합, purge 도구, 인증 및 DB Grant 조회 연동이다. 다음 P1-06 Project / Task / Checkpoint / Handoff에서 실제 task 부모 검증을 연결한다.
+
+## P1-06 Project / Task / Checkpoint / Handoff (2026-11-30)
+
+- 기준 `10c0e78`의 Python 3.12/3.13 × Linux/macOS/Windows 및 기존 Node/Flutter/Desktop CI는 사용자 확인. 기존 v1–v4 SQL 및 Schema 버전을 보존하고 단일 sqlite3 원장에 v5/v6을 추가했다. v5는 별도 immutable 정책/충돌 테이블을 사용해 마이그레이션 authorizer와 기존 테이블을 유지했다.
+- P1-05 보완으로 Semantic 정체성 변경을 거절하고, 최신 기록과 Valid Time 조회를 분리했다. 미래 시작·종료 경계 및 과거 유효 Revision의 충돌을 검증했다. 출처 제거는 명시적 정정/철회 사유와 승인이 필요하며 이전 출처는 보존한다. 충돌에 종류·Asset/Revision·Proposal·유효기간을 기록한다. 과거 Transaction Time 조회와 Fact Identity 인덱스는 후속 검토다.
+- Project State, 현재 Task 포인터와 불변 Revision, 실제 Revision을 가리키는 Checkpoint, Lease/Fencing, Handoff의 저장 계약을 추가했다. Task Scope는 복합 부모 키로 검증한다. 기존 Evidence/Knowledge를 Task에서 상위 scope 참조 및 읽기에 사용할 수 있다. Task 자체 scope에서의 Evidence/Knowledge 쓰기는 미구현이다. 새 인계 상태와 owner·lease·revision·fence·checkpoint는 한 트랜잭션에서 커밋된다. [ADR-0006](adr/0006-task-revision-handoff.md).
+- Linux Python 3.12.14 및 3.13.5에서 locked Ruff, Pyright Strict, pytest 각 46건 통과. 합성 DB만 사용했다. 순차 재수락과 별개로 Barrier로 시작을 맞춘 두 스레드·두 SQLite 연결에서 동일 Offer 재수락과 서로 다른 Offer의 수락 경쟁을 검증했다. 인계 상태 쓰기 직전 강제 실패에서 Task/Revision/Checkpoint/Offer 전체 롤백도 검증했다.
+- 만료 후 명시적 재획득, 실사용 인증·DB Grant 연동, 실제 에이전트 연결·MCP·Context 조립·Git 공간 이전은 미구현이다. 다음은 P1-07 공통 Command Receipt / Audit / Outbox이며 이번 커밋의 원격 CI는 push 후 별도 확인한다.
