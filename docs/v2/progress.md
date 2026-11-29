@@ -73,3 +73,9 @@
 
 - dev 9e9cabe에서 [Python CI 46284543766](https://github.com/zae-park/zae-vis/actions/runs/46284543766) 실패, [레거시 CI 46284543959](https://github.com/zae-park/zae-vis/actions/runs/46284543959) 성공 확인. 로컬에서 Ruff import 정렬 3건과 예외 타입 1건, Pyright strict의 jsonschema 타입 경계 2건을 재현하고 수정했다.
 - `backend/uv.lock`을 추가하고 CI에 `--locked`를 적용했다. Linux Python 3.12.14 및 3.13.5에서 Ruff, Pyright, pytest 10건 통과. 로컬 HTTP `/health` 응답 확인. 수정 후 Windows/macOS 원격 CI 미검증.
+
+## P1-02 Registry 및 Concept Evolution 기반 (2026-11-30)
+
+- 여섯 View의 표시·원천 메타데이터, 검토 필수 Lifecycle Policy, 타입과 scope를 검증하는 Relationship 카탈로그를 추가했다. Type은 Schema/Policy/View 참조를 검증하고 Working은 상태 view로 유지한다.
+- 불변 ConceptDefinition과 versioned type/concept 참조, draft 제출, 영향 분석 및 stale 판정, 사용자 Decision을 추가했다. Hash는 proposal ID, scope, 변경 종류, revision, 대상, 증거, 영향 및 plan을 묶는다. 비호환 변경은 새 ID를 요구한다. 승인 결과는 registry를 변경하지 않는다(I01/I03/I09/I11의 primitive 범위).
+- Linux Python 3.12 및 3.13 pytest 14건 통과, Ruff 및 Pyright strict 통과. 미구현 경계는 인증 principal 연동, 부모 scope 존재 검사, durable proposal/decision 저장, 대상 snapshot 검증과 staged activation 서비스, I12의 migration 통합 검증이다. 다음 P1-03에서 SQLite의 트랜잭션 및 migration 기반을 구축한다.

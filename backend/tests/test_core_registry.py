@@ -3,11 +3,13 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from jsonschema import ValidationError
 
+from zaevis.domain.concept import ConceptRef
 from zaevis.domain.core import Action, Actor, ActorKind, Grant, Scope, authorize, new_id
 from zaevis.domain.evolution import (
     ChangeKind,
     Choice,
     EvolutionProposal,
+    ImpactPreview,
     ProposalStatus,
     decide,
 )
@@ -70,7 +72,13 @@ def test_evolution_approval_and_stale_plan() -> None:
     now = datetime.now(UTC)
     user = Actor(new_id(), scope.workspace_id, ActorKind.USER)
     agent = Actor(new_id(), scope.workspace_id, ActorKind.AGENT)
-    proposal = EvolutionProposal(new_id(), scope, ChangeKind.SPLIT, 1, "synthetic plan", ("event-1",))
+    old = ConceptRef(new_id(), 1)
+    proposal = EvolutionProposal(
+        new_id(), scope, ChangeKind.SPLIT, 1, "synthetic plan", ("event-1",),
+        old_definitions=(old,),
+        new_definitions=(ConceptRef(new_id(), 1), ConceptRef(new_id(), 1)),
+        impact=ImpactPreview(3),
+    )
     grants = (Grant(user.id, scope, Action.APPROVE_EVOLUTION),)
     with pytest.raises(PermissionError):
         decide(proposal, agent, (Grant(agent.id, scope, Action.APPROVE_EVOLUTION),),
@@ -81,7 +89,8 @@ def test_evolution_approval_and_stale_plan() -> None:
     assert stale.status == ProposalStatus.STALE and decision is None
     stale, decision = decide(proposal, user, grants, Choice.APPROVE, "wrong", 1, now)
     assert stale.status == ProposalStatus.STALE and decision is None
-    approved, decision = decide(proposal, user, grants, Choice.APPROVE, proposal.plan_hash, 1, now)
+    approved, decision = decide(proposal, user, grants, Choice.APPROVE, proposal.plan_hash, 1, now,
+                                current_revisions={old.id: old.revision})
     assert approved.status == ProposalStatus.APPROVED and decision is not None
     assert proposal.status == ProposalStatus.PENDING
     with pytest.raises(ValueError):

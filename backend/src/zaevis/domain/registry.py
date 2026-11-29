@@ -2,19 +2,24 @@
 import json
 import re
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import Protocol
 
+from zaevis.domain.catalog import (
+    BUILTIN_POLICIES,
+    BUILTIN_RELATIONSHIPS,
+    BUILTIN_VIEWS,
+    LifecyclePolicy,
+    ReferenceKind,
+    RelationshipDefinition,
+    ViewDefinition,
+    ViewSource,
+)
+from zaevis.domain.catalog import (
+    View as TaxonomyView,
+)
 from zaevis.domain.core import Scope, require_revision
 
-
-class View(StrEnum):
-    SEMANTIC = "semantic"
-    EPISODIC = "episodic"
-    PROCEDURAL = "procedural"
-    PROJECT = "project"
-    KNOWLEDGE_BASE = "knowledge_base"
-    WORKING = "working"
+View = TaxonomyView
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,7 +27,7 @@ class TypeDefinition:
     type_id: str
     schema_version: int
     label: str
-    facets: tuple[View, ...]
+    facets: tuple[str, ...]
     schema_json: str
     lifecycle_policy: str = "review_required"
     scope: Scope | None = None
@@ -33,8 +38,6 @@ class TypeDefinition:
             raise ValueError("invalid type ID")
         if not self.label.strip() or not self.facets or View.WORKING in self.facets:
             raise ValueError("invalid asset facets")
-        if self.lifecycle_policy != "review_required":
-            raise ValueError("unsupported policy")
         if self.scope is not None and self.scope.project_id is not None:
             raise ValueError("custom types are workspace scoped")
 
@@ -47,8 +50,31 @@ class SchemaValidator(Protocol):
 class Registry:
     """Code-managed catalog; custom activation belongs to a later service."""
 
-    def __init__(self, validator: SchemaValidator,
-                 definitions: tuple[TypeDefinition, ...]) -> None:
+    def __init__(
+        self,
+        validator: SchemaValidator,
+        definitions: tuple[TypeDefinition, ...],
+        *,
+        views: tuple[ViewDefinition, ...] = BUILTIN_VIEWS,
+        policies: tuple[LifecyclePolicy, ...] = BUILTIN_POLICIES,
+        relationships: tuple[RelationshipDefinition, ...] = BUILTIN_RELATIONSHIPS,
+        revision: int = 1,
+    ) -> None:
+        require_revision(revision)
+        self._revision = revision
+        self._views = {view.id: view for view in views}
+        self._policies = {policy.id: policy for policy in policies}
+        self._relationships = {relation.id: relation for relation in relationships}
+        if len(self._views) != len(views) or len(self._policies) != len(policies):
+            raise ValueError("duplicate view or policy")
+        if len(self._relationships) != len(relationships):
+            raise ValueError("duplicate relationship")
+        for view in views:
+            if not view.id.strip() or not view.label.strip() or not view.sources:
+                raise ValueError("invalid view")
+        for relation in relationships:
+            if not relation.id.strip() or not relation.description.strip():
+                raise ValueError("invalid relationship")
         self._validator = validator
         self._definitions: dict[tuple[str, int], TypeDefinition] = {}
         for definition in definitions:
@@ -57,8 +83,35 @@ class Registry:
             key = (definition.type_id, definition.schema_version)
             if key in self._definitions:
                 raise ValueError("duplicate type version")
+            self.resolve_policy(definition.lifecycle_policy)
+            for facet in definition.facets:
+                if ViewSource.ASSET not in self.resolve_view(facet).sources:
+                    raise ValueError("asset facet requires an asset view")
             validator.check_schema(definition.schema_json)
             self._definitions[key] = definition
+
+    @property
+    def revision(self) -> int:
+        return self._revision
+
+    def resolve_view(self, view_id: str) -> ViewDefinition:
+        return _lookup(self._views, view_id, "view")
+
+    def resolve_policy(self, policy_id: str) -> LifecyclePolicy:
+        return _lookup(self._policies, policy_id, "lifecycle policy")
+
+    def resolve_relationship(self, relationship_id: str) -> RelationshipDefinition:
+        return _lookup(self._relationships, relationship_id, "relationship")
+
+    def validate_relationship(
+        self, relationship_id: str, source_kind: ReferenceKind, source_scope: Scope,
+        target_kind: ReferenceKind, target_scope: Scope,
+    ) -> None:
+        relation = self.resolve_relationship(relationship_id)
+        if (source_kind, target_kind) != (relation.source, relation.target):
+            raise ValueError("relationship endpoint type mismatch")
+        if not target_scope.contains(source_scope):
+            raise PermissionError("relationship target outside source scope")
 
     def resolve(self, type_id: str, version: int) -> TypeDefinition:
         require_revision(version)
@@ -70,6 +123,13 @@ class Registry:
     def validate(self, type_id: str, version: int, payload_json: str) -> None:
         definition = self.resolve(type_id, version)
         self._validator.validate(definition.schema_json, payload_json)
+
+
+def _lookup[T](catalog: dict[str, T], key: str, label: str) -> T:
+    try:
+        return catalog[key]
+    except KeyError as error:
+        raise ValueError(f"unknown {label}") from error
 
 
 def _definition(type_id: str, label: str, view: View,
