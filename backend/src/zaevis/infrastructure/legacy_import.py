@@ -43,6 +43,7 @@ class LegacyImportService:
 
     def __init__(
         self, source_root: Path, dataset_id: UUID, data_root: Path, executor: SQLiteCommandExecutor,
+        *, workspace_id: UUID,
     ) -> None:
         self._source = checked_root(source_root)
         self._files = ManagedFiles(data_root)
@@ -50,10 +51,16 @@ class LegacyImportService:
         if executor.database_path != self._files.root / DATABASE_FILE:
             raise ValueError("import files and database must share the v2 data root")
         self._dataset_id = dataset_id
+        self._workspace_id = workspace_id
         self._executor = executor
 
-    def dry_run(self, actor: Actor, scope: Scope, selected: tuple[str, ...]) -> DryRun:
+    def _preflight(self, actor: Actor, scope: Scope) -> None:
+        if scope.workspace_id != self._workspace_id:
+            raise PermissionError("legacy dataset unavailable in target workspace")
         self._executor.inspect_import(actor, scope, lambda _: None)
+
+    def dry_run(self, actor: Actor, scope: Scope, selected: tuple[str, ...]) -> DryRun:
+        self._preflight(actor, scope)
         if len(set(selected)) != len(selected):
             raise ValueError("duplicate selected import path")
         available = frozenset(inventory(self._source))
@@ -95,7 +102,7 @@ class LegacyImportService:
         return self._executor.inspect_import(actor, scope, report)
 
     def apply(self, actor: Actor, request_key: str, plan: ImportPlan, approved_hash: str) -> ImportResult:
-        self._executor.inspect_import(actor, plan.scope, lambda _: None)
+        self._preflight(actor, plan.scope)
         if plan.dataset_id != self._dataset_id or approved_hash != plan.plan_hash or not plan.items:
             raise ValueError("explicit approval of a nonempty import plan is required")
         paths = tuple(item.path for item in plan.items)

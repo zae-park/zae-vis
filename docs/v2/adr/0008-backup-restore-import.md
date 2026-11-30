@@ -20,7 +20,7 @@ HTTP(S), 명시적 `file:` 및 기타 opaque 참조는 네트워크나 원본 �
 
 ## 선택적 원본 Import
 
-기존 Node Worklog가 읽는 디렉터리와 파일 유형을 기준으로 파일당 원본 Event와 Artifact Version을 연결한다. 운영자가 하나의 stable dataset UUID와 read-only legacy root를 구성한다. identity는 dataset·workspace·POSIX 상대 경로이며 대상 project와 digest는 승인된 계획에서 별도로 고정한다. 같은 identity의 다른 digest나 scope는 자동 교체하지 않는다. inbox에서 processed로 옮겨진 경로는 자동으로 동일 문서로 병합하지 않는다.
+기존 Node Worklog가 읽는 디렉터리와 파일 유형을 기준으로 파일당 원본 Event와 Artifact Version을 연결한다. 운영자가 하나의 stable dataset UUID, read-only legacy root 및 허용 workspace를 구성한다. 다른 workspace에서 유효한 Import Grant만으로 이 원본을 읽을 수 없다. identity는 dataset·workspace·POSIX 상대 경로이며 대상 project와 digest는 승인된 계획에서 별도로 고정한다. 같은 identity의 다른 digest나 scope는 자동 교체하지 않는다. inbox에서 processed로 옮겨진 경로는 자동으로 동일 문서로 병합하지 않는다.
 
 Dry Run은 선택된 파일의 digest와 대상 Scope에 Plan Hash를 부여한다. 사용자만 `IMPORT_LEGACY`와 대상 READ Grant로 승인할 수 있다. Apply는 모든 선택 파일을 사전 검사하고 실제 공개 시 digest를 다시 확인한다. 파일별 공통 Command 트랜잭션으로 Event·Artifact·provenance 및 이력을 커밋한다. 실패 전 파일의 receipt와 실패 경로·사유 코드를 반환한다. 승인 계획과 같은 요청 키로 재실행하면 완료 파일의 기존 결과를 반환한다. 다른 요청 키에도 파일 identity가 중복 생성을 막는다.
 

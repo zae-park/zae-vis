@@ -96,7 +96,7 @@ def setup(tmp_path: Path) -> Setup:
     commands = CommandService(executor)
     commands.create_workspace(actor, "workspace", Workspace(scope.workspace_id, "Synthetic"))
     return Setup(root, legacy, actor, scope, grants, executor,
-                 LegacyImportService(legacy, new_id(), root, executor), commands)
+                 LegacyImportService(legacy, new_id(), root, executor, workspace_id=scope.workspace_id), commands)
 
 
 def _count(root: Path, table: str) -> int:
@@ -225,13 +225,17 @@ def test_import_permission_and_artifact_provenance_read_grant(setup: Setup) -> N
     s = setup
     foreign = Scope(new_id())
     foreign_user = Actor(new_id(), foreign.workspace_id, ActorKind.USER)
-    s.grants[foreign_user.id] = (Grant(foreign_user.id, foreign, Action.WRITE),)
+    s.grants[foreign_user.id] = tuple(Grant(foreign_user.id, foreign, action) for action in (
+        Action.WRITE, Action.READ, Action.IMPORT_LEGACY,
+    ))
     s.commands.create_workspace(foreign_user, "foreign", Workspace(foreign.workspace_id, "Foreign"))
     agent = replace(s.actor, kind=ActorKind.AGENT)
     with pytest.raises(PermissionError):
         s.importer.dry_run(agent, s.scope, (_SOURCE,))
     with pytest.raises(PermissionError):
         s.importer.dry_run(s.actor, foreign, (_SOURCE,))
+    with pytest.raises(PermissionError, match="dataset unavailable"):
+        s.importer.dry_run(foreign_user, foreign, (_SOURCE,))
     plan = s.importer.dry_run(s.actor, s.scope, (_SOURCE,)).plan
     old_grants = s.grants[s.actor.id]
     s.grants[s.actor.id] = (Grant(s.actor.id, s.scope, Action.WRITE),)
