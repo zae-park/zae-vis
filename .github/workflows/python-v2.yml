@@ -30,3 +30,32 @@ jobs:
       - run: uv run --locked ruff check src tests
       - run: uv run --locked pyright
       - run: uv run --locked pytest
+
+  architecture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: uv sync --locked
+      - run: npm ci --prefix tests/browser
+      - run: cd tests/browser && npx --no-install playwright install --with-deps chromium
+      - run: sudo apt-get install -y fonts-noto-cjk
+      - name: Verify wheel includes Architecture assets
+        run: |
+          uv build --wheel --out-dir "$RUNNER_TEMP/wheels"
+          uv run --locked python tests/browser/check_wheel.py "$RUNNER_TEMP/wheels"
+      - run: bash tests/browser/check.sh "$RUNNER_TEMP/architecture-screenshots"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase1-architecture-screenshots
+          path: ${{ runner.temp }}/architecture-screenshots/*.png
+          if-no-files-found: error

@@ -151,14 +151,89 @@ async function run() {
     await page.locator("#lookup button[type=submit]").click();
     await waitText("#live-result", "정본 · API 응답");
     assert.match(await text("#live-result"), /합성 테스트 결과 검토/);
+    if (ids.expected_task_status) {
+      await page.locator("#live-result summary").click();
+      assert.match(
+        await text("#live-result"),
+        new RegExp(`"status": "${ids.expected_task_status}"`),
+      );
+      await page.locator("#live-result summary").click();
+    }
     await shot("architecture-connected.png");
     await page
       .locator("[name=workspace]")
       .fill("11111111-1111-4111-8111-111111111111");
+    await page.locator("[name=project]").fill(ids.project);
     await page.locator("#lookup button[type=submit]").click();
     await waitText("#live-result", "권한 부족");
     assert.doesNotMatch(await text("#live-result"), /합성 테스트 결과 검토/);
     await shot("architecture-denied.png");
+
+    const oldId = "11111111-1111-4111-8111-111111111112";
+    const newId = "11111111-1111-4111-8111-111111111113";
+    const submit = () => page.locator("#lookup button[type=submit]").click();
+    const prepareEvent = async (id) => {
+      await page.locator("[name=resource]").selectOption("event");
+      await page.locator("[name=workspace]").fill(ids.workspace);
+      await page.locator("[name=id]").fill(id);
+    };
+    const newRoute = new RegExp(`/events/${newId}(?:[?]|$)`);
+    await page.route(newRoute, (route) =>
+      route.fulfill({ json: { event_kind: "최신 응답" } }),
+    );
+    async function verifyStale(action, expected) {
+      let release, notify;
+      const tagged = new RegExp(`/events/${oldId}(?:[?]|$)`);
+      const blocked = new Promise((resolve) => {
+        release = resolve;
+      });
+      const started = new Promise((resolve) => {
+        notify = resolve;
+      });
+      await page.route(tagged, async (route) => {
+        notify();
+        await blocked;
+        await route.fulfill({ json: { event_kind: "오래된 응답" } });
+      });
+      await prepareEvent(oldId);
+      await submit();
+      await started;
+      await action();
+      const response = page.waitForResponse((reply) =>
+        reply.url().includes(`/events/${oldId}`),
+      );
+      release();
+      await response;
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+      assert.doesNotMatch(await text("#live-result"), /오래된 응답/);
+      if (expected) assert.match(await text("#live-result"), expected);
+      await page.unroute(tagged);
+    }
+    await verifyStale(async () => {
+      await page.locator("[name=id]").fill(newId);
+      await submit();
+      await waitText("#live-result", "최신 응답");
+    }, /최신 응답/);
+    await verifyStale(() =>
+      page.locator("[name=resource]").selectOption("workspace"),
+    );
+    await verifyStale(async () => {
+      await login("synthetic-invalid-identity-used-only-in-race-test");
+      await waitText("#registry-status", "권한 부족");
+    });
+    await login(credential);
+    await waitText("#registry-status", "정본 Registry v");
+    await verifyStale(async () => {
+      await page.locator("#top-connect").click();
+      await page.locator("#disconnect").click();
+      await waitText("#registry-status", "합성 Registry");
+    });
+    await page.unroute(newRoute);
 
     const original = await page.request
       .get(new URL("/v2/taxonomy", ARCH_URL).href, {

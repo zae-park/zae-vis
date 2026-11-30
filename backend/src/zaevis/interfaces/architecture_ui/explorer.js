@@ -41,7 +41,8 @@ let inspector = true,
   history = [],
   snapshot = null,
   registry = null,
-  generation = 0;
+  generation = 0,
+  inspectorRevision = 0;
 
 function initial() {
   const query = new URLSearchParams(location.search);
@@ -448,6 +449,7 @@ connect.addEventListener("submit", async (event) => {
   lookup.reset();
   updateFields();
   $("project-options").replaceChildren();
+  const selection = inspectorRevision;
   connectionState("API 불러오는 중");
   try {
     const response = await fetch("/v2/taxonomy", fetchOptions());
@@ -472,7 +474,11 @@ connect.addEventListener("submit", async (event) => {
     const workspaces = await fetch("/v2/workspaces", fetchOptions());
     if (current === generation && workspaces.ok) {
       const { items } = await workspaces.json();
-      if (current === generation && items.length === 1)
+      if (
+        current === generation &&
+        selection === inspectorRevision &&
+        items.length === 1
+      )
         lookup.elements.namedItem("workspace").value = items[0].id;
     }
   } catch {
@@ -486,6 +492,15 @@ connect.addEventListener("submit", async (event) => {
 });
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function invalidateLookup() {
+  inspectorRevision++;
+  $("live-result").replaceChildren();
+}
+function lookupVersion() {
+  const connection = generation;
+  const selection = ++inspectorRevision;
+  return () => generation === connection && inspectorRevision === selection;
+}
 function updateFields() {
   const resource = lookup.elements.namedItem("resource").value;
   const visible = {
@@ -496,13 +511,20 @@ function updateFields() {
   };
   for (const label of lookup.querySelectorAll("[data-field]"))
     label.hidden = !visible[label.dataset.field];
-  $("live-result").replaceChildren();
+  invalidateLookup();
 }
 lookup.elements.namedItem("resource").addEventListener("change", updateFields);
+lookup.addEventListener("input", (event) => {
+  invalidateLookup();
+  if (event.target.name === "workspace") {
+    $("project-options").replaceChildren();
+    lookup.elements.namedItem("project").value = "";
+  }
+});
 $("load-projects").addEventListener("click", async () => {
   const result = $("live-result");
   const workspace = lookup.elements.namedItem("workspace").value;
-  const current = generation;
+  const isCurrent = lookupVersion();
   if (!token || !uuid.test(workspace)) {
     result.textContent = "API 연결과 Workspace ID가 필요합니다.";
     return;
@@ -513,14 +535,14 @@ $("load-projects").addEventListener("click", async () => {
       `/v2/workspaces/${workspace}/projects?limit=25`,
       fetchOptions(),
     );
-    if (current !== generation) return;
+    if (!isCurrent()) return;
     if (reply.status === 401 || reply.status === 403) {
       result.textContent = "권한 부족 · 목록에 접근할 수 없습니다.";
       return;
     }
     if (!reply.ok) throw Error();
     const { items, next } = await reply.json();
-    if (current !== generation) return;
+    if (!isCurrent()) return;
     $("project-options").replaceChildren(
       ...items.map((project) => {
         const option = el("option", project.objective);
@@ -536,18 +558,18 @@ $("load-projects").addEventListener("click", async () => {
     if (items.length === 1)
       lookup.elements.namedItem("project").value = items[0].scope.project_id;
   } catch {
-    if (current === generation)
+    if (isCurrent())
       result.textContent = "프로젝트 목록에 연결하지 못했습니다.";
   }
 });
 lookup.addEventListener("submit", async (event) => {
   event.preventDefault();
   const result = $("live-result");
+  const isCurrent = lookupVersion();
   if (!token) {
     result.textContent = "로컬 API 연결이 필요합니다.";
     return;
   }
-  const current = generation;
   const data = new FormData(lookup);
   const [resource, workspace, project, task, id, revision] = [
     "resource",
@@ -593,7 +615,7 @@ lookup.addEventListener("submit", async (event) => {
   result.textContent = "정본 불러오는 중";
   try {
     const response = await fetch(`${path}?${query}`, fetchOptions());
-    if (current !== generation) return;
+    if (!isCurrent()) return;
     if (response.status === 403 || response.status === 401) {
       result.textContent = "권한 부족 · 정본에 접근할 수 없습니다.";
       return;
@@ -604,7 +626,7 @@ lookup.addEventListener("submit", async (event) => {
     }
     if (!response.ok) throw Error();
     const body = await response.json();
-    if (current !== generation) return;
+    if (!isCurrent()) return;
     const record =
       body.task ??
       body.checkpoint?.task ??
@@ -628,8 +650,7 @@ lookup.addEventListener("submit", async (event) => {
     if (summary) result.append(el("p", summary));
     result.append(details);
   } catch {
-    if (current === generation)
-      result.textContent = "정본 조회 연결에 실패했습니다.";
+    if (isCurrent()) result.textContent = "정본 조회 연결에 실패했습니다.";
   }
 });
 initial();

@@ -1,0 +1,10 @@
+{
+  "name": "zaevis-architecture-browser-check",
+  "private": true,
+  "scripts": {
+    "test": "node architecture.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

@@ -490,18 +490,17 @@ export const edges = {
     "repository/domain": "의존",
   },
   flow: {
-    "evidence/review": "후보 제출",
+    "evidence/review": "근거 참조",
     "review/knowledge": "사용자 승인",
     "knowledge/context": "문맥 공급 · 후속",
   },
   data: {
     "asset/revision": "현재 포인터",
     "revision/source-ref": "근거",
-    "artifact-version/event": "",
   },
   handoff: {
-    "task/checkpoint": "스냅샷 저장",
-    "checkpoint/offer": "제안 · 수락",
+    "task/checkpoint": "현재 Revision 기록",
+    "checkpoint/offer": "제안에 첨부",
   },
 };
 
@@ -509,7 +508,7 @@ export const viewText = {
   semantic: [
     "사실과 개념",
     "최근 확인한 작업실 온도를 기억합니다.",
-    "Event·문서에서 명시적인 사실을 추출합니다.",
+    "Event·문서에서 확인한 사실을 근거와 함께 제안합니다.",
     "값이나 근거가 바뀌면 새 Revision으로 승인합니다.",
     "Knowledge 조회 · 구현됨",
   ],

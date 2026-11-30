@@ -110,15 +110,17 @@ def create_app(
     async def mask_unexpected_errors(request: Request, call_next: RequestResponseEndpoint) -> Response:
         try:
             response = await call_next(request)
-            if request.url.path.startswith("/architecture/"):
-                response.headers["Content-Security-Policy"] = (
-                    "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
-                )
-                response.headers["Referrer-Policy"] = "no-referrer"
-                response.headers["X-Content-Type-Options"] = "nosniff"
-            return response
-        except Exception:  # noqa: BLE001 - this adapter must not log private exception details.
-            return await error_response(request, ApiFailure(500, "INTERNAL_FAILURE"))
+        except Exception:  # noqa: BLE001 - never log private exception details.
+            response = await error_response(request, ApiFailure(500, "INTERNAL_FAILURE"))
+        if request.url.path.startswith("/v2/"):
+            response.headers["Cache-Control"] = "no-store"
+        if request.url.path.startswith("/architecture/"):
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+            )
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
 
     commands = CommandService(executor) if executor is not None else None
 
