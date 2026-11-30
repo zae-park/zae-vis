@@ -40,6 +40,7 @@ from zaevis.infrastructure.command import SQLiteCommandExecutor, SQLiteOutbox
 from zaevis.infrastructure.evidence import SQLiteEvidenceRepository
 from zaevis.infrastructure.knowledge import SQLiteKnowledgeRepository
 from zaevis.infrastructure.schema import JsonSchemaValidator
+from zaevis.infrastructure.settings import initialize_runtime
 from zaevis.infrastructure.sqlite import MIGRATIONS, migrate, transaction
 from zaevis.infrastructure.work import SQLiteWorkRepository
 from zaevis.infrastructure.workspace import SQLiteWorkspaceRepository
@@ -98,7 +99,7 @@ class Setup:
 
 @pytest.fixture
 def setup(tmp_path: Path) -> Setup:
-    path = tmp_path / "commands.db"
+    path = tmp_path.resolve() / "commands.db"
     assert migrate(path, MIGRATIONS[:6]) == 6
     scope = Scope(new_id())
     workspace = Workspace(scope.workspace_id, "Synthetic")
@@ -111,6 +112,7 @@ def setup(tmp_path: Path) -> Setup:
     evidence = SQLiteEvidenceRepository(path)
     evidence.ingest_event(before)
     assert migrate(path) == migrate(path) == 7
+    initialize_runtime(path, adopt=True)
     with transaction(path) as connection:
         assert connection.execute(
             "SELECT version, checksum, applied_at FROM schema_migration WHERE version < 7 ORDER BY version"

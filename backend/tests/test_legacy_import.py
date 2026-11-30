@@ -22,6 +22,7 @@ from zaevis.infrastructure.command import SQLiteCommandExecutor
 from zaevis.infrastructure.legacy_import import LegacyImportService
 from zaevis.infrastructure.managed_files import DATABASE_FILE, managed_path
 from zaevis.infrastructure.schema import JsonSchemaValidator
+from zaevis.infrastructure.settings import initialize_runtime
 from zaevis.infrastructure.sqlite import migrate, transaction
 from zaevis.ports.workspace import Workspace
 
@@ -83,6 +84,7 @@ def setup(tmp_path: Path) -> Setup:
         _put(legacy, path, content)
     db = root / DATABASE_FILE
     migrate(db)
+    initialize_runtime(db, adopt=True)
     scope = Scope(new_id())
     actor = Actor(new_id(), scope.workspace_id, ActorKind.USER)
     grants = {actor.id: tuple(Grant(actor.id, scope, action) for action in (
@@ -156,7 +158,7 @@ def test_repeated_and_concurrent_import_is_idempotent(setup: Setup) -> None:
         assert _count(s.root, table) == 2
     for table in ("knowledge_asset", "knowledge_proposal", "work_task", "project_state"):
         assert _count(s.root, table) == 0
-    assert _count(s.root, "command_receipt") == _count(s.root, "command_audit") == 5
+    assert _count(s.root, "command_receipt") == _count(s.root, "command_audit") == 7
     assert _count(s.root, "outbox_event") == 3
     assert _contents(s.legacy) == before
     duplicate_report = s.importer.dry_run(s.actor, s.scope, (_SOURCE,))
@@ -301,3 +303,27 @@ def test_managed_file_publish_failure_cleans_staging(
     assert not tuple((s.root / "objects").rglob(".staging-*"))
     assert not (s.root / managed_path(plan.items[0].digest)).exists()
     assert s.importer.apply(s.actor, "publish-retry", plan, plan.plan_hash).failure_code is None
+
+
+def test_whole_legacy_plan_key_and_hidden_scope_collision(setup: Setup) -> None:
+    from zaevis.domain.command import IdempotencyConflict
+
+    s = setup
+    plan = s.importer.dry_run(s.actor, s.scope, (_SOURCE,)).plan
+    assert s.importer.apply(s.actor, "batch-key", plan, plan.plan_hash).failure_code is None
+    other = s.importer.dry_run(s.actor, s.scope, (_LOG,)).plan
+    with pytest.raises(IdempotencyConflict):
+        s.importer.apply(s.actor, "batch-key", other, other.plan_hash)
+    assert _count(s.root, "event") == 1
+
+    project_a, project_b = (Scope(s.scope.workspace_id, new_id()) for _ in range(2))
+    for scope in (project_a, project_b):
+        s.commands.create_project(s.actor, str(scope.project_id), ProjectState(scope, "Synthetic"))
+    first = s.importer.dry_run(s.actor, project_a, (_SUMMARY,)).plan
+    s.importer.apply(s.actor, "first-project", first, first.plan_hash)
+    s.grants[s.actor.id] = tuple(Grant(s.actor.id, project_b, action) for action in (
+        Action.IMPORT_LEGACY, Action.READ,
+    ))
+    dry = s.importer.dry_run(s.actor, project_b, (_SUMMARY,))
+    assert str(project_a.project_id) not in repr(dry)
+    assert any(item.path == _SUMMARY and item.status == "identity_conflict_unavailable" for item in dry.files)

@@ -136,6 +136,13 @@ class SQLiteEvidenceRepository:
             ))
         return event
 
+    def event_identity_outside_scope(self, event_id: UUID, scope: Scope) -> bool:
+        workspace, project = scope_values(scope)
+        with self._reader() as connection:
+            return connection.execute("""
+                SELECT 1 FROM event WHERE id = ? AND workspace_id = ? AND project_id IS NOT ?
+            """, (str(event_id), workspace, project)).fetchone() is not None
+
     def get_event(self, event_id: UUID, consumer_scope: Scope) -> Event | None:
         with self._reader() as connection:
             check_scope_parent(connection, consumer_scope)

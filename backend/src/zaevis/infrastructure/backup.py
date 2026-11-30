@@ -26,7 +26,7 @@ from zaevis.infrastructure.managed_files import (
     open_relative,
     sync_directory,
 )
-from zaevis.infrastructure.settings import RESTORE_MARKER
+from zaevis.infrastructure.settings import DIRECTORY_ROLE, RESTORE_MARKER
 from zaevis.infrastructure.sqlite import MIGRATIONS, copy_database
 
 _MANIFEST = "manifest.json"
@@ -71,14 +71,14 @@ def _metadata(stream_path: Path, relative: str) -> FileEntry:
     return FileEntry(path=relative, size=size, sha256=digest)
 
 
-def _write_text(path: Path, content: str) -> None:
+def write_synced_text(path: Path, content: str) -> None:
     with path.open("x", encoding="utf-8", newline="\n") as output:
         output.write(content)
         output.flush()
         os.fsync(output.fileno())
 
 
-def _copy_entry(source: Path, destination: Path, entry: FileEntry) -> None:
+def copy_verified_entry(source: Path, destination: Path, entry: FileEntry) -> None:
     require_digest(entry.sha256)
     with open_relative(source, entry.path) as original:
         path = destination / entry.path
@@ -96,7 +96,7 @@ def _relation_checks(connection: sqlite3.Connection) -> None:
         LEFT JOIN command_audit AS a ON a.receipt_id = r.id
         LEFT JOIN outbox_event AS e ON e.receipt_id = r.id
         LEFT JOIN outbox_delivery AS d ON d.event_id = e.id
-        WHERE a.id IS NULL OR (r.outcome <> 'replayed') <> (e.id IS NOT NULL)
+        WHERE a.id IS NULL OR (r.outcome <> 'replayed' AND r.operation <> 'legacy.plan') <> (e.id IS NOT NULL)
            OR a.actor_id IS NOT r.actor_id OR a.operation IS NOT r.operation
            OR a.workspace_id IS NOT r.workspace_id OR a.project_id IS NOT r.project_id
            OR a.task_id IS NOT r.task_id OR a.target_id IS NOT r.target_id
@@ -183,7 +183,7 @@ def _inspect(path: Path) -> tuple[tuple[MigrationEntry, ...], tuple[str, ...], t
             status: Literal["external_url", "external_file", "unresolved"]
             if ref.startswith(("http://", "https://")):
                 status = "external_url"
-            elif ref.startswith("file:"):
+            elif ref.lower().startswith("file:"):
                 status = "external_file"
             else:
                 status = "unresolved"
@@ -192,10 +192,12 @@ def _inspect(path: Path) -> tuple[tuple[MigrationEntry, ...], tuple[str, ...], t
     return ledger, tuple(sorted(managed)), tuple(references)
 
 
-def _publish(stage: Path, destination: Path, marker: str) -> None:
+def publish_bundle(stage: Path, destination: Path, marker: str) -> None:
     # Reserve the name exclusively; publish the completion marker last.
     destination.mkdir(mode=0o700)
     try:
+        write_synced_text(destination / DIRECTORY_ROLE, marker)
+        sync_directory(destination)
         for path in stage.iterdir():
             if path.name != marker:
                 path.rename(destination / path.name)
@@ -275,8 +277,8 @@ class BackupService:
             )
             with snapshot.open("rb+") as db:
                 os.fsync(db.fileno())
-            _write_text(stage / _MANIFEST, manifest.model_dump_json())
-            _publish(stage, destination, _MANIFEST)
+            write_synced_text(stage / _MANIFEST, manifest.model_dump_json())
+            publish_bundle(stage, destination, _MANIFEST)
         return manifest
 
     def restore(self, backup: Path, destination: Path) -> BackupManifest:
@@ -289,7 +291,7 @@ class BackupService:
         manifest = _manifest(backup)
         with TemporaryDirectory(prefix=".restore-", dir=destination.parent) as temp:
             stage = Path(temp)
-            _copy_entry(backup, stage, manifest.database)
+            copy_verified_entry(backup, stage, manifest.database)
             ledger, paths, references = _inspect(stage / DATABASE_FILE)
             expected = "references_only" if references else "complete"
             if (ledger != manifest.migrations or len(ledger) != manifest.schema_version
@@ -297,12 +299,12 @@ class BackupService:
                     or references != manifest.references or expected != manifest.completeness):
                 raise ValueError("manifest does not match snapshot")
             for entry in manifest.files:
-                _copy_entry(backup, stage, entry)
+                copy_verified_entry(backup, stage, entry)
                 bucket = (stage / entry.path).parent
                 sync_directory(bucket)
                 sync_directory(bucket.parent)
-            _write_text(stage / RESTORE_MARKER, json.dumps({
+            write_synced_text(stage / RESTORE_MARKER, json.dumps({
                 "backup_id": str(manifest.backup_id), "activation": "unsupported",
             }))
-            _publish(stage, destination, RESTORE_MARKER)
+            publish_bundle(stage, destination, RESTORE_MARKER)
         return manifest

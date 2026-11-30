@@ -127,3 +127,12 @@
 - 선택적 Dry Run은 Sources, Inbox, Processed, 월별 Log, Projects, Summaries 및 지원 오디오 원본을 진단한다. Apply는 dataset에 설정한 Workspace, 사용자 Grant 및 Plan Hash, 원본 digest를 검증한 뒤 파일별 공통 명령으로 Event/Artifact를 보존한다. 두 스레드의 동시 Apply, 순차 replay, 변경된 identity 충돌, 오래된 계획 거절, 파일/DB 장애 후 같은 키 재개를 검증했다. 원본·정본의 Dry Run 비변경성을 확인했다. Knowledge나 Task 상태는 자동 생성하지 않는다. Artifact provenance는 실제 원본 scope의 READ Grant를 검증한다.
 - Linux Python 3.12.14와 3.13.5에서 locked Ruff, Pyright Strict, pytest 각 81건 통과. 합성 v7 백업의 기존 데이터 및 ACK/미확인 상태 보존, WAL writer와 동시 스냅샷, 손상·누락·경로 이탈·symlink 거절, 파일 공개 및 DB 실패 주입과 원본 보존을 검증했다. 이 커밋의 원격 CI는 push 후 확인한다.
 - 미구현 범위는 복구 활성화 및 Restore Epoch 적용, 암호화·서명·원격 백업, orphan 자동 정리, 의미 매핑과 실제 사용자 데이터 이전이다. P1-09는 공통 명령과 scope 검증을 재사용해 API / Manual Package를 구현할 수 있다. 전체 운영자 백업은 API 또는 MCP에 노출하지 않는다.
+
+## P1-09 최소 HTTP API / Manual Package (2026-11-30)
+
+- 기준 `535c807`의 [Python CI](https://github.com/zae-park/zae-vis/actions/runs/46331019846)와 [레거시 CI](https://github.com/zae-park/zae-vis/actions/runs/46331019836) 성공은 사용자 확인. P1-08 통과. 기존 v1–v7 SQL·checksum을 보존했으며 새 마이그레이션은 없다.
+- FastAPI `/v2`, OpenAPI, 로컬 Bearer Principal·현재 Grant 및 공통 CommandService 연결을 추가했다. Health/Readiness/Capabilities, Taxonomy, Workspace/Project, Event, Artifact/Version, Knowledge/Proposal, Task, Checkpoint, Handoff, Receipt를 제공한다. 실제 목록과 오류·실행 계약은 [인터페이스 명세](interface-contract.md)에 있다.
+- 운영 등록과 v7 명시 채택을 분리했다. 미등록 DB, backup/restore role, 불완전 snapshot 및 등록 불일치 경로에서 실행을 막는다. Legacy Import는 전체 계획 키를 먼저 예약하고 다른 프로젝트 충돌은 데이터를 드러내지 않고 보고한다. 관리 참조는 경로·파일 존재·실제 digest를 검증한다.
+- 로컬 Manual Package v1은 선택 관리 Event와 Artifact Version을 unsigned manifest로 검사·전달한다. 대상 scope의 명시 승인, hash, 권한, 파일을 확인하고 하나의 공통 정본 트랜잭션으로 반영한다. 권한, 수신 측 승인·작업 상태는 package에서 복원하지 않는다. [ADR-0009](adr/0009-local-api-manual-package.md).
+- Linux Python 3.12.14 및 3.13.5에서 locked Ruff, Pyright Strict, pytest 96개를 검증했다. 실제 localhost의 초기화·서버·readiness·무인증 차단을 합성 설정으로 스모크 테스트했다. scope 격리, 신원/승인 위조, stale revision/fence, lease, API와 Package 장애 롤백, 손상과 경로 검증, 반복 적용 및 권한 없는 export 거절을 포함한다. 최신 원격 CI는 push 후 확인한다.
+- 미구현 범위는 전체 인증/DB Grant 관리, 실제 운영 복구 전환·Restore Epoch, Package 서명 및 Knowledge/Task round-trip, MCP·인터넷 공개·LLM/RAG다. P1-10 UI는 Taxonomy Registry와 권한이 적용된 Inspector 조회 계약을 사용할 수 있다.

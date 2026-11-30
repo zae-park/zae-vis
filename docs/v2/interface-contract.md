@@ -30,8 +30,49 @@ GET /v2/evolution/proposals, POST /v2/evolution/proposals, GET /v2/evolution/pro
 
 ## P1-07 명령 구현 계약
 
-모든 외부 어댑터는 `CommandService`를 호출하도록 구성한다. 현재 HTTP 및 MCP 명령 라우팅은 후속 범위다. 동일 Actor·Scope·Operation·불투명 request key에 대해 서버가 타입이 있는 요청의 결정론적 JSON을 SHA-256으로 해시한다. 키 순서를 정규화하고 요청의 Revision, Fence, 참조 ID, Lease Duration, 옵션을 포함한다. 처리 시각, Grant, 서버 생성 Event ID는 요청 해시에 포함하지 않는다. ISO UTC 시각 및 정수 마이크로초 duration을 사용한다. 다른 내용으로 키를 재사용하면 `IDEMPOTENCY_CONFLICT`에 대응한다.
+모든 외부 어댑터는 `CommandService`를 호출하도록 구성한다. HTTP 명령 라우팅은 P1-09에서 제공한다. MCP 라우팅은 후속 범위다. 동일 Actor·Scope·Operation·불투명 request key에 대해 서버가 타입이 있는 요청의 결정론적 JSON을 SHA-256으로 해시한다. 키 순서를 정규화하고 요청의 Revision, Fence, 참조 ID, Lease Duration, 옵션을 포함한다. 처리 시각, Grant, 서버 생성 Event ID는 요청 해시에 포함하지 않는다. ISO UTC 시각 및 정수 마이크로초 duration을 사용한다. 다른 내용으로 키를 재사용하면 `IDEMPOTENCY_CONFLICT`에 대응한다.
 
 Receipt는 커밋된 결과의 참조이며 실패 예외는 Receipt를 만들지 않는다. 실처리와 replay 모두 잠금 획득 후 현재 Grant를 검사한다. Receipt만 조회할 때도 현재 권한을 먼저 평가하며 부재와 과거 실행 여부는 권한 없는 호출자에게 구분되지 않는다.
 
 Handoff 수락에서 동일 키·동일 요청은 기존 Receipt를 반환한다. 같은 키에 다른 기간을 보내면 idempotency conflict다. 새 키에 이미 수락된 Offer를 제출하면 도메인 terminal conflict로 거절한다. 소비자는 Outbox의 Event ID로 중복을 처리한다. 전달 claim과 ACK는 내부 로컬 worker 계약이다. [ADR-0007](adr/0007-command-transaction.md).
+
+## P1-09 실제 HTTP 계약
+
+`backend/`에서 빈 전용 디렉터리에 `uv run --locked python -m zaevis.interfaces.local initialize --data-dir /absolute/v2`를 실행한다. 기존 v7 원본에 운영 등록이 필요하면 같은 경로에서 `adopt-v7`를 명시한다. 초기 Workspace/Project 생성은 기존 `CommandService.create_workspace`와 `create_project`를 로컬 운영 경계에서 사용한다.
+
+`uv run --locked python -m zaevis.interfaces.local serve --data-dir /absolute/v2 --identity-file /absolute/identities.json`은 기본 포트 8765에서 loopback으로 실행한다. `identities.json`은 배열이다. 각 항목은 `actor_id`, `workspace_id`, `kind`, `token_sha256`, `grants`를 포함한다. Grant에는 `action`과 선택 `project_id`, `task_id`, `expires_at`, `revoked_at`이 있다. 운영자 전용 파일 권한(POSIX 0600 이하)을 사용하고 Bearer 원문은 파일에 저장하지 않는다. 실제 요청의 Bearer 자격은 최소 32자 ASCII의 충분히 무작위인 값을 사용한다. 레거시 Bearer 설정을 읽지 않는다.
+
+| Method | Path | 기능 |
+|---|---|---|
+| GET | `/v2/health`, `/v2/readiness`, `/v2/capabilities` | 공개 상태 및 기능 메타데이터 |
+| GET | `/v2/taxonomy` | 인증된 Principal에 대한 View, Schema ID/버전 및 정의, 관계·생명주기 정책 |
+| GET | `W`, `W/projects/{project_id}` | Scope의 Workspace 또는 Project |
+| POST, GET | `W/events`, `W/events/{event_id}` | Event 제출, 메타데이터 조회 |
+| GET | `W/artifacts/{artifact_id}`, `W/artifact-versions/{version_id}` | Artifact와 Version 메타데이터 |
+| GET | `W/knowledge`, `W/knowledge/{asset_id}` | 목록, 현재/지정 revision 또는 valid-time 조회 |
+| POST | `W/proposals`, `W/proposals/{id}/review`, `W/proposals/{id}/withdraw` | 제출·검토·철회 |
+| POST, GET | `P/tasks`, `P/tasks/{task_id}` | Task 생성, 현재/지정 revision 조회 |
+| POST | `T/commands` | Task 상태 전이, Revision/Fence/Lease 검증 |
+| POST, GET | `T/checkpoints`, `T/checkpoints/{checkpoint_id}` | Checkpoint |
+| POST | `T/handoffs`, `T/handoffs/{offer_id}/accept`, `T/handoffs/{offer_id}/close` | Handoff 제안·수락·종료 |
+| GET | `W/receipts/{operation}/{key}` | 현재 명령 Grant를 검사한 본인의 Receipt |
+
+`W`는 `/v2/workspaces/{workspace_id}`, `P`는 `W/projects/{project_id}`, `T`는 `P/tasks/{task_id}`다. Workspace 하위의 증거/지식 요청은 필요한 경우 `project_id`를 쿼리로 받으며, 조상 자료를 읽는 단건 조회는 `task_id`를 함께 지원한다. Knowledge 목록은 정확한 Workspace/Project 범위의 Asset 메타데이터를 ID 오름차순으로 최대 100개 반환한다. `after` 커서와 `next`를 사용한다. 본문과 출처가 포함된 단건 조회는 참조 READ 권한도 확인한다.
+
+쓰기에는 `Idempotency-Key`가 필요하며 응답에는 `id`, `operation`, `status`, `outcome`, `target_id`, 전후 Revision, `result_ref` 및 처리 시각이 있다. 문서화된 요청과 응답 형식은 `/openapi.json`과 `/docs`에서 로컬로 확인할 수 있다. 오류 형식은 `{"error":{"code":"REVISION_CONFLICT","retryable":false}}`를 사용한다.
+
+| HTTP | Error code |
+|---|---|
+| 401 | `UNAUTHENTICATED` |
+| 403 | `PERMISSION_DENIED` |
+| 404 | `RESOURCE_UNAVAILABLE` |
+| 409 | `IDEMPOTENCY_CONFLICT`, `REVISION_CONFLICT`, `INVALID_STATE_TRANSITION`, `LEASE_EXPIRED`, `STALE_FENCE`, `EVENT_CONFLICT` |
+| 422 | `INVALID_REQUEST`, `UNSUPPORTED_SCHEMA_VERSION` |
+| 503 | `TEMPORARY_DATABASE_FAILURE`, `NOT_READY` |
+| 500 | `INTERNAL_FAILURE` |
+
+Knowledge 검토 충돌처럼 정본에 확정된 결정은 별도 성공 Receipt의 `outcome`으로 나타낸다. 일반 HTTP 경로에는 Backup/Restore, Legacy 경로, DB 파일 경로와 Package 관리 파일 경로를 전달하는 API가 없다.
+
+### 로컬 Manual Package
+
+같은 모듈의 `package-export`, `package-inspect`, `package-dry-run`, `package-apply`를 사용한다. 공통으로 `--data-dir`, `--identity-file`, `--package-dir`를 지정한다. Export는 `--workspace`, 선택 `--project`와 하나 이상의 `--event` 또는 `--version` ID를 받는다. Inspect는 스키마와 파일을 검사한다. Dry Run에는 대상 `--workspace` 및 선택 `--project`를 지정하고, Apply에서는 같은 대상과 Dry Run의 `--plan-hash`, 재시도에 사용할 `--request-key`를 입력한다. 인증이 필요한 Package 명령은 자격을 로컬 프롬프트에서 받는다. [ADR-0009](adr/0009-local-api-manual-package.md).

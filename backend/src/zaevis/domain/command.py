@@ -13,6 +13,8 @@ from zaevis.domain.knowledge import utc
 
 
 class Operation(StrEnum):
+    LEGACY_PLAN = "legacy.plan"
+    PACKAGE_IMPORT = "package.import"
     LEGACY_IMPORT = "legacy.import"
     EVENT_INGEST = "event.ingest"
     ARTIFACT_CREATE = "artifact.create"

@@ -42,6 +42,7 @@ class ActorKind(StrEnum):
 class Action(StrEnum):
     READ = "read"
     PROPOSE = "propose"
+    IMPORT_PACKAGE = "import_package"
     IMPORT_LEGACY = "import_legacy"
     APPROVE_KNOWLEDGE = "approve_knowledge"
     APPROVE_EVOLUTION = "approve_evolution"
@@ -71,7 +72,7 @@ def authorize(actor: Actor, grants: tuple[Grant, ...], action: Action,
         raise ValueError("timezone required")
     if actor.workspace_id != scope.workspace_id:
         raise PermissionError("denied")
-    if action in {Action.APPROVE_EVOLUTION, Action.APPROVE_KNOWLEDGE, Action.IMPORT_LEGACY} and actor.kind != ActorKind.USER:
+    if action in {Action.APPROVE_EVOLUTION, Action.APPROVE_KNOWLEDGE, Action.IMPORT_LEGACY, Action.IMPORT_PACKAGE} and actor.kind != ActorKind.USER:
         raise PermissionError("user approval required")
     for grant in grants:
         if (grant.actor_id == actor.id and grant.scope.contains(scope)
@@ -79,3 +80,14 @@ def authorize(actor: Actor, grants: tuple[Grant, ...], action: Action,
                 and (grant.expires_at is None or now < grant.expires_at)):
             return
     raise PermissionError("denied")
+
+
+class ReferenceUnavailable(PermissionError):
+    """The caller may not determine whether a reference exists."""
+
+
+def require_source_read(actor: Actor, grants: tuple[Grant, ...], scope: Scope, now: datetime) -> None:
+    try:
+        authorize(actor, grants, Action.READ, scope, now)
+    except PermissionError:
+        raise ReferenceUnavailable("source unavailable") from None

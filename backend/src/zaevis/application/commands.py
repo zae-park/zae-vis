@@ -12,7 +12,12 @@ from zaevis.domain.command import (
     Receipt,
     canonical_hash,
 )
-from zaevis.domain.core import Action, Actor, Scope, authorize, new_id
+from zaevis.domain.core import (
+    Actor,
+    Scope,
+    new_id,
+    require_source_read,
+)
 from zaevis.domain.evidence import Artifact, ArtifactVersion, Event
 from zaevis.domain.knowledge import Proposal, ReviewChoice
 from zaevis.domain.work import CheckpointNotes, HandoffStatus, ProjectState, TaskDetails
@@ -37,9 +42,10 @@ class CommandService:
         return self._executor.lookup(actor, scope, operation, key)
 
     def ingest_event(self, actor: Actor, key: str, event: Event) -> Receipt:
-        if event.source_instance.startswith("legacy:"):
+        if event.source_instance.startswith(("legacy:", "package:")):
             raise ValueError("legacy source namespace is reserved")
         def mutate(session: CommandSession) -> CommandResult:
+            session.check_managed_reference(event.payload_ref, event.payload_hash)
             incoming = replace(event, id=new_id(), recorded_at=session.access.now)
             stored = session.evidence.ingest_event(incoming)
             return CommandResult(stored.id, Outcome.APPLIED if stored.id == incoming.id else Outcome.REPLAYED)
@@ -57,10 +63,11 @@ class CommandService:
 
     def append_artifact(self, actor: Actor, key: str, scope: Scope, version: ArtifactVersion) -> Receipt:
         def mutate(session: CommandSession) -> CommandResult:
+            session.check_managed_reference(version.storage_ref, version.digest)
             access = session.access
             for source in version.provenance:
                 owner = session.evidence.validate_source(source, scope)
-                authorize(access.principal, access.grants, Action.READ, owner, access.now)
+                require_source_read(access.principal, access.grants, owner, access.now)
             session.evidence.append_version(version, scope)
             return CommandResult(version.id, aggregate_id=version.artifact_id, result_ref=version.id)
 

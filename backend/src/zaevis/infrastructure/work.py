@@ -10,7 +10,15 @@ from pathlib import Path
 from typing import cast
 from uuid import UUID
 
-from zaevis.domain.core import Action, Actor, Scope, authorize, new_id, require_revision
+from zaevis.domain.core import (
+    Action,
+    Actor,
+    Scope,
+    authorize,
+    new_id,
+    require_revision,
+    require_source_read,
+)
 from zaevis.domain.knowledge import utc
 from zaevis.domain.work import (
     Checkpoint,
@@ -126,7 +134,7 @@ def _validate_decisions(
         owner = stored_scope(*row)
         if not owner.contains(scope):
             raise PermissionError("decision outside consumer scope")
-        _permit(access, owner, Action.READ)
+        require_source_read(access.principal, access.grants, owner, access.now)
 
 
 def _validate_artifacts(
@@ -134,7 +142,7 @@ def _validate_artifacts(
 ) -> None:
     for ref in refs:
         owner = resolve_artifact_version_scope(connection, ref, scope)
-        _permit(access, owner, Action.READ)
+        require_source_read(access.principal, access.grants, owner, access.now)
 
 
 def _validate_criteria(

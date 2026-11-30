@@ -57,3 +57,9 @@ Import는 기존 `server/src/worklog.ts`와 `kit/templates/worklog/README.md`의
 텍스트 파일은 8 MiB, 오디오는 128 MiB까지 검사한다. 일부 자격 증명 패턴을 감지하면 해당 파일을 제외한다. 일반 개인정보 자동 식별이나 가림을 보장하지 않으므로 사용자가 대상 파일을 검토하고 선택한다. 날짜별 source 및 일부 transcript 표식의 존재를 확인하지만 Git commit 단축 hash와 복잡한 표식은 미해결로 보고한다. 손상된 Log 줄은 보고하며 사용자가 선택하면 파일 전체를 원본으로 보존할 수 있다. 운영자의 명시적인 대상 scope로 저장하고 과거 Project 링크의 의미 매핑은 보류한다. 명확한 텍스트 문서만 Dry Run에서 reference proposal 후보로 표시한다. 자동 Knowledge Proposal, Task 또는 Project 상태는 생성하지 않는다. Event 발생 시각을 원본에서 확정하지 못하므로 기록 시각을 사용하며 파일명과 원문은 보존한다.
 
 [ADR-0008](adr/0008-backup-restore-import.md)에 실패 처리, orphan 보존, 격리 복구와 Restore Epoch의 후속 계약을 기록했다.
+
+## P1-09 운영 등록 및 선택적 전달
+
+운영 디렉터리 확인에는 운영 marker와 SQLite 등록 ID, v7 ledger를 함께 사용한다. 백업 및 복구 공개는 별도 role marker를 DB보다 먼저 기록한다. 조회 API에서 관리 파일의 로컬 경로와 Backup/Restore, Legacy 경로는 공개하지 않는다. 새 운영 등록과 v7 원본의 명시적 채택을 구분한다. 운영 복구 전환이나 기존 세션 무효화를 수행하지 않는다.
+
+Manual Package는 별도 권한으로 선택한 관리 Event 및 Artifact Version을 전달하는 unsigned 형식이다. 사용자가 선택한 바이트에는 민감한 내용이 있을 수 있으므로 내보내기 전에 검토한다. Grant, 작업 소유권과 lease, 감사 및 전달 상태는 package에 포함하지 않는다. 쓰기 전 digest와 대상 scope 재검증 후 하나의 정본 명령에서 적용한다. Legacy Import는 전체 계획 키를 파일 실행 전에 따로 예약한다. 다른 프로젝트에 있는 충돌은 상충한 Project나 데이터를 공개하지 않고 표시한다. [ADR-0009](adr/0009-local-api-manual-package.md).

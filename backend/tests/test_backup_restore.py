@@ -37,6 +37,7 @@ from zaevis.infrastructure.managed_files import (
     managed_path,
 )
 from zaevis.infrastructure.schema import JsonSchemaValidator
+from zaevis.infrastructure.settings import initialize_runtime
 from zaevis.infrastructure.sqlite import MIGRATIONS, migrate, transaction
 from zaevis.ports.work import TaskChange
 from zaevis.ports.workspace import Workspace
@@ -57,6 +58,7 @@ def dataset(tmp_path: Path) -> tuple[Path, str]:
     root.mkdir()
     path = root / DATABASE_FILE
     assert migrate(path) == 7
+    initialize_runtime(path, adopt=True)
     scope = Scope(new_id())
     actor = Actor(new_id(), scope.workspace_id, ActorKind.USER)
     target = Actor(new_id(), scope.workspace_id, ActorKind.USER)
@@ -285,6 +287,7 @@ def test_external_and_unresolved_references_are_never_opened(tmp_path: Path) -> 
     root.mkdir()
     db = root / DATABASE_FILE
     migrate(db)
+    initialize_runtime(db, adopt=True)
     scope = Scope(new_id())
     actor = Actor(new_id(), scope.workspace_id, ActorKind.USER)
 

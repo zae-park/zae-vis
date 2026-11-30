@@ -27,6 +27,7 @@ class CommandSession:
     knowledge: KnowledgeRepository
     work: WorkRepository
     workspace: WorkspaceRepository
+    check_managed_reference: Callable[[str, str], None]
 
 
 type Mutation = Callable[[CommandSession], CommandResult]

@@ -94,6 +94,22 @@ class Registry:
     def revision(self) -> int:
         return self._revision
 
+    @property
+    def views(self) -> tuple[ViewDefinition, ...]:
+        return tuple(self._views.values())
+
+    @property
+    def definitions(self) -> tuple[TypeDefinition, ...]:
+        return tuple(self._definitions.values())
+
+    @property
+    def policies(self) -> tuple[LifecyclePolicy, ...]:
+        return tuple(self._policies.values())
+
+    @property
+    def relationships(self) -> tuple[RelationshipDefinition, ...]:
+        return tuple(self._relationships.values())
+
     def resolve_view(self, view_id: str) -> ViewDefinition:
         return _lookup(self._views, view_id, "view")
 

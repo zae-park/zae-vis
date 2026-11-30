@@ -143,3 +143,7 @@ Semantic Fact의 정체성은 정확한 scope, subject, predicate 및 정규화�
 ## P1-08 Snapshot과 Import 원본 경계
 
 관리 파일 참조는 digest로 해석하고 snapshot에 조회된 관리 객체만 백업한다. 외부 참조의 의미 및 가용성은 별도 상태로 표현한다. 복구는 운영 전환과 분리하며 회귀한 revision, lease, receipt, delivery 상태를 과거 시점 그대로 검증한다. 선택적 legacy import는 원본 Event 및 Artifact로 보존하고 공통 명령의 파일별 트랜잭션과 두 계층의 중복 방지(요청 키, stable 원본 identity)를 사용한다. Markdown의 프로젝트 링크와 src는 자동 승인 및 Task 계산의 근거로 사용하지 않는다. Artifact Version의 provenance 작성에는 실제 원본 scope의 READ Grant가 필요하다. [ADR-0008](adr/0008-backup-restore-import.md).
+
+## P1-09 조회와 전달의 신뢰 경계
+
+HTTP Principal은 로컬 Bearer를 신뢰 가능한 운영 설정으로 해석한다. Scope와 Grant를 검증한 뒤 같은 명령 계약과 읽기 경계를 사용한다. 관리 파일의 저장 모델은 byte digest를 검증해야 하며, opaque reference는 저장소 접근 자격이 아니다. Manual Package v1은 선택한 Event 및 Artifact Version의 제한된 원본 교환 형식이다. 수신 Scope, 명시 승인, manifest와 digest 확인 및 공통 명령 실행을 통해서만 정본에 반영한다. 역사적 Actor 정보는 인가의 입력이 아니다. [ADR-0009](adr/0009-local-api-manual-package.md).

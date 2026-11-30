@@ -27,7 +27,13 @@ from zaevis.infrastructure.evidence import (
     optional_uuid,
 )
 from zaevis.infrastructure.knowledge import SQLiteKnowledgeRepository
-from zaevis.infrastructure.settings import require_runtime_directory
+from zaevis.infrastructure.managed_files import (
+    MANAGED_PREFIX,
+    managed_path,
+    measure,
+    open_relative,
+)
+from zaevis.infrastructure.settings import require_runtime_database
 from zaevis.infrastructure.sqlite import transaction
 from zaevis.infrastructure.work import SQLiteWorkRepository
 from zaevis.infrastructure.workspace import SQLiteWorkspaceRepository
@@ -54,9 +60,9 @@ def _scope_key(scope: Scope) -> tuple[str, str, str]:
 
 def _permit(access: WorkAccess, scope: Scope, operation: Operation) -> None:
     action = Action.WRITE
-    if operation == Operation.LEGACY_IMPORT:
+    if operation in {Operation.LEGACY_IMPORT, Operation.LEGACY_PLAN, Operation.PACKAGE_IMPORT}:
         authorize(access.principal, access.grants, Action.READ, scope, access.now)
-        action = Action.IMPORT_LEGACY
+        action = Action.IMPORT_PACKAGE if operation == Operation.PACKAGE_IMPORT else Action.IMPORT_LEGACY
     elif operation == Operation.PROJECT_CREATE:
         scope = Scope(scope.workspace_id)
     elif operation == Operation.TASK_CREATE:
@@ -103,7 +109,7 @@ def _record(connection: sqlite3.Connection, receipt: Receipt) -> None:
         INSERT INTO command_audit VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (str(new_id()), id_, actor, *scope, envelope.operation, target, result.outcome,
           result.before_revision, result.after_revision, processed))
-    if result.outcome != Outcome.REPLAYED:
+    if result.outcome != Outcome.REPLAYED and envelope.operation != Operation.LEGACY_PLAN:
         event = str(new_id())
         connection.execute("""
             INSERT INTO outbox_event VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -115,8 +121,8 @@ def _record(connection: sqlite3.Connection, receipt: Receipt) -> None:
 
 class SQLiteCommandExecutor:
     def __init__(self, path: Path, registry: Registry, grants: GrantLoader, *, clock: Clock = _now) -> None:
-        self._path = path.resolve()
-        require_runtime_directory(self._path.parent)
+        self._path = path.absolute()
+        require_runtime_database(self._path)
         self._registry = registry
         self._grants = grants
         self._clock = clock
@@ -132,21 +138,57 @@ class SQLiteCommandExecutor:
             SQLiteKnowledgeRepository(self._path, self._registry, connection=connection),
             SQLiteWorkRepository(self._path, connection=connection),
             SQLiteWorkspaceRepository(self._path, connection=connection),
+            self._managed_reference,
         )
 
-    def inspect_import[T](
-        self, actor: Actor, scope: Scope, inspect: Callable[[CommandSession], T],
-    ) -> T:
+    def _managed_reference(self, reference: str, digest: str) -> None:
+        if not reference.lower().startswith("managed:"):
+            return
+        if reference != MANAGED_PREFIX + digest:
+            raise ValueError("invalid managed reference")
+        try:
+            with open_relative(self._path.parent, managed_path(digest)) as stream:
+                if measure(stream)[1] != digest:
+                    raise ValueError("invalid managed reference")
+        except OSError:
+            raise ValueError("invalid managed reference") from None
+
+    def check_ready(self) -> None:
+        require_runtime_database(self._path)
+
+    def check_write_access(self, actor: Actor, scope: Scope) -> None:
+        self.check_ready()
         url = f"{self._path.as_uri()}?mode=ro"
         with closing(sqlite3.connect(url, uri=True, autocommit=False)) as connection:
             access = WorkAccess(actor, self._grants(connection, actor), utc(self._clock()))
-            _permit(access, scope, Operation.LEGACY_IMPORT)
+            authorize(actor, access.grants, Action.WRITE, scope, access.now)
+            check_scope_parent(connection, scope)
+
+    def read[T](self, actor: Actor, scope: Scope, query: Callable[[CommandSession], T]) -> T:
+        self.check_ready()
+        url = f"{self._path.as_uri()}?mode=ro"
+        with closing(sqlite3.connect(url, uri=True, autocommit=False)) as connection:
+            access = WorkAccess(actor, self._grants(connection, actor), utc(self._clock()))
+            authorize(actor, access.grants, Action.READ, scope, access.now)
+            check_scope_parent(connection, scope)
+            return query(self._session(connection, access))
+
+    def inspect_import[T](
+        self, actor: Actor, scope: Scope, inspect: Callable[[CommandSession], T],
+        *, operation: Operation = Operation.LEGACY_IMPORT,
+    ) -> T:
+        self.check_ready()
+        url = f"{self._path.as_uri()}?mode=ro"
+        with closing(sqlite3.connect(url, uri=True, autocommit=False)) as connection:
+            access = WorkAccess(actor, self._grants(connection, actor), utc(self._clock()))
+            _permit(access, scope, operation)
             if scope.task_id is not None:
                 raise ValueError("legacy import requires workspace or project scope")
             check_scope_parent(connection, scope)
             return inspect(self._session(connection, access))
 
     def execute(self, actor: Actor, envelope: CommandEnvelope, mutation: Mutation) -> Receipt:
+        self.check_ready()
         with transaction(self._path) as connection:
             access = WorkAccess(actor, self._grants(connection, actor), utc(self._clock()))
             _permit(access, envelope.scope, envelope.operation)
@@ -161,6 +203,7 @@ class SQLiteCommandExecutor:
         return receipt
 
     def lookup(self, actor: Actor, scope: Scope, operation: Operation, key: str) -> Receipt | None:
+        self.check_ready()
         url = f"{self._path.as_uri()}?mode=ro"
         with closing(sqlite3.connect(url, uri=True, autocommit=False)) as connection:
             access = WorkAccess(actor, self._grants(connection, actor), utc(self._clock()))
@@ -179,8 +222,8 @@ def _event(row: _EventRow) -> OutboxEvent:
 
 class SQLiteOutbox:
     def __init__(self, path: Path, *, clock: Clock = _now) -> None:
-        self._path = path.resolve()
-        require_runtime_directory(self._path.parent)
+        self._path = path.absolute()
+        require_runtime_database(self._path)
         self._clock = clock
 
     def claim(self, limit: int, lease: timedelta) -> tuple[Delivery, ...]:
@@ -188,6 +231,7 @@ class SQLiteOutbox:
             raise ValueError("outbox batch size must be between 1 and 100")
         if not timedelta() < lease <= timedelta(days=1):
             raise ValueError("outbox lease must be positive and at most one day")
+        require_runtime_database(self._path)
         with transaction(self._path) as connection:
             now = utc(self._clock())
             until = now + lease
@@ -211,6 +255,7 @@ class SQLiteOutbox:
         return tuple(claimed)
 
     def acknowledge(self, event_id: UUID, token: UUID) -> bool:
+        require_runtime_database(self._path)
         with transaction(self._path) as connection:
             now = _stamp(self._clock())
             result = connection.execute("""
@@ -220,6 +265,7 @@ class SQLiteOutbox:
             return result.rowcount == 1
 
     def retry(self, event_id: UUID, token: UUID) -> bool:
+        require_runtime_database(self._path)
         with transaction(self._path) as connection:
             now = utc(self._clock())
             row = cast(tuple[int] | None, connection.execute("""

@@ -1,0 +1,90 @@
+"""Explicit, loopback-only operator entry point."""
+
+import argparse
+from getpass import getpass
+from pathlib import Path
+from typing import cast
+from uuid import UUID
+
+import uvicorn
+
+from zaevis.domain.core import Scope
+from zaevis.domain.registry import BUILTIN_TYPES, Registry
+from zaevis.infrastructure.command import SQLiteCommandExecutor
+from zaevis.infrastructure.managed_files import DATABASE_FILE
+from zaevis.infrastructure.manual_package import ManualPackageService
+from zaevis.infrastructure.schema import JsonSchemaValidator
+from zaevis.infrastructure.settings import initialize_runtime
+from zaevis.interfaces.http import create_app
+from zaevis.interfaces.http_models import ReceiptResponse
+from zaevis.interfaces.local_auth import LocalIdentities
+
+
+def _package(
+    parser: argparse.ArgumentParser, options: argparse.Namespace, identities: LocalIdentities,
+    executor: SQLiteCommandExecutor,
+) -> None:
+    directory = cast(Path | None, options.package_dir)
+    if directory is None:
+        parser.error("--package-dir is required")
+    packages = ManualPackageService(executor.database_path.parent, executor)
+    if options.mode == "package-inspect":
+        print(packages.inspect(directory).model_dump_json(indent=2))
+        return
+    workspace = cast(UUID | None, options.workspace)
+    if workspace is None:
+        parser.error("--workspace is required")
+    scope = Scope(workspace, cast(UUID | None, options.project))
+    actor = identities.authenticate(getpass("Local bearer credential: "))
+    if actor is None:
+        parser.error("invalid local identity")
+    if options.mode == "package-export":
+        result = packages.export(actor, scope, directory, events=tuple(cast(list[UUID], options.event)),
+                                 versions=tuple(cast(list[UUID], options.version)))
+        print(result.model_dump_json(indent=2))
+    elif options.mode == "package-dry-run":
+        print(packages.dry_run(actor, scope, directory).model_dump_json(indent=2))
+    else:
+        key = cast(str | None, options.request_key)
+        plan = cast(str | None, options.plan_hash)
+        if key is None or plan is None:
+            parser.error("--request-key and --plan-hash are required")
+        receipt: ReceiptResponse = ReceiptResponse.from_domain(packages.apply(actor, scope, directory, key, plan))
+        print(receipt.model_dump_json(indent=2))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=("initialize", "adopt-v7", "serve", "package-export",
+                                         "package-inspect", "package-dry-run", "package-apply"))
+    parser.add_argument("--data-dir", type=Path, required=True)
+    parser.add_argument("--identity-file", type=Path)
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--workspace", type=UUID)
+    parser.add_argument("--project", type=UUID)
+    parser.add_argument("--package-dir", type=Path)
+    parser.add_argument("--event", type=UUID, action="append", default=[])
+    parser.add_argument("--version", type=UUID, action="append", default=[])
+    parser.add_argument("--request-key")
+    parser.add_argument("--plan-hash")
+    options = parser.parse_args()
+    path = cast(Path, options.data_dir) / DATABASE_FILE
+    mode = cast(str, options.mode)
+    if mode in {"initialize", "adopt-v7"}:
+        initialize_runtime(path, adopt=mode == "adopt-v7")
+        return
+    identity_file = cast(Path | None, options.identity_file)
+    if identity_file is None:
+        parser.error("--identity-file is required")
+    identities = LocalIdentities(identity_file)
+    registry = Registry(JsonSchemaValidator(), BUILTIN_TYPES)
+    executor = SQLiteCommandExecutor(path, registry, identities.grants)
+    if mode == "serve":
+        uvicorn.run(create_app(executor, identities, registry), host="127.0.0.1",
+                    port=cast(int, options.port), access_log=False, proxy_headers=False)
+    else:
+        _package(parser, options, identities, executor)
+
+
+if __name__ == "__main__":
+    main()

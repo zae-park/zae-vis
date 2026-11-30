@@ -86,10 +86,14 @@ class LegacyImportService:
                 prior = session.evidence.get_event(plan.identity(item, "event"), scope)
                 status = "selected" if path in selected else "not_selected"
                 if prior is not None:
-                    if prior.scope != scope or prior.payload_hash != item.digest:
+                    if prior.scope != scope:
+                        status = "identity_conflict_unavailable"
+                    elif prior.payload_hash != item.digest:
                         status = "conflict"
                     else:
                         status = "duplicate"
+                elif session.evidence.event_identity_outside_scope(plan.identity(item, "event"), scope):
+                    status = "identity_conflict_unavailable"
                 elif path in selected:
                     expected += 1
                     if item.media_type.startswith("text/") and not any(
@@ -108,11 +112,12 @@ class LegacyImportService:
         paths = tuple(item.path for item in plan.items)
         if paths != tuple(sorted(set(paths))):
             raise ValueError("import plan paths must be unique and sorted")
-        CommandEnvelope(request_key, plan.scope, Operation.LEGACY_IMPORT, approved_hash)
+        reservation = CommandEnvelope(request_key, plan.scope, Operation.LEGACY_PLAN, approved_hash)
         available = frozenset(inventory(self._source))
         for item in plan.items:
             if item.path not in available or inspect_file(self._source, item.path, available).item != item:
                 raise ImportPlanChanged("selected legacy file differs from the approved plan")
+        self._executor.execute(actor, reservation, lambda _: CommandResult(plan.dataset_id, Outcome.PENDING))
         receipts: list[Receipt] = []
         for item in plan.items:
             try:

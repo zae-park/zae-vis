@@ -17,6 +17,7 @@ from zaevis.domain.core import (
     authorize,
     new_id,
     require_revision,
+    require_source_read,
 )
 from zaevis.domain.evidence import SourceRef
 from zaevis.domain.knowledge import (
@@ -253,7 +254,7 @@ class SQLiteKnowledgeRepository:
         self._registry.validate(content.type_id, content.schema_version, content.payload_json)
         for source in candidate.sources:
             source_scope = resolve_source_scope(connection, source, scope)
-            authorize(actor, grants, Action.READ, source_scope, now)
+            require_source_read(actor, grants, source_scope, now)
         if content.type_id == "reference.document":
             payload = cast(dict[str, str], json.loads(content.payload_json))
             version = UUID(payload["artifact_version_id"])
@@ -392,6 +393,19 @@ class SQLiteKnowledgeRepository:
         with self._reader(scope) as connection:
             record = _proposal(connection, proposal_id)
             return record if record is not None and record.proposal.scope == scope else None
+
+    def list_assets(self, scope: Scope, after: UUID | None, limit: int) -> tuple[KnowledgeAsset, ...]:
+        if not 1 <= limit <= 101:
+            raise ValueError("invalid knowledge page size")
+        workspace, project = scope_values(scope)
+        with self._reader(scope) as connection:
+            rows = cast(list[tuple[str, str, int, str]], connection.execute("""
+                SELECT id, type_id, current_revision, lifecycle FROM knowledge_asset
+                WHERE workspace_id = ? AND project_id IS ? AND id > ?
+                ORDER BY id LIMIT ?
+            """, (workspace, project, str(after) if after else "", limit)).fetchall())
+            return tuple(KnowledgeAsset(UUID(id_), scope, type_id, revision, LifecycleState(status))
+                         for id_, type_id, revision, status in rows)
 
     def get_asset(self, asset_id: UUID, scope: Scope) -> KnowledgeAsset | None:
         with self._reader(scope) as connection:
