@@ -35,3 +35,7 @@ Python FastAPI `/v2`에서 로컬 Bearer Principal 기반 Scope 조회, Event/Pr
 ## P1-10 Architecture Explorer
 
 로컬 브라우저에서 합성 모드와 인증된 Registry/Inspector를 구현했다. Scope READ가 있는 Workspace 및 Project 탐색과 ID로 한정한 정본 조회를 제공한다. Browser 기반 UI를 검증했다. Flutter 앱의 v2 연동, 네이티브 플랫폼 렌더링, 외부 MCP·자동 Context·백그라운드 처리 기능은 이 MVP의 지원 범위 밖이다. [실행 및 Demo](frontend-spec.md#실행-및-합성-demo).
+
+## P1-11 통합 실측
+
+등록된 한 로컬 Runtime에서 관리 Event·Artifact, USER의 지식 검토, 두 합성 Actor의 Task 인계와 완료, Chromium Inspector의 완료 상태 조회, 백업과 격리 복구를 실측했다. 인증된 실제 외부 Agent 클라이언트와 MCP 호출은 예정 범위다. [Phase 1 종료 검증](phase1-exit.md)

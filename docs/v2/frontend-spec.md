@@ -71,3 +71,7 @@ uv run --locked python -m zaevis.interfaces.local serve --data-dir "$demo_dir" -
 **API 연결** 대화 상자에 전용 디렉터리의 `demo-token` 값을 입력한다. 합성 Resource ID는 `"$demo_dir-ids.json"`에 기록된다. 초기 데이터 생성은 기존 Command Service로 한 번만 수행된다. 실제 자료 디렉터리를 지정하지 않는다.
 
 브라우저 검증에는 `backend/tests/browser/architecture.cjs`를 사용한다. Playwright와 Chromium을 준비한 뒤 저장소 루트에서 `ARCH_URL`, `ARCH_DEMO`(위 ID JSON), `ARCH_SCREENSHOTS`와 필요 시 `CHROMIUM_PATH`를 지정해 Node로 실행한다. 기본 위치, Diagram detail, 다섯 모드, 응답 상태 및 세 가지 뷰포트를 검증한다.
+
+### P1-11 브라우저 통합 검증
+
+`backend/`에서 `npm ci --prefix tests/browser`로 고정된 Playwright를 설치하고 `bash tests/browser/check.sh` 뒤에 캡처 출력 디렉터리를 전달한다. 브라우저 설치 및 전체 실행 절차는 [Phase 1 종료 검증](phase1-exit.md)에 있다. 테스트는 같은 로컬 Runtime의 Task 완료 결과, 권한 부족, 연결 해제, 빈 Registry와 지연 응답 순서 역전을 검증한다. CI는 합성 화면만 PNG로 보관한다.

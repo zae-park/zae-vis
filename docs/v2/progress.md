@@ -145,3 +145,10 @@
 - Manual Package v1은 Redaction 표시 Event 및 이를 직접 참조하는 Artifact Version을 제외한다. READ Grant와 같은 출처 제약을 유지했다.
 - Linux Python 3.12.14와 3.13.5의 locked Ruff, Pyright Strict, pytest 각 98개 및 기존 Node 테스트 199개 통과. 웹 자산 포함 Python wheel을 확인했다. Chromium에서 1440×980, 820×1040, 390×844, 네 단계·다섯 모드, 키보드·deep link, long Type, 빈 Registry/연결 실패, 실제 인증 및 Scope 차단을 검증했다. 합성 화면 캡처는 현재 작업의 공유 출력에 보관했다. 네이티브 및 Safari/Firefox 렌더링은 미검증이다. 새 커밋 CI는 push 후 확인한다.
 - P1-11에서 전체 Phase 1 불변식과 운영 제약을 통합 검증한다. 이번 작업에서는 착수하지 않았다.
+
+## P1-11 Phase 1 통합 검증
+
+- 기준 `3fae316`의 Python v2와 레거시 CI는 사용자 확인으로 통과했다. P1-10의 동일 출처 Web Explorer와 ADR-0010을 유지했다.
+- 합성 사용자와 두 합성 Actor로 같은 loopback Runtime에서 Legacy Import, 지식 승인과 출처 조회, Task Lease·Checkpoint·Handoff, 중복 명령과 충돌, Inspector, 백업과 격리 복구를 검증했다. Inspector의 늦은 응답이 새 선택을 덮는 문제를 수정하고 `/v2/` 응답에 `Cache-Control: no-store`를 적용했다.
+- Linux Python 3.12.14 및 3.13.5에서 locked Ruff, Pyright Strict 및 pytest 각 99건, 기존 Node 199건, wheel 내 웹 자산 검사와 Chromium 통합 시나리오를 통과했다. 합성 화면 9장과 원격 검증은 [Phase 1 종료 검증](phase1-exit.md)에 연결한다.
+- v1–v7 SQL과 체크섬을 보존했다. 원격 Python/Architecture 및 레거시 CI 통과로 로컬 Phase 1 Exit Gate는 PASS다. 불변식 부분 충족 항목, 미검증 플랫폼, Phase 2 선행 작업 및 장기 운영 제약은 [종료 검증](phase1-exit.md)에 기록했다.

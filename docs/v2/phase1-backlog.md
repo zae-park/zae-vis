@@ -14,7 +14,7 @@
 | P1-08 | backup 및 선택적 import | v7 전체 스냅샷, 관리 파일 manifest, 격리 복구, 합성 legacy dry run·승인·재개, 원본 불변 |
 | P1-09 | 최소 read/write API + manual package | loopback FastAPI/OpenAPI, 현재 Principal/Grant 및 공통 command, 관리 파일 검사와 선택적 Event/Artifact round-trip |
 | P1-10 | Architecture UI MVP | 동일 출처 웹 Explorer, Registry 카드, semantic zoom 4단계와 5개 모드, 인증된 Inspector, 반응형·키보드·브라우저 검증 |
-| P1-11 | 통합 검증 | domain I01–I12의 Phase 1 범위 매핑, CI 통과, 미구현/제약 기록 |
+| P1-11 | 통합 검증 | domain I01–I12의 Phase 1 범위 매핑, CI 통과, 미구현/제약 기록. [검증 결과](phase1-exit.md) |
 
 Phase 2 이후: LLM extraction/approval automation, 실제 MCP/CLI adapters, context assembly, full handoff workflows. Phase 1의 handoff는 저장/전이 primitive이며 두 실제 agent 연동 완료를 뜻하지 않는다.
 
@@ -25,4 +25,4 @@ P1-08은 DB snapshot과 파일 manifest를 함께 검증한다. v7 복구에는 
 
 P1-09는 scoped API와 manual package에서 공통 명령 경계, 현재 Grant 및 versioned payload 검사를 사용한다. 전체 운영자 백업이나 원본 파일 경로는 API/MCP package에 노출하지 않는다.
 
-P1-10은 `GET /v2/taxonomy`와 범위가 제한된 Project/Knowledge/Task/Checkpoint/Artifact 조회를 Inspector의 데이터 계약으로 사용할 수 있다. 여섯 View UI와 semantic zoom은 별도 구현한다.
+P1-10은 `GET /v2/taxonomy`와 범위가 제한된 Project/Knowledge/Task/Checkpoint/Artifact 조회를 Inspector의 데이터 계약으로 사용할 수 있다. 여섯 View와 semantic zoom을 동일 출처 Explorer에서 제공한다.

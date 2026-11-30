@@ -44,3 +44,7 @@ Phase 1에 최소 type registry/schema version/migration ledger와 Architecture 
 
 ## Phase 0 종료 결정 (최신 상태)
 설계 종료, Phase 1 진입. 이전 표의 미확정/미완료 항목은 역사적 상태이며 [종료 기록](phase0-exit.md)을 현재 기준으로 사용한다. Python 백엔드 확정(ADR-0004), Concept Evolution 계약 추가. 실제 직접 MCP/전환/UI 검증은 Phase 1~3 작업에 이관. 구현 순서는 [Phase 1 백로그](phase1-backlog.md)를 따른다.
+
+## Phase 1 검증 및 Phase 2 진입
+
+[Phase 1 종료 검증](phase1-exit.md)에 판정, 불변식 매트릭스 및 Phase 2 의존성 순서를 기록한다. 출처 철회 가시성과 현재 근거 판정을 먼저 다루고 승인 경계를 확정한 뒤 추출 기능을 연결한다. Phase 2 구현은 별도 지시를 따른다.
