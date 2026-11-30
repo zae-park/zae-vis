@@ -207,7 +207,7 @@ class SQLiteEvidenceRepository:
             for locator, digest, event_id, source_version_id in sources
         ))
 
-    def validate_source(self, source: SourceRef, consumer_scope: Scope) -> None:
+    def validate_source(self, source: SourceRef, consumer_scope: Scope) -> Scope:
         with self._reader() as connection:
             check_scope_parent(connection, consumer_scope)
-            resolve_source_scope(connection, source, consumer_scope)
+            return resolve_source_scope(connection, source, consumer_scope)

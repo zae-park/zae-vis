@@ -31,7 +31,7 @@ Event의 재처리 키는 `(workspace_id, source_instance, external_id)`이며 �
 4. DB 실패나 프로세스 중단으로 남은 최종 파일은 즉시 삭제하지 않는다. DB를 재조회해 replay나 다른 레코드가 참조하는지 확인한다. 정리 작업은 쓰기 작업과 조율하고 유예기간을 지난 미참조 객체만 삭제한다. 미확정 commit은 재시도 전에 DB에서 확인한다.
 5. 스냅샷의 DB 참조와 파일 manifest를 함께 백업하고, 복구 시 파일 hash를 다시 확인한다. 변경 가능한 외부 URL은 참조 내역으로 관리하며 보존이 필요한 경우 별도 스냅샷을 만든다.
 
-파일 writer, orphan 정리 도구, DB와 파일을 묶는 백업은 후속 작업이며 여기서는 구현하지 않는다.
+P1-08에서 파일 writer와 DB·파일 스냅샷을 구현했다. orphan 정리 도구는 후속 범위다.
 
 ### Event replay, correction, redaction, purge
 
@@ -39,3 +39,21 @@ Event의 재처리 키는 `(workspace_id, source_instance, external_id)`이며 �
 - Correction은 새 Event 또는 지식 revision에 정정 근거와 기존 기록 참조를 남긴다.
 - Redaction은 접근 가능한 표현에서 민감 정보를 가리는 정책이다. 허가된 파생 표현과 원본의 접근 권한을 별도로 관리한다.
 - Purge는 승인된 개인정보 삭제 절차로 처리한다. 원본, locator, 후보, revision, 파생 조회, 관리 파일과 백업의 참조 범위를 먼저 계산한다. 일반 쓰기 연결에는 불변성 예외를 제공하지 않는다. 향후 유지보수 경로에서 쓰기를 중지하고 보존 대상만 별도 v2 DB로 재구성한 뒤 참조와 무결성을 검증하고 전환할 수 있다. 보존 기간에 따라 제거 가능한 백업과 파일을 정리하고 미삭제 사본을 기록한다. 이 절차와 참조 전파 정책은 별도 설계 및 테스트가 필요하다.
+
+## P1-08 로컬 운영과 지원 형식
+
+백업은 v7 SQLite 정본과 snapshot이 참조하는 관리 객체를 staging에서 검증한다. `manifest.json`이 마지막으로 공개되며, 복구는 검증된 새 디렉터리만 만든다. 현재 코드가 등록한 v7 schema와 ledger를 요구한다. `references_only`는 외부·미확인 참조가 남아 있음을 뜻하며, 관리 파일 누락은 별도 오류다. 전체 DB에는 이력, 감사 및 전달 상태가 포함되므로 별도 보호된 로컬 디렉터리와 최소 권한 ACL을 사용한다. POSIX의 새 백업 및 복구 디렉터리는 소유자 전용으로 생성한다. 보관 기간과 폐기는 운영자 책임이다. 백업 암호화, 서명, 자동 업로드와 원격 저장은 제공하지 않는다. Purge 후 기존 백업 사본에 남을 수 있는 자료를 별도로 식별하고 보관 정책에 따라 폐기해야 한다.
+
+Import는 기존 `server/src/worklog.ts`와 `kit/templates/worklog/README.md`의 구조를 사용한다.
+
+| 경로 | 지원 |
+|---|---|
+| `sources/<name>/YYYY-MM-DD.md` | UTF-8 Markdown |
+| `inbox/`, `processed/`의 `transcripts`, `claude-sessions` | UTF-8 Markdown 및 TXT |
+| `inbox/audio`, `processed/audio` | WAV, MP3, M4A, FLAC, Ogg의 확장자와 최소 헤더 확인. 디코딩·전사는 후속 범위 |
+| `log/YYYY-MM.md`, `summaries/YYYY-MM.md`, `projects/<slug>.md` | UTF-8 Markdown 원본. Log 날짜·링크 및 일부 src 표식 진단 |
+| 템플릿·설정·인덱스·임의 외부 경로·실행 파일 | 가져오기 제외 |
+
+텍스트 파일은 8 MiB, 오디오는 128 MiB까지 검사한다. 일부 자격 증명 패턴을 감지하면 해당 파일을 제외한다. 일반 개인정보 자동 식별이나 가림을 보장하지 않으므로 사용자가 대상 파일을 검토하고 선택한다. 날짜별 source 및 일부 transcript 표식의 존재를 확인하지만 Git commit 단축 hash와 복잡한 표식은 미해결로 보고한다. 손상된 Log 줄은 보고하며 사용자가 선택하면 파일 전체를 원본으로 보존할 수 있다. 운영자의 명시적인 대상 scope로 저장하고 과거 Project 링크의 의미 매핑은 보류한다. 명확한 텍스트 문서만 Dry Run에서 reference proposal 후보로 표시한다. 자동 Knowledge Proposal, Task 또는 Project 상태는 생성하지 않는다. Event 발생 시각을 원본에서 확정하지 못하므로 기록 시각을 사용하며 파일명과 원문은 보존한다.
+
+[ADR-0008](adr/0008-backup-restore-import.md)에 실패 처리, orphan 보존, 격리 복구와 Restore Epoch의 후속 계약을 기록했다.

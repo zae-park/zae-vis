@@ -119,3 +119,11 @@
 - Linux Python 3.12 및 3.13에서 locked Ruff, Pyright Strict, pytest 56건씩 통과. 합성 v6 DB에서 기준 checksum·기존 Event/Task/Checkpoint를 보존했다. 두 스레드와 독립 연결로 Event 명령·Handoff 명령·Outbox claim 경합을 각각 실행했다. Knowledge/Handoff 정본 변경 뒤 Audit/Outbox 실패를 주입해 전체 롤백을 확인했다. 재연결을 통한 응답 손실 복구, Grant 회수 후 비공개 처리, 불변성, 민감 본문 제외도 검증했다.
 - 기존 저수준 Repository는 내부 fixture와 유지보수에 사용할 수 있으며 명령 이력을 생성하지 않는다. HTTP/MCP 어댑터, 실제 인증과 DB Grant 스키마, 실패 Audit/보존 운영, 외부 Outbox 소비자, Concept Evolution 실행, 만료 Lease 회수는 후속 범위다. 과거 Valid Time 조회는 역사적 출처를 반환하며 출처 철회의 현재 유효성 투영은 후속 정책으로 둔다.
 - 다음 P1-08은 기존 SQLite snapshot과 v7 정본·이력·전달 상태를 포함하는 파일 manifest 복구를 검증할 수 있다. Import dry run과 실제 importer는 이번 단계에서 구현하지 않았다. 최신 원격 CI는 push 후 확인한다.
+
+## P1-08 Backup / Restore / Legacy Import (2026-11-30)
+
+- 기준 `b21f955`의 [Python v2 CI](https://github.com/zae-park/zae-vis/actions/runs/46327302015)와 [레거시 CI](https://github.com/zae-park/zae-vis/actions/runs/46327302012) 성공은 사용자 확인. P1-07 통과. 기존 v1–v7 SQL·checksum을 보존하고 마이그레이션을 추가하지 않았다.
+- SQLite Backup API로 v7 전체 정본·불변 이력·Receipt/Audit/Outbox/Delivery를 스냅샷에 포함한다. Manifest v1에 schema/ledger·DB/파일 상대 경로·크기·SHA-256·외부/미확인 상태를 기록한다. 격리 복구 디렉터리에서 런타임 명령과 Outbox 초기화를 차단한다. [ADR-0008](adr/0008-backup-restore-import.md).
+- 선택적 Dry Run은 Sources, Inbox, Processed, 월별 Log, Projects, Summaries 및 지원 오디오 원본을 진단한다. Apply는 사용자 Grant 및 Plan Hash, 원본 digest를 검증한 뒤 파일별 공통 명령으로 Event/Artifact를 보존한다. 두 스레드의 동시 Apply, 순차 replay, 변경된 identity 충돌, 오래된 계획 거절, 파일/DB 장애 후 같은 키 재개를 검증했다. 원본·정본의 Dry Run 비변경성을 확인했다. Knowledge나 Task 상태는 자동 생성하지 않는다. Artifact provenance는 실제 원본 scope의 READ Grant를 검증한다.
+- Linux Python 3.12.14와 3.13.5에서 locked Ruff, Pyright Strict, pytest 각 81건 통과. 합성 v7 백업의 기존 데이터 및 ACK/미확인 상태 보존, WAL writer와 동시 스냅샷, 손상·누락·경로 이탈·symlink 거절, 파일 공개 및 DB 실패 주입과 원본 보존을 검증했다. 이 커밋의 원격 CI는 push 후 확인한다.
+- 미구현 범위는 복구 활성화 및 Restore Epoch 적용, 암호화·서명·원격 백업, orphan 자동 정리, 의미 매핑과 실제 사용자 데이터 이전이다. P1-09는 공통 명령과 scope 검증을 재사용해 API / Manual Package를 구현할 수 있다. 전체 운영자 백업은 API 또는 MCP에 노출하지 않는다.

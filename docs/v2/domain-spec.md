@@ -139,3 +139,7 @@ Semantic Fact의 정체성은 정확한 scope, subject, predicate 및 정규화�
 ## P1-07 Command Receipt, Audit, Outbox
 
 타입이 있는 명령의 정본 변경과 Receipt·Audit·Outbox를 단일 SQLite 트랜잭션에 기록한다. Receipt는 재응답할 ID와 revision을 보관하고, Audit는 Actor·Scope·Operation·결과와 시각을 기록하며, Outbox는 안정적인 Event ID, schema version, aggregate와 필요한 결과 참조를 소비자에게 전달한다. 세 부수 기록에는 원본 또는 본문을 포함하지 않는다. 전달 시도와 임대는 변경 가능한 별도 상태다. 기존 Event provider replay는 새 키로 재호출할 때 확정 결과를 기록하되 새 도메인 이벤트를 생성하지 않는다. [ADR-0007](adr/0007-command-transaction.md).
+
+## P1-08 Snapshot과 Import 원본 경계
+
+관리 파일 참조는 digest로 해석하고 snapshot에 조회된 관리 객체만 백업한다. 외부 참조의 의미 및 가용성은 별도 상태로 표현한다. 복구는 운영 전환과 분리하며 회귀한 revision, lease, receipt, delivery 상태를 과거 시점 그대로 검증한다. 선택적 legacy import는 원본 Event 및 Artifact로 보존하고 공통 명령의 파일별 트랜잭션과 두 계층의 중복 방지(요청 키, stable 원본 identity)를 사용한다. Markdown의 프로젝트 링크와 src는 자동 승인 및 Task 계산의 근거로 사용하지 않는다. Artifact Version의 provenance 작성에는 실제 원본 scope의 READ Grant가 필요하다. [ADR-0008](adr/0008-backup-restore-import.md).

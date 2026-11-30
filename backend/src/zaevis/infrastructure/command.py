@@ -21,8 +21,13 @@ from zaevis.domain.command import (
 from zaevis.domain.core import Action, Actor, Grant, Scope, authorize, new_id
 from zaevis.domain.knowledge import utc
 from zaevis.domain.registry import Registry
-from zaevis.infrastructure.evidence import SQLiteEvidenceRepository, optional_uuid
+from zaevis.infrastructure.evidence import (
+    SQLiteEvidenceRepository,
+    check_scope_parent,
+    optional_uuid,
+)
 from zaevis.infrastructure.knowledge import SQLiteKnowledgeRepository
+from zaevis.infrastructure.settings import require_runtime_directory
 from zaevis.infrastructure.sqlite import transaction
 from zaevis.infrastructure.work import SQLiteWorkRepository
 from zaevis.infrastructure.workspace import SQLiteWorkspaceRepository
@@ -49,7 +54,10 @@ def _scope_key(scope: Scope) -> tuple[str, str, str]:
 
 def _permit(access: WorkAccess, scope: Scope, operation: Operation) -> None:
     action = Action.WRITE
-    if operation == Operation.PROJECT_CREATE:
+    if operation == Operation.LEGACY_IMPORT:
+        authorize(access.principal, access.grants, Action.READ, scope, access.now)
+        action = Action.IMPORT_LEGACY
+    elif operation == Operation.PROJECT_CREATE:
         scope = Scope(scope.workspace_id)
     elif operation == Operation.TASK_CREATE:
         scope = Scope(scope.workspace_id, scope.project_id)
@@ -108,9 +116,35 @@ def _record(connection: sqlite3.Connection, receipt: Receipt) -> None:
 class SQLiteCommandExecutor:
     def __init__(self, path: Path, registry: Registry, grants: GrantLoader, *, clock: Clock = _now) -> None:
         self._path = path.resolve()
+        require_runtime_directory(self._path.parent)
         self._registry = registry
         self._grants = grants
         self._clock = clock
+
+    @property
+    def database_path(self) -> Path:
+        return self._path
+
+    def _session(self, connection: sqlite3.Connection, access: WorkAccess) -> CommandSession:
+        return CommandSession(
+            access,
+            SQLiteEvidenceRepository(self._path, connection=connection),
+            SQLiteKnowledgeRepository(self._path, self._registry, connection=connection),
+            SQLiteWorkRepository(self._path, connection=connection),
+            SQLiteWorkspaceRepository(self._path, connection=connection),
+        )
+
+    def inspect_import[T](
+        self, actor: Actor, scope: Scope, inspect: Callable[[CommandSession], T],
+    ) -> T:
+        url = f"{self._path.as_uri()}?mode=ro"
+        with closing(sqlite3.connect(url, uri=True, autocommit=False)) as connection:
+            access = WorkAccess(actor, self._grants(connection, actor), utc(self._clock()))
+            _permit(access, scope, Operation.LEGACY_IMPORT)
+            if scope.task_id is not None:
+                raise ValueError("legacy import requires workspace or project scope")
+            check_scope_parent(connection, scope)
+            return inspect(self._session(connection, access))
 
     def execute(self, actor: Actor, envelope: CommandEnvelope, mutation: Mutation) -> Receipt:
         with transaction(self._path) as connection:
@@ -121,13 +155,7 @@ class SQLiteCommandExecutor:
                 if prior.envelope.request_hash != envelope.request_hash:
                     raise IdempotencyConflict("request key already used with different content")
                 return prior
-            result = mutation(CommandSession(
-                access,
-                SQLiteEvidenceRepository(self._path, connection=connection),
-                SQLiteKnowledgeRepository(self._path, self._registry, connection=connection),
-                SQLiteWorkRepository(self._path, connection=connection),
-                SQLiteWorkspaceRepository(self._path, connection=connection),
-            ))
+            result = mutation(self._session(connection, access))
             receipt = Receipt(new_id(), actor.id, envelope, result, access.now)
             _record(connection, receipt)
         return receipt
@@ -152,6 +180,7 @@ def _event(row: _EventRow) -> OutboxEvent:
 class SQLiteOutbox:
     def __init__(self, path: Path, *, clock: Clock = _now) -> None:
         self._path = path.resolve()
+        require_runtime_directory(self._path.parent)
         self._clock = clock
 
     def claim(self, limit: int, lease: timedelta) -> tuple[Delivery, ...]:
