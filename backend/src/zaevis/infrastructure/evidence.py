@@ -1,7 +1,8 @@
 """SQLite implementation of the scoped evidence repository."""
 
 import sqlite3
-from contextlib import closing
+from collections.abc import Generator
+from contextlib import closing, contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import cast
@@ -9,7 +10,7 @@ from uuid import UUID
 
 from zaevis.domain.core import Scope
 from zaevis.domain.evidence import Artifact, ArtifactVersion, Event, SourceRef
-from zaevis.infrastructure.sqlite import transaction
+from zaevis.infrastructure.sqlite import write_transaction
 from zaevis.ports.evidence import EventConflict
 
 type _EventRow = tuple[str, str, str | None, str, str, str, str, str, str, str, str | None]
@@ -99,15 +100,21 @@ def resolve_source_scope(
 
 
 class SQLiteEvidenceRepository:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, connection: sqlite3.Connection | None = None) -> None:
         self._path = path.resolve()
+        self._connection = connection
 
-    def _reader(self) -> sqlite3.Connection:
-        return sqlite3.connect(f"{self._path.as_uri()}?mode=ro", uri=True)
+    @contextmanager
+    def _reader(self) -> Generator[sqlite3.Connection]:
+        if self._connection is not None:
+            yield self._connection
+        else:
+            with closing(sqlite3.connect(f"{self._path.as_uri()}?mode=ro", uri=True)) as connection:
+                yield connection
 
     def ingest_event(self, event: Event) -> Event:
         workspace, project = scope_values(event.scope)
-        with transaction(self._path) as connection:
+        with write_transaction(self._path, self._connection) as connection:
             check_scope_parent(connection, event.scope)
             row = cast(_EventRow | None, connection.execute(f"""
                 SELECT {_EVENT_FIELDS} FROM event
@@ -130,7 +137,7 @@ class SQLiteEvidenceRepository:
         return event
 
     def get_event(self, event_id: UUID, consumer_scope: Scope) -> Event | None:
-        with closing(self._reader()) as connection:
+        with self._reader() as connection:
             check_scope_parent(connection, consumer_scope)
             row = cast(_EventRow | None, connection.execute(
                 f"SELECT {_EVENT_FIELDS} FROM event WHERE id = ?", (str(event_id),)
@@ -142,14 +149,14 @@ class SQLiteEvidenceRepository:
 
     def create_artifact(self, artifact: Artifact) -> None:
         workspace, project = scope_values(artifact.scope)
-        with transaction(self._path) as connection:
+        with write_transaction(self._path, self._connection) as connection:
             check_scope_parent(connection, artifact.scope)
             connection.execute(
                 "INSERT INTO artifact VALUES (?, ?, ?)", (str(artifact.id), workspace, project)
             )
 
     def get_artifact(self, artifact_id: UUID, consumer_scope: Scope) -> Artifact | None:
-        with closing(self._reader()) as connection:
+        with self._reader() as connection:
             check_scope_parent(connection, consumer_scope)
             scope = _artifact_scope(connection, artifact_id)
         if scope is None or not scope.contains(consumer_scope):
@@ -157,7 +164,7 @@ class SQLiteEvidenceRepository:
         return Artifact(artifact_id, scope)
 
     def append_version(self, version: ArtifactVersion, scope: Scope) -> None:
-        with transaction(self._path) as connection:
+        with write_transaction(self._path, self._connection) as connection:
             check_scope_parent(connection, scope)
             owner = _artifact_scope(connection, version.artifact_id)
             if owner is None:
@@ -180,7 +187,7 @@ class SQLiteEvidenceRepository:
             ))
 
     def get_version(self, version_id: UUID, consumer_scope: Scope) -> ArtifactVersion | None:
-        with closing(self._reader()) as connection:
+        with self._reader() as connection:
             check_scope_parent(connection, consumer_scope)
             row = cast(tuple[str, str, str, str, str, str | None] | None, connection.execute("""
                 SELECT v.artifact_id, v.digest, v.media_type, v.storage_ref,
@@ -201,6 +208,6 @@ class SQLiteEvidenceRepository:
         ))
 
     def validate_source(self, source: SourceRef, consumer_scope: Scope) -> None:
-        with closing(self._reader()) as connection:
+        with self._reader() as connection:
             check_scope_parent(connection, consumer_scope)
             resolve_source_scope(connection, source, consumer_scope)

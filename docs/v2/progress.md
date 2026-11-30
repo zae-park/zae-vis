@@ -110,3 +110,12 @@
 - Project State, 현재 Task 포인터와 불변 Revision, 실제 Revision을 가리키는 Checkpoint, Lease/Fencing, Handoff의 저장 계약을 추가했다. Task Scope는 복합 부모 키로 검증한다. 기존 Evidence/Knowledge를 Task에서 상위 scope 참조 및 읽기에 사용할 수 있다. Task 자체 scope에서의 Evidence/Knowledge 쓰기는 미구현이다. 새 인계 상태와 owner·lease·revision·fence·checkpoint는 한 트랜잭션에서 커밋된다. [ADR-0006](adr/0006-task-revision-handoff.md).
 - Linux Python 3.12.14 및 3.13.5에서 locked Ruff, Pyright Strict, pytest 각 46건 통과. 합성 DB만 사용했다. 순차 재수락과 별개로 Barrier로 시작을 맞춘 두 스레드·두 SQLite 연결에서 동일 Offer 재수락과 서로 다른 Offer의 수락 경쟁을 검증했다. 인계 상태 쓰기 직전 강제 실패에서 Task/Revision/Checkpoint/Offer 전체 롤백도 검증했다.
 - 만료 후 명시적 재획득, 실사용 인증·DB Grant 연동, 실제 에이전트 연결·MCP·Context 조립·Git 공간 이전은 미구현이다. 다음은 P1-07 공통 Command Receipt / Audit / Outbox이며 이번 커밋의 원격 CI는 push 후 별도 확인한다.
+
+## P1-07 Command Receipt / Audit / Outbox (2026-11-30)
+
+- 기준 `514eec4`의 [Python v2 CI](https://github.com/zae-park/zae-vis/actions/runs/46293005986)와 [레거시 CI](https://github.com/zae-park/zae-vis/actions/runs/46293006016) 성공은 사용자 확인. P1-06 통과. v1–v6 SQL과 6개 기존 checksum을 보존하고 `sqlite3` 단일 원장에 v7을 추가했다.
+- 공통 Application 경계에 Workspace 생성/이름 변경, Event ingest, Artifact 생성/버전 추가, Knowledge Proposal 제출/검토/철회, Project 및 Task 생성/변경, Checkpoint, Handoff 생성/수락/종료를 연결했다. 바인딩한 Repository는 같은 연결을 사용하며 현재 Grant와 시각은 writer 잠금 이후 평가한다. 범위별 요청 hash로 순차·동시 retry를 복구한다.
+- 성공 Receipt·Audit·Outbox는 정본과 함께 기록한다. 승인의 명시적 거절/충돌 등 확정 결과와 롤백 예외를 구분한다. 감사·이벤트 본문은 append-only 메타데이터로 보존한다. 로컬 Outbox claim/lease/ACK/retry는 별도 전달 상태와 토큰을 사용한다. Handoff는 새 키로 이미 수락된 Offer를 재수락하면 거절한다. [ADR-0007](adr/0007-command-transaction.md).
+- Linux Python 3.12 및 3.13에서 locked Ruff, Pyright Strict, pytest 56건씩 통과. 합성 v6 DB에서 기준 checksum·기존 Event/Task/Checkpoint를 보존했다. 두 스레드와 독립 연결로 Event 명령·Handoff 명령·Outbox claim 경합을 각각 실행했다. Knowledge/Handoff 정본 변경 뒤 Audit/Outbox 실패를 주입해 전체 롤백을 확인했다. 재연결을 통한 응답 손실 복구, Grant 회수 후 비공개 처리, 불변성, 민감 본문 제외도 검증했다.
+- 기존 저수준 Repository는 내부 fixture와 유지보수에 사용할 수 있으며 명령 이력을 생성하지 않는다. HTTP/MCP 어댑터, 실제 인증과 DB Grant 스키마, 실패 Audit/보존 운영, 외부 Outbox 소비자, Concept Evolution 실행, 만료 Lease 회수는 후속 범위다. 과거 Valid Time 조회는 역사적 출처를 반환하며 출처 철회의 현재 유효성 투영은 후속 정책으로 둔다.
+- 다음 P1-08은 기존 SQLite snapshot과 v7 정본·이력·전달 상태를 포함하는 파일 manifest 복구를 검증할 수 있다. Import dry run과 실제 importer는 이번 단계에서 구현하지 않았다. 최신 원격 CI는 push 후 확인한다.

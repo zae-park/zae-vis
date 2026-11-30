@@ -2,7 +2,8 @@
 
 import json
 import sqlite3
-from contextlib import closing
+from collections.abc import Generator
+from contextlib import closing, contextmanager
 from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -30,7 +31,7 @@ from zaevis.infrastructure.evidence import (
     resolve_artifact_version_scope,
     stored_scope,
 )
-from zaevis.infrastructure.sqlite import transaction
+from zaevis.infrastructure.sqlite import write_transaction
 from zaevis.infrastructure.work_codec import (
     decode_decisions,
     dump_details,
@@ -208,19 +209,25 @@ def _close(
 
 
 class SQLiteWorkRepository:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, connection: sqlite3.Connection | None = None) -> None:
         self._path = path.resolve()
+        self._connection = connection
 
-    def _reader(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(f"{self._path.as_uri()}?mode=ro", uri=True, autocommit=False)
-        return connection
+    @contextmanager
+    def _reader(self) -> Generator[sqlite3.Connection]:
+        if self._connection is not None:
+            yield self._connection
+        else:
+            uri = f"{self._path.as_uri()}?mode=ro"
+            with closing(sqlite3.connect(uri, uri=True, autocommit=False)) as connection:
+                yield connection
 
     def create_project(self, state: ProjectState, access: WorkAccess) -> ProjectState:
         _permit(access, Scope(state.scope.workspace_id))
         if state.revision != 1 or state.status != ProjectStatus.ACTIVE:
             raise ValueError("new project must be active at revision one")
         ids = _project_ids(state.scope)
-        with transaction(self._path) as connection:
+        with write_transaction(self._path, self._connection) as connection:
             _validate_decisions(connection, state.scope, state.decisions, access)
             if connection.execute("""
                 SELECT 1 FROM project WHERE workspace_id = ? AND id = ?
@@ -234,7 +241,7 @@ class SQLiteWorkRepository:
 
     def update_project(self, state: ProjectState, access: WorkAccess) -> ProjectState:
         _permit(access, state.scope)
-        with transaction(self._path) as connection:
+        with write_transaction(self._path, self._connection) as connection:
             _validate_decisions(connection, state.scope, state.decisions, access)
             changed = connection.execute("""
                 UPDATE project_state SET objective = ?, status = ?, revision = revision + 1, decisions = ?
@@ -246,7 +253,7 @@ class SQLiteWorkRepository:
         return replace(state, revision=state.revision + 1)
 
     def get_project(self, scope: Scope) -> ProjectState | None:
-        with closing(self._reader()) as connection:
+        with self._reader() as connection:
             return _project(connection, scope)
 
     def create_task(self, scope: Scope, details: TaskDetails, access: WorkAccess) -> TaskState:
@@ -254,7 +261,7 @@ class SQLiteWorkRepository:
         parent = Scope(scope.workspace_id, scope.project_id)
         _permit(access, parent)
         task = TaskState(scope, details)
-        with transaction(self._path) as connection:
+        with write_transaction(self._path, self._connection) as connection:
             project = _project(connection, parent)
             if project is None or project.status != ProjectStatus.ACTIVE:
                 raise ValueError("task requires active project")
@@ -267,7 +274,7 @@ class SQLiteWorkRepository:
 
     def change_task(self, scope: Scope, change: TaskChange, access: WorkAccess) -> TaskState:
         _permit(access, scope)
-        with transaction(self._path) as connection:
+        with write_transaction(self._path, self._connection) as connection:
             task = _required_task(connection, scope)
             task.require_current(change.revision)
             updated = advance(task, change.status, change.details, access.principal.id, access.now,
@@ -279,7 +286,7 @@ class SQLiteWorkRepository:
     def get_task(self, scope: Scope, revision: int | None = None) -> TaskState | None:
         if revision is not None:
             require_revision(revision)
-        with closing(self._reader()) as connection:
+        with self._reader() as connection:
             return _task(connection, scope, revision)
 
     def checkpoint(
@@ -287,7 +294,7 @@ class SQLiteWorkRepository:
     ) -> Checkpoint:
         require_revision(revision)
         _permit(access, scope)
-        with transaction(self._path) as connection:
+        with write_transaction(self._path, self._connection) as connection:
             current = _required_task(connection, scope)
             current.require_owner(access.principal.id, fence, access.now)
             snapshot = _task(connection, scope, revision)
@@ -296,7 +303,7 @@ class SQLiteWorkRepository:
             return _write_checkpoint(connection, snapshot, notes, access)
 
     def get_checkpoint(self, scope: Scope, checkpoint_id: UUID) -> Checkpoint | None:
-        with closing(self._reader()) as connection:
+        with self._reader() as connection:
             return _checkpoint(connection, scope, checkpoint_id)
 
     def offer(
@@ -307,7 +314,7 @@ class SQLiteWorkRepository:
         expires_at = utc(expires_at)
         if target.workspace_id != scope.workspace_id or target.id == access.principal.id:
             raise PermissionError("handoff target must be a different workspace principal")
-        with transaction(self._path) as connection:
+        with write_transaction(self._path, self._connection) as connection:
             task = _required_task(connection, scope)
             task.require_current(revision)
             task.require_owner(access.principal.id, fence, access.now)
@@ -328,15 +335,18 @@ class SQLiteWorkRepository:
         return offer
 
     def accept(
-        self, scope: Scope, offer_id: UUID, duration: timedelta, access: WorkAccess,
+        self, scope: Scope, offer_id: UUID, duration: timedelta, access: WorkAccess, *,
+        replay_accepted: bool = True,
     ) -> Handoff:
         _permit(access, scope)
-        with transaction(self._path) as connection:
+        with write_transaction(self._path, self._connection) as connection:
             offer = _require_offer(connection, scope, offer_id)
             if offer.target_id != access.principal.id:
                 raise PermissionError("handoff target required")
             if offer.status == HandoffStatus.ACCEPTED:
-                return offer
+                if replay_accepted:
+                    return offer
+                raise ValueError("handoff already accepted")
             if offer.status != HandoffStatus.OFFERED:
                 raise ValueError("handoff is no longer offered")
             if utc(access.now) >= offer.expires_at:
@@ -357,7 +367,7 @@ class SQLiteWorkRepository:
         self, scope: Scope, offer_id: UUID, outcome: HandoffStatus, access: WorkAccess,
     ) -> Handoff:
         _permit(access, scope)
-        with transaction(self._path) as connection:
+        with write_transaction(self._path, self._connection) as connection:
             offer = _require_offer(connection, scope, offer_id)
             roles = {
                 HandoffStatus.REJECTED: (offer.target_id,),
@@ -374,5 +384,5 @@ class SQLiteWorkRepository:
             return _close(connection, offer, HandoffStatus.EXPIRED if expired else outcome)
 
     def get_handoff(self, scope: Scope, offer_id: UUID) -> Handoff | None:
-        with closing(self._reader()) as connection:
+        with self._reader() as connection:
             return _handoff(connection, scope, offer_id)

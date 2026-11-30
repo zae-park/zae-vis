@@ -27,3 +27,11 @@ Phase 0 초안. HTTP 경로와 MCP tool 이름은 구현 시 versioned contract�
 
 ## Concept Evolution 계약 후보
 GET /v2/evolution/proposals, POST /v2/evolution/proposals, GET /v2/evolution/proposals/:id/impact, POST /v2/evolution/proposals/:id/decision, GET /v2/evolution/runs/:id. 제안/조회와 사용자 승인 권한 분리; decision은 expected_registry_revision 및 plan_hash 필수; stale이면 409 및 재검토. 에이전트에 approval 권한을 기본 부여하지 않는다. 상세는 concept-evolution.md.
+
+## P1-07 명령 구현 계약
+
+모든 외부 어댑터는 `CommandService`를 호출하도록 구성한다. 현재 HTTP 및 MCP 명령 라우팅은 후속 범위다. 동일 Actor·Scope·Operation·불투명 request key에 대해 서버가 타입이 있는 요청의 결정론적 JSON을 SHA-256으로 해시한다. 키 순서를 정규화하고 요청의 Revision, Fence, 참조 ID, Lease Duration, 옵션을 포함한다. 처리 시각, Grant, 서버 생성 Event ID는 요청 해시에 포함하지 않는다. ISO UTC 시각 및 정수 마이크로초 duration을 사용한다. 다른 내용으로 키를 재사용하면 `IDEMPOTENCY_CONFLICT`에 대응한다.
+
+Receipt는 커밋된 결과의 참조이며 실패 예외는 Receipt를 만들지 않는다. 실처리와 replay 모두 잠금 획득 후 현재 Grant를 검사한다. Receipt만 조회할 때도 현재 권한을 먼저 평가하며 부재와 과거 실행 여부는 권한 없는 호출자에게 구분되지 않는다.
+
+Handoff 수락에서 동일 키·동일 요청은 기존 Receipt를 반환한다. 같은 키에 다른 기간을 보내면 idempotency conflict다. 새 키에 이미 수락된 Offer를 제출하면 도메인 terminal conflict로 거절한다. 소비자는 Outbox의 Event ID로 중복을 처리한다. 전달 claim과 ACK는 내부 로컬 worker 계약이다. [ADR-0007](adr/0007-command-transaction.md).

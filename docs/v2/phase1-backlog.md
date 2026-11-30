@@ -10,7 +10,7 @@
 | P1-04 | event/source/artifact | replay, changed hash, immutable version 및 scope 참조 |
 | P1-05 | knowledge asset/revision/proposal primitives | revision, source validity, typed payload, conflict, old schema read |
 | P1-06 | project/task/checkpoint/handoff primitives | state transition, CAS, fence, ownership, immutable checkpoint |
-| P1-07 | command receipt/audit/outbox | 동일 command replay, atomic rollback, no secret payload |
+| P1-07 | command receipt/audit/outbox | 주요 쓰기 경로의 공통 트랜잭션, 순차·동시 replay, 권한 재검증, atomic rollback, 메타데이터 감사, 로컬 outbox claim/ACK |
 | P1-08 | backup 및 선택적 import | synthetic legacy fixtures, dry run, source unchanged, repeat import, restore |
 | P1-09 | 최소 read/write API + manual package | 동일 service 계약, scope denial, version validation, package round-trip |
 | P1-10 | Architecture UI MVP | taxonomy 카드, semantic zoom 4단계, 모드, inspector, breadcrumb, 모바일/키보드 접근 |
@@ -20,3 +20,5 @@ Phase 2 이후: LLM extraction/approval automation, 실제 MCP/CLI adapters, con
 
 ## Phase 0 종료 및 진입
 [종료 기록](phase0-exit.md), [Python ADR](adr/0004-python-backend.md). Phase 1 시작 가능. 합성 import/package 기본 실험 통과; production contract/legacy fixture/UI 검증은 위 작업에서 수행. 실제 ChatGPT MCP는 Phase 3에서 연결 환경 확보 시 검증. Phase 2에는 수동 Evolution Center 및 승인/적용, Phase 6 자동 탐지 추가.
+
+P1-08은 DB snapshot과 파일 manifest를 함께 검증한다. v7 복구에는 Receipt, Audit, Outbox 및 전달 상태를 포함하며, 미확인 Outbox는 재전달될 수 있다. Import 명령은 공통 실행 경계와 idempotency 계약을 사용한다.

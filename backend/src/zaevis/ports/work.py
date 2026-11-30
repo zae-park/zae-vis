@@ -50,7 +50,8 @@ class WorkRepository(Protocol):
         target: Actor, expires_at: datetime, access: WorkAccess,
     ) -> Handoff: ...
     def accept(
-        self, scope: Scope, offer_id: UUID, duration: timedelta, access: WorkAccess,
+        self, scope: Scope, offer_id: UUID, duration: timedelta, access: WorkAccess, *,
+        replay_accepted: bool = True,
     ) -> Handoff: ...
     def close_offer(
         self, scope: Scope, offer_id: UUID, outcome: HandoffStatus, access: WorkAccess,

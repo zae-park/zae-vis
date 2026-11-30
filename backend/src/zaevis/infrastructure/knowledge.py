@@ -48,7 +48,7 @@ from zaevis.infrastructure.evidence import (
     scope_values,
     stored_scope,
 )
-from zaevis.infrastructure.sqlite import transaction
+from zaevis.infrastructure.sqlite import write_transaction
 
 type _ProposalRow = tuple[
     str, str | None, str, str | None, int | None, str, str | None,
@@ -229,12 +229,17 @@ def _semantic_collision(
 
 
 class SQLiteKnowledgeRepository:
-    def __init__(self, path: Path, registry: Registry) -> None:
+    def __init__(self, path: Path, registry: Registry, *, connection: sqlite3.Connection | None = None) -> None:
         self._path = path.resolve()
+        self._connection = connection
         self._registry = registry
 
     @contextmanager
     def _reader(self, scope: Scope) -> Generator[sqlite3.Connection]:
+        if self._connection is not None:
+            check_scope_parent(self._connection, scope)
+            yield self._connection
+            return
         with closing(sqlite3.connect(f"{self._path.as_uri()}?mode=ro", uri=True)) as connection:
             connection.execute("BEGIN")
             check_scope_parent(connection, scope)
@@ -261,7 +266,7 @@ class SQLiteKnowledgeRepository:
         authorize(actor, grants, Action.PROPOSE, proposal.scope, now)
         workspace, project = scope_values(proposal.scope)
         candidate = proposal.candidate
-        with transaction(self._path) as connection:
+        with write_transaction(self._path, self._connection) as connection:
             check_scope_parent(connection, proposal.scope)
             if proposal.target_id is not None:
                 target = _asset(connection, proposal.target_id)
@@ -306,13 +311,14 @@ class SQLiteKnowledgeRepository:
         self, proposal_id: UUID, choice: ReviewChoice, actor: Actor,
         grants: tuple[Grant, ...], now: datetime, *,
         evidence_support_confirmed: bool = False, explanation: str | None = None,
+        expected_scope: Scope | None = None,
     ) -> ProposalRecord:
         choice = ReviewChoice(choice)
         now = utc(now)
         review = ReviewMetadata(actor.id, now, evidence_support_confirmed, explanation)
-        with transaction(self._path) as connection:
+        with write_transaction(self._path, self._connection) as connection:
             record = _proposal(connection, proposal_id)
-            if record is None:
+            if record is None or (expected_scope is not None and record.proposal.scope != expected_scope):
                 raise ValueError("unknown proposal")
             proposal = record.proposal
             action = Action.PROPOSE if choice == ReviewChoice.WITHDRAW else Action.APPROVE_KNOWLEDGE

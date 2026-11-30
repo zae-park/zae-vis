@@ -8,6 +8,7 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from zaevis.infrastructure.command_schema import COMMAND_V7
 from zaevis.infrastructure.evidence_schema import EVIDENCE_V3
 from zaevis.infrastructure.knowledge_schema import KNOWLEDGE_V4, KNOWLEDGE_V5
 from zaevis.infrastructure.work_schema import WORK_V6
@@ -43,6 +44,7 @@ MIGRATIONS = (
     Migration(4, KNOWLEDGE_V4),
     Migration(5, KNOWLEDGE_V5),
     Migration(6, WORK_V6),
+    Migration(7, COMMAND_V7),
 )
 
 
@@ -58,6 +60,19 @@ def transaction(path: Path) -> Generator[sqlite3.Connection]:
             if connection.in_transaction:
                 connection.execute("ROLLBACK")
             raise
+
+
+@contextmanager
+def write_transaction(
+    path: Path, connection: sqlite3.Connection | None,
+) -> Generator[sqlite3.Connection]:
+    if connection is None:
+        with transaction(path) as owned:
+            yield owned
+    else:
+        if not connection.in_transaction:
+            raise RuntimeError("bound repository requires an active transaction")
+        yield connection
 
 
 def _migration_authorizer(

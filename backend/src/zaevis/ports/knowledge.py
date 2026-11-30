@@ -23,6 +23,7 @@ class KnowledgeRepository(Protocol):
         self, proposal_id: UUID, choice: ReviewChoice, actor: Actor,
         grants: tuple[Grant, ...], now: datetime, *,
         evidence_support_confirmed: bool = False, explanation: str | None = None,
+        expected_scope: Scope | None = None,
     ) -> ProposalRecord: ...
 
     def get_proposal(self, proposal_id: UUID, scope: Scope) -> ProposalRecord | None: ...

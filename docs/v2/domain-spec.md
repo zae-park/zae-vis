@@ -135,3 +135,7 @@ Semantic Fact의 정체성은 정확한 scope, subject, predicate 및 정규화�
 ## P1-06 작업 상태 저장
 
 [ADR-0006](adr/0006-task-revision-handoff.md)에 Project State, Task Revision, Checkpoint 및 Lease/Fence에 의한 인계 저장 계약을 기록했다. Working Memory는 해당 상태를 읽으며 별도 Knowledge Asset을 생성하지 않는다.
+
+## P1-07 Command Receipt, Audit, Outbox
+
+타입이 있는 명령의 정본 변경과 Receipt·Audit·Outbox를 단일 SQLite 트랜잭션에 기록한다. Receipt는 재응답할 ID와 revision을 보관하고, Audit는 Actor·Scope·Operation·결과와 시각을 기록하며, Outbox는 안정적인 Event ID, schema version, aggregate와 필요한 결과 참조를 소비자에게 전달한다. 세 부수 기록에는 원본 또는 본문을 포함하지 않는다. 전달 시도와 임대는 변경 가능한 별도 상태다. 기존 Event provider replay는 새 키로 재호출할 때 확정 결과를 기록하되 새 도메인 이벤트를 생성하지 않는다. [ADR-0007](adr/0007-command-transaction.md).
