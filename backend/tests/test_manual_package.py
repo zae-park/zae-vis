@@ -187,3 +187,29 @@ def test_package_cannot_export_unreadable_scope_or_provenance(tmp_path: Path) ->
     with pytest.raises(PermissionError):
         source.package.export(limited, project, base / "denied", versions=(version.id,))
     assert not (base / "denied").exists()
+
+
+def test_package_excludes_events_with_redaction_and_direct_source_versions(tmp_path: Path) -> None:
+    base = tmp_path.resolve()
+    source = _system(base / "source")
+    commands = CommandService(source.executor)
+    raw = b"synthetic redaction example"
+    digest = hashlib.sha256(raw).hexdigest()
+    ref = ManagedFiles(source.root).publish(BytesIO(raw), digest)
+    event = commands.ingest_event(source.user, "protected-event", Event(
+        new_id(), source.scope, "synthetic", "redacted", "note", _NOW, _NOW, ref, digest,
+        "review-required",
+    )).result.target_id
+    artifact = Artifact(new_id(), source.scope)
+    commands.create_artifact(source.user, "protected-artifact", artifact)
+    version = ArtifactVersion(new_id(), artifact.id, digest, "text/plain", ref,
+                              (SourceRef("whole", digest, event_id=event),))
+    commands.append_artifact(source.user, "protected-version", source.scope, version)
+    manifest = source.package.export(source.user, source.scope, base / "selected",
+                                     events=(event, source.source_event), versions=(version.id,))
+    assert [entry.id for entry in manifest.events] == [source.source_event]
+    assert not manifest.versions
+    assert {entry.id: entry.reason for entry in manifest.exclusions} == {
+        event: "redaction_unsupported", version.id: "redaction_unsupported",
+    }
+    assert all(file.sha256 != digest for file in manifest.files)

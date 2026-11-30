@@ -86,7 +86,7 @@ class PackageVersion(_Model):
 class PackageExclusion(_Model):
     id: UUID
     kind: Literal["event", "artifact_version"]
-    reason: Literal["unmanaged_content", "unsupported_or_unselected_source"]
+    reason: Literal["unmanaged_content", "unsupported_or_unselected_source", "redaction_unsupported"]
 
 
 class PackageManifest(_Model):
@@ -205,7 +205,9 @@ class ManualPackageService:
                 if item is None or item.scope != scope:
                     raise PermissionError("package resource unavailable")
                 _owned(session, item.scope)
-                if item.payload_ref != MANAGED_PREFIX + item.payload_hash:
+                if item.redaction is not None:
+                    exclusions.append(PackageExclusion(id=id_, kind="event", reason="redaction_unsupported"))
+                elif item.payload_ref != MANAGED_PREFIX + item.payload_hash:
                     exclusions.append(PackageExclusion(id=id_, kind="event", reason="unmanaged_content"))
                 else:
                     selected_events.append(PackageEvent(id=id_, event_kind=item.event_kind,
@@ -219,9 +221,17 @@ class ManualPackageService:
                 if owner is None or owner.scope != scope:
                     raise PermissionError("package resource unavailable")
                 _owned(session, owner.scope)
+                protected = False
                 for source in version.provenance:
                     _owned(session, session.evidence.validate_source(source, scope))
-                if version.storage_ref != MANAGED_PREFIX + version.digest:
+                    if source.event_id is not None:
+                        origin = session.evidence.get_event(source.event_id, scope)
+                        protected |= origin is not None and origin.redaction is not None
+                if protected:
+                    exclusions.append(PackageExclusion(
+                        id=id_, kind="artifact_version", reason="redaction_unsupported",
+                    ))
+                elif version.storage_ref != MANAGED_PREFIX + version.digest:
                     exclusions.append(PackageExclusion(id=id_, kind="artifact_version", reason="unmanaged_content"))
                 elif any(source.event_id not in event_ids for source in version.provenance):
                     exclusions.append(PackageExclusion(id=id_, kind="artifact_version",
@@ -237,6 +247,8 @@ class ManualPackageService:
         entries, artifacts, exclusions = self._executor.read(actor, scope, select)
         paths = _canonical_paths(entries, artifacts)
         if not paths:
+            if any(exclusion.reason == "redaction_unsupported" for exclusion in exclusions):
+                raise ValueError("package v1 cannot export the selected redaction-protected content")
             raise ValueError("selection has no supported managed originals")
         with TemporaryDirectory(prefix=".package-", dir=destination.parent) as temporary:
             stage = Path(temporary)

@@ -136,3 +136,12 @@
 - 로컬 Manual Package v1은 선택 관리 Event와 Artifact Version을 unsigned manifest로 검사·전달한다. 대상 scope의 명시 승인, hash, 권한, 파일을 확인하고 하나의 공통 정본 트랜잭션으로 반영한다. 권한, 수신 측 승인·작업 상태는 package에서 복원하지 않는다. [ADR-0009](adr/0009-local-api-manual-package.md).
 - Linux Python 3.12.14 및 3.13.5에서 locked Ruff, Pyright Strict, pytest 96개를 검증했다. 실제 localhost의 초기화·서버·readiness·무인증 차단을 합성 설정으로 스모크 테스트했다. scope 격리, 신원/승인 위조, stale revision/fence, lease, API와 Package 장애 롤백, 손상과 경로 검증, 반복 적용 및 권한 없는 export 거절을 포함한다. 최신 원격 CI는 push 후 확인한다.
 - 미구현 범위는 전체 인증/DB Grant 관리, 실제 운영 복구 전환·Restore Epoch, Package 서명 및 Knowledge/Task round-trip, MCP·인터넷 공개·LLM/RAG다. P1-10 UI는 Taxonomy Registry와 권한이 적용된 Inspector 조회 계약을 사용할 수 있다.
+
+## P1-10 Architecture UI MVP (2026-11-30)
+
+- 기준 `945131e`의 [Python CI](https://github.com/zae-park/zae-vis/actions/runs/46340534048)와 [레거시 CI](https://github.com/zae-park/zae-vis/actions/runs/46340534017) 성공은 사용자 확인. P1-09 통과. v1–v7 SQL·checksum과 레거시 앱 소스는 보존했다.
+- Flutter 우선안을 검토했다. CI 고정 Flutter 3.47.9의 엔진 Dart 다운로드가 환경의 네트워크 정책에서 403으로 거절되어 로컬 `flutter analyze`, `flutter test`, `flutter build web`은 시작 단계에서 차단됐다. 실제 화면을 검증할 수 있는 독립 브라우저 MVP를 FastAPI 동일 출처에 배치했다. [ADR-0010](adr/0010-architecture-explorer.md).
+- 여섯 Registry View 카드, L0–L3 semantic zoom, 다섯 모드와 의미별 범례, 검색·강조·breadcrumb·Back·Fit·Reset·deep link, 모델 및 인증된 정본 Inspector를 추가했다. Workspace 및 Workspace READ 기반 Project 목록만 탐색에 연결했다. 다른 목록과 Flutter 제품 통합은 후속이다. 합성 Demo는 빈 v2 경로에서 명시적으로 생성한다.
+- Manual Package v1은 Redaction 표시 Event 및 이를 직접 참조하는 Artifact Version을 제외한다. READ Grant와 같은 출처 제약을 유지했다.
+- Linux Python 3.12.14와 3.13.5의 locked Ruff, Pyright Strict, pytest 각 98개 및 기존 Node 테스트 199개 통과. 웹 자산 포함 Python wheel을 확인했다. Chromium에서 1440×980, 820×1040, 390×844, 네 단계·다섯 모드, 키보드·deep link, long Type, 빈 Registry/연결 실패, 실제 인증 및 Scope 차단을 검증했다. 합성 화면 캡처는 현재 작업의 공유 출력에 보관했다. 네이티브 및 Safari/Firefox 렌더링은 미검증이다. 새 커밋 CI는 push 후 확인한다.
+- P1-11에서 전체 Phase 1 불변식과 운영 제약을 통합 검증한다. 이번 작업에서는 착수하지 않았다.

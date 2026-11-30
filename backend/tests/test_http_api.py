@@ -271,3 +271,22 @@ def test_http_busy_is_retryable(api: Api, monkeypatch: pytest.MonkeyPatch) -> No
     response = api.post(f"{api.base}/events?project_id={api.project}", "busy", _event())
     assert response.status_code == 503 and _code(response) == "TEMPORARY_DATABASE_FAILURE"
     assert "synthetic sqlite" not in response.text and "true" in response.text
+
+
+def test_architecture_static_registry_and_private_navigation_lists(api: Api) -> None:
+    index = api.client.get("/architecture/")
+    assert index.status_code == 200 and "Architecture Explorer" in index.text
+    assert "default-src 'self'" in index.headers["content-security-policy"]
+    bundled = _result(api.client.get("/architecture/taxonomy.json"))
+    live = _result(api.get("/v2/taxonomy"))
+    assert bundled == {key: live[key] for key in ("revision", "views", "types")}
+    assert _result(api.get("/v2/workspaces", _AGENT_TOKEN)) == {"items": [], "next": None}
+    allowed = _result(api.get("/v2/workspaces"))
+    assert str(api.workspace) in json.dumps(allowed)
+    result = _result(api.get(f"{api.base}/projects?limit=1"))
+    ids = sorted((str(api.project), str(api.other_project)))
+    assert result["next"] == ids[0] and ids[1] not in json.dumps(result)
+    next_page = _result(api.get(f"{api.base}/projects?after={result['next']}"))
+    assert next_page["next"] is None and ids[1] in json.dumps(next_page)
+    denied = api.get(f"{api.base}/projects", _AGENT_TOKEN)
+    assert denied.status_code == 403 and all(id_ not in denied.text for id_ in ids)

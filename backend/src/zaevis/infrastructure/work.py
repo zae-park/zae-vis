@@ -260,6 +260,17 @@ class SQLiteWorkRepository:
                 raise ValueError("stale or archived project")
         return replace(state, revision=state.revision + 1)
 
+    def list_projects(self, workspace_id: UUID, after: UUID | None, limit: int) -> tuple[ProjectState, ...]:
+        if not 1 <= limit <= 101:
+            raise ValueError("invalid project page size")
+        with self._reader() as connection:
+            rows = cast(list[tuple[str, str, str, int]], connection.execute("""
+                SELECT project_id, objective, status, revision FROM project_state
+                WHERE workspace_id = ? AND project_id > ? ORDER BY project_id LIMIT ?
+            """, (str(workspace_id), str(after) if after else "", limit)).fetchall())
+            return tuple(ProjectState(Scope(workspace_id, UUID(id_)), objective, ProjectStatus(status), revision)
+                         for id_, objective, status, revision in rows)
+
     def get_project(self, scope: Scope) -> ProjectState | None:
         with self._reader() as connection:
             return _project(connection, scope)

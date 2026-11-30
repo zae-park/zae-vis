@@ -1,6 +1,7 @@
 """Explicit, loopback-only operator entry point."""
 
 import argparse
+import json
 from getpass import getpass
 from pathlib import Path
 from typing import cast
@@ -15,6 +16,7 @@ from zaevis.infrastructure.managed_files import DATABASE_FILE
 from zaevis.infrastructure.manual_package import ManualPackageService
 from zaevis.infrastructure.schema import JsonSchemaValidator
 from zaevis.infrastructure.settings import initialize_runtime
+from zaevis.interfaces.architecture_demo import make_demo
 from zaevis.interfaces.http import create_app
 from zaevis.interfaces.http_models import ReceiptResponse
 from zaevis.interfaces.local_auth import LocalIdentities
@@ -55,7 +57,7 @@ def _package(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("initialize", "adopt-v7", "serve", "package-export",
+    parser.add_argument("mode", choices=("initialize", "adopt-v7", "serve", "architecture-demo", "package-export",
                                          "package-inspect", "package-dry-run", "package-apply"))
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--identity-file", type=Path)
@@ -70,6 +72,9 @@ def main() -> None:
     options = parser.parse_args()
     path = cast(Path, options.data_dir) / DATABASE_FILE
     mode = cast(str, options.mode)
+    if mode == "architecture-demo":
+        print(json.dumps(make_demo(path.parent), ensure_ascii=False))
+        return
     if mode in {"initialize", "adopt-v7"}:
         initialize_runtime(path, adopt=mode == "adopt-v7")
         return

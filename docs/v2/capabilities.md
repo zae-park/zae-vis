@@ -31,3 +31,7 @@
 ## P1-09 로컬 REST
 
 Python FastAPI `/v2`에서 로컬 Bearer Principal 기반 Scope 조회, Event/Proposal/Task/Checkpoint/Handoff 명령 및 Receipt 조회를 검증했다. Taxonomy는 여섯 View와 versioned Type/Schema를 제공한다. Event 및 Artifact Version의 관리 콘텐츠는 별도 로컬 Manual Package에서 명시적 선택으로 교환한다. 실제 ChatGPT 앱·Custom MCP, 자동 호출, LLM/RAG 및 외부 공개 연결은 이 검증에 포함하지 않는다. [인터페이스 명세](interface-contract.md).
+
+## P1-10 Architecture Explorer
+
+로컬 브라우저에서 합성 모드와 인증된 Registry/Inspector를 구현했다. Scope READ가 있는 Workspace 및 Project 탐색과 ID로 한정한 정본 조회를 제공한다. Browser 기반 UI를 검증했다. Flutter 앱의 v2 연동, 네이티브 플랫폼 렌더링, 외부 MCP·자동 Context·백그라운드 처리 기능은 이 MVP의 지원 범위 밖이다. [실행 및 Demo](frontend-spec.md#실행-및-합성-demo).

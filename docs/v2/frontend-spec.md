@@ -49,3 +49,25 @@ Phase 1 MVP 수용 기준: L0~L3 이동 및 breadcrumb, 모드 변경 시 선택
 
 ## Evolution Center (별도 페이지)
 자연어 질문 중심의 개념 변경 검토. 이전 이해/최근 사용/제안/영향 및 선택지를 표시하고 근거/매핑/기술 변경은 펼침. 기존 유지, 분리, 의미 변경, 직접 설명, 보류를 제공한다. 승인과 적용 상태를 구분하며 stale plan은 재질문한다. [상세 UX 및 안전 정책](concept-evolution.md). Phase 2 수동 제안/검토 MVP, Phase 6 자동 탐지/질문. Architecture Data Model 및 Structure 모드에서 registry와 concept evolution을 표시한다.
+
+## P1-10 실제 Explorer
+
+동일 출처의 `/architecture/`에서 구현했다. Explorer는 L0–L3, Structure / Knowledge Flow / Data Model / Task Handoff / Capabilities의 다섯 모드와 모드별 범례를 제공한다. 노드의 **상세 보기**는 의미 수준을 전환한다. **＋ / 맞춤**은 그림 배율만 변경하고 **초기화**는 L0를 복원한다. Breadcrumb와 Back, 검색·강조, 키보드 Tab/Enter, 모드 전환 시 선택 유지 및 URL로 선택 복원을 지원한다. 모바일 흐름은 한 열에서 페이지와 함께 스크롤하며 Inspector는 아래 패널로 표시된다.
+
+Taxonomy 연결 전에는 합성 Registry snapshot의 여섯 View를 표시한다. 실제 API가 연결되면 View별 Type·Schema 버전이 인증된 `/v2/taxonomy` 응답에 따라 갱신된다. Working은 Task 상태 View다. Inspector의 **정본 조회**는 Workspace, Project, Knowledge Asset/Revision, Task, Checkpoint, Event, Artifact Version을 조회한다. 값이 없는 경우와 연결 실패, 읽기 권한 부족을 구분한다. 관련 Endpoint와 규칙은 선택한 노드에서 확인할 수 있다. [ADR-0010](adr/0010-architecture-explorer.md).
+
+### 실행 및 합성 Demo
+
+`backend/`에서 등록된 v2 서버를 실행하고 브라우저에서 `http://127.0.0.1:8765/architecture/`를 연다. 서버 실행은 [HTTP 계약](interface-contract.md#p1-09-실제-http-계약)을 따른다. 자격을 입력하기 전에도 전체 도식과 합성 예시를 탐색할 수 있다.
+
+```sh
+uv sync --locked
+demo_dir=$(mktemp -d)
+demo_dir=$(cd "$demo_dir" && pwd -P)
+uv run --locked python -m zaevis.interfaces.local architecture-demo --data-dir "$demo_dir" > "$demo_dir-ids.json"
+uv run --locked python -m zaevis.interfaces.local serve --data-dir "$demo_dir" --identity-file "$demo_dir/demo-identities.json"
+```
+
+**API 연결** 대화 상자에 전용 디렉터리의 `demo-token` 값을 입력한다. 합성 Resource ID는 `"$demo_dir-ids.json"`에 기록된다. 초기 데이터 생성은 기존 Command Service로 한 번만 수행된다. 실제 자료 디렉터리를 지정하지 않는다.
+
+브라우저 검증에는 `backend/tests/browser/architecture.cjs`를 사용한다. Playwright와 Chromium을 준비한 뒤 저장소 루트에서 `ARCH_URL`, `ARCH_DEMO`(위 ID JSON), `ARCH_SCREENSHOTS`와 필요 시 `CHROMIUM_PATH`를 지정해 Node로 실행한다. 기본 위치, Diagram detail, 다섯 모드, 응답 상태 및 세 가지 뷰포트를 검증한다.

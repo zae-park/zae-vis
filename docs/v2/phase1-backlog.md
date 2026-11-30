@@ -13,7 +13,7 @@
 | P1-07 | command receipt/audit/outbox | 주요 쓰기 경로의 공통 트랜잭션, 순차·동시 replay, 권한 재검증, atomic rollback, 메타데이터 감사, 로컬 outbox claim/ACK |
 | P1-08 | backup 및 선택적 import | v7 전체 스냅샷, 관리 파일 manifest, 격리 복구, 합성 legacy dry run·승인·재개, 원본 불변 |
 | P1-09 | 최소 read/write API + manual package | loopback FastAPI/OpenAPI, 현재 Principal/Grant 및 공통 command, 관리 파일 검사와 선택적 Event/Artifact round-trip |
-| P1-10 | Architecture UI MVP | taxonomy 카드, semantic zoom 4단계, 모드, inspector, breadcrumb, 모바일/키보드 접근 |
+| P1-10 | Architecture UI MVP | 동일 출처 웹 Explorer, Registry 카드, semantic zoom 4단계와 5개 모드, 인증된 Inspector, 반응형·키보드·브라우저 검증 |
 | P1-11 | 통합 검증 | domain I01–I12의 Phase 1 범위 매핑, CI 통과, 미구현/제약 기록 |
 
 Phase 2 이후: LLM extraction/approval automation, 실제 MCP/CLI adapters, context assembly, full handoff workflows. Phase 1의 handoff는 저장/전이 primitive이며 두 실제 agent 연동 완료를 뜻하지 않는다.

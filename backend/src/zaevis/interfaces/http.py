@@ -4,6 +4,7 @@ import sqlite3
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from ipaddress import ip_address
+from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
@@ -15,6 +16,7 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
+from starlette.staticfiles import StaticFiles
 
 from zaevis.application.commands import CommandService
 from zaevis.domain.command import Operation
@@ -107,7 +109,14 @@ def create_app(
     @app.middleware("http")
     async def mask_unexpected_errors(request: Request, call_next: RequestResponseEndpoint) -> Response:
         try:
-            return await call_next(request)
+            response = await call_next(request)
+            if request.url.path.startswith("/architecture/"):
+                response.headers["Content-Security-Policy"] = (
+                    "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+                )
+                response.headers["Referrer-Policy"] = "no-referrer"
+                response.headers["X-Content-Type-Options"] = "nosniff"
+            return response
         except Exception:  # noqa: BLE001 - this adapter must not log private exception details.
             return await error_response(request, ApiFailure(500, "INTERNAL_FAILURE"))
 
@@ -160,6 +169,22 @@ def create_app(
             raise ApiFailure(503, "NOT_READY")
         return {"revision": registry.revision, "views": registry.views, "types": registry.definitions,
                 "lifecycle_policies": registry.policies, "relationships": registry.relationships}
+
+    @app.get("/v2/workspaces")
+    def workspaces(actor: Annotated[Actor, Depends(principal)]) -> _Response:
+        try:
+            item = read(actor, Scope(actor.workspace_id), lambda s: s.workspace.get(actor.workspace_id))
+        except (PermissionError, ValueError):
+            item = None
+        return {"items": [item] if item is not None else [], "next": None}
+
+    @app.get("/v2/workspaces/{workspace_id}/projects")
+    def projects(
+        workspace_id: UUID, actor: Annotated[Actor, Depends(principal)],
+        after: UUID | None = None, limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    ) -> _Response:
+        items = read(actor, Scope(workspace_id), lambda s: s.work.list_projects(workspace_id, after, limit + 1))
+        return {"items": items[:limit], "next": items[limit - 1].scope.project_id if len(items) > limit else None}
 
     router = APIRouter(prefix="/v2/workspaces/{workspace_id}")
     task_router = APIRouter(prefix="/projects/{project_id}/tasks")
@@ -391,6 +416,9 @@ def create_app(
 
     router.include_router(task_router)
     app.include_router(router)
+    app.mount("/architecture", StaticFiles(
+        directory=Path(__file__).with_name("architecture_ui"), html=True,
+    ), name="architecture")
     return app
 
 
