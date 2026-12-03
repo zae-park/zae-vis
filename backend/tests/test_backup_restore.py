@@ -37,7 +37,11 @@ from zaevis.infrastructure.managed_files import (
     managed_path,
 )
 from zaevis.infrastructure.schema import JsonSchemaValidator
-from zaevis.infrastructure.settings import initialize_runtime
+from zaevis.infrastructure.settings import (
+    initialize_runtime,
+    require_runtime_database,
+    upgrade_runtime,
+)
 from zaevis.infrastructure.sqlite import MIGRATIONS, migrate, transaction
 from zaevis.ports.work import TaskChange
 from zaevis.ports.workspace import Workspace
@@ -57,7 +61,7 @@ def dataset(tmp_path: Path) -> tuple[Path, str]:
     root = base / "live"
     root.mkdir()
     path = root / DATABASE_FILE
-    assert migrate(path) == 7
+    assert migrate(path) == 8
     initialize_runtime(path, adopt=True)
     scope = Scope(new_id())
     actor = Actor(new_id(), scope.workspace_id, ActorKind.USER)
@@ -113,8 +117,8 @@ def test_full_snapshot_and_isolated_restore(dataset: tuple[Path, str]) -> None:
     service = BackupService(root)
     backup, restored = root.with_name("backup"), root.with_name("isolated")
     manifest = service.backup(backup)
-    assert manifest.schema_version == 7 and manifest.completeness == "complete"
-    assert manifest.migrations[-1].sha256 == "1221dd95b88655205f03f8366a5e46aa5bc3a7b15f4c09b8101729c33e423f6e"
+    assert manifest.schema_version == 8 and manifest.completeness == "complete"
+    assert manifest.migrations[6].sha256 == "1221dd95b88655205f03f8366a5e46aa5bc3a7b15f4c09b8101729c33e423f6e"
     assert [(entry.version, entry.sha256) for entry in manifest.migrations] == [
         (migration.version, migration.checksum) for migration in MIGRATIONS
     ]
@@ -208,7 +212,7 @@ def test_restore_rejects_corruption_and_unsafe_paths(dataset: tuple[Path, str], 
         path = backup / DATABASE_FILE
         with transaction(path) as connection:
             if kind == "unknown_ledger":
-                connection.execute("INSERT INTO schema_migration(version, checksum) VALUES (8, 'unknown')")
+                connection.execute("INSERT INTO schema_migration(version, checksum) VALUES (9, 'unknown')")
             else:
                 connection.execute("UPDATE schema_migration SET checksum = 'wrong' WHERE version = 7")
         data = path.read_bytes()
@@ -319,3 +323,29 @@ def test_snapshot_detects_audit_relationship_corruption(dataset: tuple[Path, str
     with pytest.raises(ValueError, match="inconsistent command history"):
         BackupService(root).backup(incomplete)
     assert not incomplete.exists()
+
+def test_registered_v7_upgrade_and_v7_restore(tmp_path: Path) -> None:
+    root = tmp_path.resolve() / "registered"
+    root.mkdir()
+    db = root / DATABASE_FILE
+    assert migrate(db, MIGRATIONS[:7]) == 7
+    workspace = str(new_id())
+    with transaction(db) as connection:
+        connection.execute("PRAGMA application_id = 12345")
+        connection.execute("INSERT INTO workspace VALUES (?, 'Synthetic', 1)", (workspace,))
+        published = connection.execute("SELECT * FROM schema_migration ORDER BY version").fetchall()
+    (root / "runtime.json").write_text(json.dumps({"database": db.name, "registration": 12345}), encoding="utf-8")
+    backup, isolated = tmp_path / "pre-upgrade-backup", tmp_path / "v7-isolated"
+    service = BackupService(root)
+    manifest = service.backup(backup)
+    assert manifest.schema_version == 7
+    assert service.restore(backup, isolated) == manifest
+    with pytest.raises(PermissionError):
+        upgrade_runtime(isolated / DATABASE_FILE)
+    with pytest.raises(PermissionError):
+        require_runtime_database(db)
+    assert upgrade_runtime(db) == upgrade_runtime(db) == 8
+    require_runtime_database(db)
+    with transaction(db) as connection:
+        assert connection.execute("SELECT * FROM schema_migration WHERE version <= 7 ORDER BY version").fetchall() == published
+        assert connection.execute("SELECT id FROM workspace").fetchall() == [(workspace,)]

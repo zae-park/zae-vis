@@ -10,6 +10,7 @@ from starlette.exceptions import HTTPException
 
 from zaevis.domain.command import IdempotencyConflict
 from zaevis.domain.core import ReferenceUnavailable
+from zaevis.domain.evidence import SourceInactive
 from zaevis.ports.evidence import EventConflict
 
 
@@ -32,6 +33,8 @@ def _classify(error: Exception) -> tuple[int, str]:
         return 422, "INVALID_REQUEST"
     if isinstance(error, IdempotencyConflict):
         return 409, "IDEMPOTENCY_CONFLICT"
+    if isinstance(error, SourceInactive):
+        return 409, "SOURCE_INACTIVE"
     if isinstance(error, EventConflict):
         return 409, "EVENT_CONFLICT"
     if isinstance(error, ReferenceUnavailable):

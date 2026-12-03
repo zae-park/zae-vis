@@ -69,6 +69,9 @@ def _permit(access: WorkAccess, scope: Scope, operation: Operation) -> None:
         scope = Scope(scope.workspace_id, scope.project_id)
     elif operation in {Operation.KNOWLEDGE_SUBMIT, Operation.KNOWLEDGE_WITHDRAW}:
         action = Action.PROPOSE
+    elif operation == Operation.SOURCE_DISPOSITION:
+        authorize(access.principal, access.grants, Action.READ, scope, access.now)
+        action = Action.MANAGE_EVIDENCE
     elif operation == Operation.KNOWLEDGE_REVIEW:
         action = Action.APPROVE_KNOWLEDGE
     authorize(access.principal, access.grants, action, scope, access.now)

@@ -17,6 +17,7 @@ class Operation(StrEnum):
     PACKAGE_IMPORT = "package.import"
     LEGACY_IMPORT = "legacy.import"
     EVENT_INGEST = "event.ingest"
+    SOURCE_DISPOSITION = "evidence.disposition"
     ARTIFACT_CREATE = "artifact.create"
     ARTIFACT_APPEND = "artifact.append"
     KNOWLEDGE_SUBMIT = "knowledge.submit"

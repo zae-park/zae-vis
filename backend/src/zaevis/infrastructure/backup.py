@@ -144,9 +144,9 @@ def _schema_objects(connection: sqlite3.Connection) -> list[tuple[object, ...]]:
     """).fetchall())
 
 
-def _verify_schema(connection: sqlite3.Connection) -> None:
+def _verify_schema(connection: sqlite3.Connection, version: int) -> None:
     with closing(sqlite3.connect(":memory:")) as expected:
-        for migration in MIGRATIONS:
+        for migration in MIGRATIONS[:version]:
             for statement in migration.statements:
                 expected.execute(statement)
         if _schema_objects(connection) != _schema_objects(expected):
@@ -162,9 +162,9 @@ def _inspect(path: Path) -> tuple[tuple[MigrationEntry, ...], tuple[str, ...], t
             raise ValueError("snapshot contains broken references")
         applied = connection.execute("SELECT version, checksum FROM schema_migration ORDER BY version").fetchall()
         expected = [(migration.version, migration.checksum) for migration in MIGRATIONS]
-        if applied != expected:
+        if len(applied) < 7 or applied != expected[:len(applied)]:
             raise ValueError("snapshot migration version or checksum unsupported")
-        _verify_schema(connection)
+        _verify_schema(connection, len(applied))
         _relation_checks(connection)
         rows = cast(list[tuple[Literal["event", "artifact_version"], str, str, str]], connection.execute("""
             SELECT 'event', id, payload_ref, payload_hash FROM event
@@ -188,7 +188,7 @@ def _inspect(path: Path) -> tuple[tuple[MigrationEntry, ...], tuple[str, ...], t
             else:
                 status = "unresolved"
             references.append(ReferenceStatus(kind=kind, id=UUID(id_), status=status))
-    ledger = tuple(MigrationEntry(version=version, sha256=digest) for version, digest in expected)
+    ledger = tuple(MigrationEntry(version=version, sha256=digest) for version, digest in applied)
     return ledger, tuple(sorted(managed)), tuple(references)
 
 

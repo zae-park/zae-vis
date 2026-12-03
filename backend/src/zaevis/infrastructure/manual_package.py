@@ -24,7 +24,10 @@ from zaevis.domain.evidence import (
     Artifact,
     ArtifactVersion,
     Event,
+    SourceInactive,
     SourceRef,
+    SourceStatus,
+    SourceTarget,
     require_digest,
 )
 from zaevis.infrastructure.backup import (
@@ -205,6 +208,8 @@ class ManualPackageService:
                 if item is None or item.scope != scope:
                     raise PermissionError("package resource unavailable")
                 _owned(session, item.scope)
+                if session.evidence.current_status(SourceTarget(event_id=id_), scope) != SourceStatus.ACTIVE:
+                    raise SourceInactive("package cannot transfer inactive evidence")
                 if item.redaction is not None:
                     exclusions.append(PackageExclusion(id=id_, kind="event", reason="redaction_unsupported"))
                 elif item.payload_ref != MANAGED_PREFIX + item.payload_hash:
@@ -227,6 +232,8 @@ class ManualPackageService:
                     if source.event_id is not None:
                         origin = session.evidence.get_event(source.event_id, scope)
                         protected |= origin is not None and origin.redaction is not None
+                if session.evidence.current_status(SourceTarget(artifact_version_id=id_), scope) != SourceStatus.ACTIVE:
+                    raise SourceInactive("package cannot transfer inactive evidence")
                 if protected:
                     exclusions.append(PackageExclusion(
                         id=id_, kind="artifact_version", reason="redaction_unsupported",

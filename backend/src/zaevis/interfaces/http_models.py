@@ -9,7 +9,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, JsonValue, Str
 
 from zaevis.domain.command import Operation, Outcome, Receipt
 from zaevis.domain.core import Scope
-from zaevis.domain.evidence import SourceRef
+from zaevis.domain.evidence import SourceDisposition, SourceRef, SourceTarget
 from zaevis.domain.knowledge import (
     Candidate,
     EpistemicState,
@@ -57,6 +57,22 @@ class SourceBody(Body):
 
     def value(self) -> SourceRef:
         return SourceRef(self.locator, self.observed_hash, self.event_id, self.artifact_version_id)
+
+
+class SourceTargetBody(Body):
+    event_id: UUID | None = None
+    artifact_version_id: UUID | None = None
+
+    def value(self) -> SourceTarget:
+        return SourceTarget(self.event_id, self.artifact_version_id)
+
+
+class SourceDispositionBody(Body):
+    target: SourceTargetBody
+    replacement: SourceTargetBody | None = None
+
+    def value(self) -> SourceDisposition:
+        return SourceDisposition(self.target.value(), self.replacement.value() if self.replacement else None)
 
 
 class CandidateBody(Body):

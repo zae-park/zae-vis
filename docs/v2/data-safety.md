@@ -63,3 +63,9 @@ Import는 기존 `server/src/worklog.ts`와 `kit/templates/worklog/README.md`의
 운영 디렉터리 확인에는 운영 marker와 SQLite 등록 ID, v7 ledger를 함께 사용한다. 백업 및 복구 공개는 별도 role marker를 DB보다 먼저 기록한다. 조회 API에서 관리 파일의 로컬 경로와 Backup/Restore, Legacy 경로는 공개하지 않는다. 새 운영 등록과 v7 원본의 명시적 채택을 구분한다. 운영 복구 전환이나 기존 세션 무효화를 수행하지 않는다.
 
 Manual Package는 별도 권한으로 선택한 관리 Event 및 Artifact Version을 전달하는 unsigned 형식이다. 사용자가 선택한 바이트에는 민감한 내용이 있을 수 있으므로 내보내기 전에 검토한다. Grant, 작업 소유권과 lease, 감사 및 전달 상태는 package에 포함하지 않는다. 쓰기 전 digest와 대상 scope 재검증 후 하나의 정본 명령에서 적용한다. Legacy Import는 전체 계획 키를 파일 실행 전에 따로 예약한다. 다른 프로젝트에 있는 충돌은 상충한 Project나 데이터를 공개하지 않고 표시한다. [ADR-0009](adr/0009-local-api-manual-package.md).
+
+## P2-01 철회와 v8 전환
+
+정정·철회는 출처 ID와 명시적 provenance의 미래 이용에 적용한다. 승인된 원본·Revision 기록, 파일, 기존 사본 및 백업은 보존한다. 선택된 원본이나 명시된 계보가 현재 무효인 경우 Package v1 export는 거절한다. 이미 생성된 Package나 밖으로 전달된 자료는 별도로 관리해야 한다.
+
+등록된 v7 운영 DB는 서버를 멈추고 백업을 만든 후 로컬 `upgrade` 명령으로 v8을 적용한다. 등록 ID와 v1–v7 checksum은 보존한다. v7/v8 백업은 격리 디렉터리로 복구할 수 있다. 복구 폴더는 운영 업그레이드 대상으로 사용할 수 없다. [ADR-0011](adr/0011-evidence-current-validity.md)

@@ -19,7 +19,7 @@ from zaevis.domain.core import (
     require_revision,
     require_source_read,
 )
-from zaevis.domain.evidence import SourceRef
+from zaevis.domain.evidence import SourceInactive, SourceRef, SourceStatus, SourceTarget
 from zaevis.domain.knowledge import (
     AssetRevision,
     Candidate,
@@ -47,6 +47,7 @@ from zaevis.infrastructure.evidence import (
     optional_uuid,
     resolve_source_scope,
     scope_values,
+    source_status,
     stored_scope,
 )
 from zaevis.infrastructure.sqlite import write_transaction
@@ -255,6 +256,9 @@ class SQLiteKnowledgeRepository:
         for source in candidate.sources:
             source_scope = resolve_source_scope(connection, source, scope)
             require_source_read(actor, grants, source_scope, now)
+        for source in candidate.sources:
+            if source_status(connection, SourceTarget.from_ref(source)) != SourceStatus.ACTIVE:
+                raise SourceInactive("candidate source is inactive")
         if content.type_id == "reference.document":
             payload = cast(dict[str, str], json.loads(content.payload_json))
             version = UUID(payload["artifact_version_id"])

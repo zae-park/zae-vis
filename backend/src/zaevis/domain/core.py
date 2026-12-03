@@ -45,6 +45,7 @@ class Action(StrEnum):
     IMPORT_PACKAGE = "import_package"
     IMPORT_LEGACY = "import_legacy"
     APPROVE_KNOWLEDGE = "approve_knowledge"
+    MANAGE_EVIDENCE = "manage_evidence"
     APPROVE_EVOLUTION = "approve_evolution"
     WRITE = "write"
 
@@ -72,7 +73,7 @@ def authorize(actor: Actor, grants: tuple[Grant, ...], action: Action,
         raise ValueError("timezone required")
     if actor.workspace_id != scope.workspace_id:
         raise PermissionError("denied")
-    if action in {Action.APPROVE_EVOLUTION, Action.APPROVE_KNOWLEDGE, Action.IMPORT_LEGACY, Action.IMPORT_PACKAGE} and actor.kind != ActorKind.USER:
+    if action in {Action.APPROVE_EVOLUTION, Action.APPROVE_KNOWLEDGE, Action.MANAGE_EVIDENCE, Action.IMPORT_LEGACY, Action.IMPORT_PACKAGE} and actor.kind != ActorKind.USER:
         raise PermissionError("user approval required")
     for grant in grants:
         if (grant.actor_id == actor.id and grant.scope.contains(scope)

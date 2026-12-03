@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from enum import StrEnum
 from uuid import UUID
 
 from zaevis.domain.core import Scope
@@ -71,3 +72,53 @@ class ArtifactVersion:
         require_digest(self.digest)
         if not self.media_type.strip() or not self.storage_ref.strip():
             raise ValueError("artifact version requires media type and storage reference")
+
+
+@dataclass(frozen=True, slots=True)
+class SourceTarget:
+    event_id: UUID | None = None
+    artifact_version_id: UUID | None = None
+
+    def __post_init__(self) -> None:
+        if (self.event_id is None) == (self.artifact_version_id is None):
+            raise ValueError("source target requires exactly one identity")
+
+    @property
+    def id(self) -> UUID:
+        if self.event_id is not None:
+            return self.event_id
+        assert self.artifact_version_id is not None
+        return self.artifact_version_id
+
+    @classmethod
+    def from_ref(cls, source: SourceRef) -> "SourceTarget":
+        return cls(source.event_id, source.artifact_version_id)
+
+
+class SourceStatus(StrEnum):
+    ACTIVE = "active"
+    RETRACTED = "retracted"
+    CORRECTED = "corrected"
+    DEPENDS_ON_INACTIVE = "depends_on_inactive"
+
+
+@dataclass(frozen=True, slots=True)
+class SourceDisposition:
+    target: SourceTarget
+    replacement: SourceTarget | None = None
+
+    def __post_init__(self) -> None:
+        if self.target == self.replacement:
+            raise ValueError("source cannot replace itself")
+
+
+@dataclass(frozen=True, slots=True)
+class SourceDecision:
+    id: UUID
+    disposition: SourceDisposition
+    actor_id: UUID
+    recorded_at: datetime
+
+
+class SourceInactive(ValueError):
+    """An accessible source is ineligible for new evidence use."""

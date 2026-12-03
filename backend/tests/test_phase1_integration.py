@@ -85,14 +85,15 @@ def test_phase1_runtime_exit_scenario(tmp_path: Path) -> None:
     digest = hashlib.sha256(original).hexdigest()
     db = data / DATABASE_FILE
     initialize_runtime(db)
-    assert tuple(m.checksum for m in MIGRATIONS) == _PUBLISHED
+    assert tuple(m.checksum for m in MIGRATIONS[:7]) == _PUBLISHED
     workspace, project, task = new_id(), new_id(), new_id()
     scope = Scope(workspace, project)
     user = Actor(new_id(), workspace, ActorKind.USER)
     first, second = (Actor(new_id(), workspace, ActorKind.AGENT) for _ in range(2))
     users = (user, first, second)
     tokens = tuple(f"synthetic-phase1-local-integration-token-{index}" for index in range(len(users)))
-    actions = (Action.READ, Action.WRITE, Action.PROPOSE, Action.APPROVE_KNOWLEDGE, Action.IMPORT_LEGACY)
+    actions = (Action.READ, Action.WRITE, Action.PROPOSE, Action.APPROVE_KNOWLEDGE,
+               Action.IMPORT_LEGACY, Action.MANAGE_EVIDENCE)
     settings = root / "identities.json"
 
     def configure(*, revoke_second_read: bool = False) -> None:
@@ -221,11 +222,21 @@ def test_phase1_runtime_exit_scenario(tmp_path: Path) -> None:
                      "ARCH_SCREENSHOTS": screenshots},
             )
 
+        decision_path = f"{w}/source-decisions?project_id={project}"
+        disposition = post(decision_path, "retract", {"target": {"event_id": str(event)}}, 0)
+        assert disposition["operation"] == "evidence.disposition"
+        assert get(f"{decision_path}&artifact_version_id={version}")["status"] == "depends_on_inactive"
 
     # Restart against the same registered directory before backup.
     with _runtime(SQLiteCommandExecutor(db, registry, identities.grants), identities, registry) as url:
         with httpx.Client(base_url=url, trust_env=False) as client:
-            task_result = _data(client.get(t, headers={"Authorization": f"Bearer {tokens[0]}"}))
+            headers = {"Authorization": f"Bearer {tokens[0]}"}
+            task_result = _data(client.get(t, headers=headers))
+            decision = _data(client.get(f"{decision_path}&event_id={event}", headers=headers))
+            assert decision["status"] == "retracted"
+            assert _data(client.get(f"{w}/knowledge/{knowledge}?project_id={project}", headers=headers))[
+                "current_evidence"
+            ] == {"availability": "none_active", "source_statuses": ["retracted"]}
         assert '"completed"' in json.dumps(task_result)
     outbox = SQLiteOutbox(db)
     delivery = outbox.claim(1, timedelta(minutes=1))[0]
@@ -233,11 +244,11 @@ def test_phase1_runtime_exit_scenario(tmp_path: Path) -> None:
     backup, restore = root / "backup", root / "isolated-copy"
     service = BackupService(data)
     manifest = service.backup(backup)
-    assert manifest.schema_version == 7 and service.restore(backup, restore) == manifest
+    assert manifest.schema_version == 8 and service.restore(backup, restore) == manifest
     assert (restore / managed_path(digest)).read_bytes() == original
     tables = (
         "schema_migration", "workspace", "project", "project_state", "event", "artifact",
-        "artifact_version", "artifact_version_source", "knowledge_asset", "knowledge_proposal", "knowledge_revision",
+        "artifact_version", "artifact_version_source", "source_decision", "knowledge_asset", "knowledge_proposal", "knowledge_revision",
         "knowledge_decision", "knowledge_source", "work_task", "task_revision", "task_checkpoint", "task_handoff",
         "command_receipt", "command_audit", "outbox_event", "outbox_delivery",
     )
@@ -245,9 +256,9 @@ def test_phase1_runtime_exit_scenario(tmp_path: Path) -> None:
         related = live.execute("""
             SELECT count(*) FROM command_receipt AS r JOIN command_audit AS a ON a.receipt_id = r.id
             JOIN outbox_event AS e ON e.receipt_id = r.id JOIN outbox_delivery AS d ON d.event_id = e.id
-            WHERE r.operation = 'handoff.accept'
+            WHERE r.operation IN ('handoff.accept', 'evidence.disposition')
         """).fetchone()
-        assert related == (1,)
+        assert related == (2,)
         for table in tables:
             assert live.execute(f"SELECT * FROM {table} ORDER BY 1, 2").fetchall() == copied.execute(
                 f"SELECT * FROM {table} ORDER BY 1, 2"

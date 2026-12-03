@@ -8,8 +8,26 @@ from pathlib import Path
 from typing import cast
 from uuid import UUID
 
-from zaevis.domain.core import Scope
-from zaevis.domain.evidence import Artifact, ArtifactVersion, Event, SourceRef
+from zaevis.domain.core import (
+    Action,
+    Actor,
+    Grant,
+    ReferenceUnavailable,
+    Scope,
+    authorize,
+    new_id,
+)
+from zaevis.domain.evidence import (
+    Artifact,
+    ArtifactVersion,
+    Event,
+    SourceDecision,
+    SourceDisposition,
+    SourceInactive,
+    SourceRef,
+    SourceStatus,
+    SourceTarget,
+)
 from zaevis.infrastructure.sqlite import write_transaction
 from zaevis.ports.evidence import EventConflict
 
@@ -89,7 +107,7 @@ def _reference_scope(row: tuple[str, str | None] | None, consumer_scope: Scope) 
 
 
 def resolve_source_scope(
-    connection: sqlite3.Connection, source: SourceRef, consumer_scope: Scope,
+    connection: sqlite3.Connection, source: SourceRef | SourceTarget, consumer_scope: Scope,
 ) -> Scope:
     if source.artifact_version_id is not None:
         return resolve_artifact_version_scope(connection, source.artifact_version_id, consumer_scope)
@@ -97,6 +115,32 @@ def resolve_source_scope(
         "SELECT workspace_id, project_id FROM event WHERE id = ?", (str(source.event_id),)
     )
     return _reference_scope(cast(tuple[str, str | None] | None, result.fetchone()), consumer_scope)
+
+
+def _target_ids(target: SourceTarget) -> tuple[str | None, str | None]:
+    return (str(target.event_id) if target.event_id else None,
+            str(target.artifact_version_id) if target.artifact_version_id else None)
+
+
+def source_status(connection: sqlite3.Connection, target: SourceTarget) -> SourceStatus:
+    # UNION deduplicates provenance DAGs and bounds malformed cyclic data.
+    direct, inherited = cast(tuple[str | None, int], connection.execute("""
+        WITH RECURSIVE lineage(event_id, version_id) AS (
+            VALUES (?, ?)
+            UNION
+            SELECT s.event_id, s.artifact_version_id
+            FROM artifact_version_source s JOIN lineage l ON s.version_id = l.version_id
+        )
+        SELECT max(CASE WHEN d.event_id = ? OR d.artifact_version_id = ?
+                    THEN CASE WHEN coalesce(d.replacement_event_id, d.replacement_version_id) IS NULL
+                              THEN 'retracted' ELSE 'corrected' END END),
+               count(*)
+        FROM lineage l JOIN source_decision d
+        ON d.event_id = l.event_id OR d.artifact_version_id = l.version_id
+    """, (*_target_ids(target), *_target_ids(target))).fetchone())
+    if direct is not None:
+        return SourceStatus(direct)
+    return SourceStatus.DEPENDS_ON_INACTIVE if inherited else SourceStatus.ACTIVE
 
 
 class SQLiteEvidenceRepository:
@@ -214,7 +258,66 @@ class SQLiteEvidenceRepository:
             for locator, digest, event_id, source_version_id in sources
         ))
 
-    def validate_source(self, source: SourceRef, consumer_scope: Scope) -> Scope:
+    def validate_source(self, source: SourceRef | SourceTarget, consumer_scope: Scope) -> Scope:
         with self._reader() as connection:
             check_scope_parent(connection, consumer_scope)
             return resolve_source_scope(connection, source, consumer_scope)
+
+
+    def current_status(self, target: SourceTarget, scope: Scope) -> SourceStatus:
+        with self._reader() as connection:
+            check_scope_parent(connection, scope)
+            resolve_source_scope(connection, target, scope)
+            return source_status(connection, target)
+
+    def source_decision(self, target: SourceTarget, scope: Scope) -> SourceDecision | None:
+        with self._reader() as connection:
+            check_scope_parent(connection, scope)
+            resolve_source_scope(connection, target, scope)
+            row = cast(tuple[str, str | None, str | None, str, str] | None, connection.execute("""
+                SELECT id, replacement_event_id, replacement_version_id, actor_id, recorded_at
+                FROM source_decision WHERE event_id = ? OR artifact_version_id = ?
+            """, _target_ids(target)).fetchone())
+            if row is None:
+                return None
+            id_, event, version, actor, recorded = row
+            replacement = SourceTarget(optional_uuid(event), optional_uuid(version)) if event or version else None
+            return SourceDecision(UUID(id_), SourceDisposition(target, replacement), UUID(actor),
+                                  datetime.fromisoformat(recorded))
+
+    def change_source(
+        self, scope: Scope, disposition: SourceDisposition, actor: Actor, grants: tuple[Grant, ...], now: datetime,
+    ) -> SourceDecision:
+        authorize(actor, grants, Action.MANAGE_EVIDENCE, scope, now)
+        authorize(actor, grants, Action.READ, scope, now)
+        scope_values(scope)
+        replacement = disposition.replacement
+        with write_transaction(self._path, self._connection) as connection:
+            check_scope_parent(connection, scope)
+            for target in (disposition.target, replacement):
+                if target is None:
+                    continue
+                try:
+                    owner = resolve_source_scope(connection, target, scope)
+                except (ValueError, PermissionError):
+                    raise ReferenceUnavailable("source unavailable") from None
+                if owner != scope:
+                    raise ReferenceUnavailable("source unavailable")
+            if self._has_decision(connection, disposition.target):
+                raise SourceInactive("source already has a decision")
+            decision = SourceDecision(new_id(), disposition, actor.id, now)
+            connection.execute("INSERT INTO source_decision VALUES (?, ?, ?, ?, ?, ?, ?)", (
+                str(decision.id), *_target_ids(disposition.target),
+                *(_target_ids(replacement) if replacement is not None else (None, None)),
+                str(actor.id), now.isoformat(),
+            ))
+            # Check after insertion to reject a replacement derived from the source being retired.
+            if replacement is not None and source_status(connection, replacement) != SourceStatus.ACTIVE:
+                raise SourceInactive("replacement source is inactive")
+            return decision
+
+    @staticmethod
+    def _has_decision(connection: sqlite3.Connection, target: SourceTarget) -> bool:
+        return connection.execute(
+            "SELECT 1 FROM source_decision WHERE event_id = ? OR artifact_version_id = ?", _target_ids(target),
+        ).fetchone() is not None

@@ -1,10 +1,20 @@
 """Scoped evidence storage for trusted application callers."""
 
+from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from zaevis.domain.core import Scope
-from zaevis.domain.evidence import Artifact, ArtifactVersion, Event, SourceRef
+from zaevis.domain.core import Actor, Grant, Scope
+from zaevis.domain.evidence import (
+    Artifact,
+    ArtifactVersion,
+    Event,
+    SourceDecision,
+    SourceDisposition,
+    SourceRef,
+    SourceStatus,
+    SourceTarget,
+)
 
 
 class EventConflict(ValueError):
@@ -23,6 +33,13 @@ class EvidenceRepository(Protocol):
     def append_version(self, version: ArtifactVersion, scope: Scope) -> None: ...
 
     def get_version(self, version_id: UUID, consumer_scope: Scope) -> ArtifactVersion | None: ...
-    def validate_source(self, source: SourceRef, consumer_scope: Scope) -> Scope:
+    def validate_source(self, source: SourceRef | SourceTarget, consumer_scope: Scope) -> Scope:
         """Check target existence and scope only. Bytes and claims are reviewed separately."""
         ...
+
+
+    def current_status(self, target: SourceTarget, scope: Scope) -> SourceStatus: ...
+    def source_decision(self, target: SourceTarget, scope: Scope) -> SourceDecision | None: ...
+    def change_source(
+        self, scope: Scope, disposition: SourceDisposition, actor: Actor, grants: tuple[Grant, ...], now: datetime,
+    ) -> SourceDecision: ...

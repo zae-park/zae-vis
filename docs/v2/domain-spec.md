@@ -147,3 +147,9 @@ Semantic Fact의 정체성은 정확한 scope, subject, predicate 및 정규화�
 ## P1-09 조회와 전달의 신뢰 경계
 
 HTTP Principal은 로컬 Bearer를 신뢰 가능한 운영 설정으로 해석한다. Scope와 Grant를 검증한 뒤 같은 명령 계약과 읽기 경계를 사용한다. 관리 파일의 저장 모델은 byte digest를 검증해야 하며, opaque reference는 저장소 접근 자격이 아니다. Manual Package v1은 선택한 Event 및 Artifact Version의 제한된 원본 교환 형식이다. 수신 Scope, 명시 승인, manifest와 digest 확인 및 공통 명령 실행을 통해서만 정본에 반영한다. 역사적 Actor 정보는 인가의 입력이 아니다. [ADR-0009](adr/0009-local-api-manual-package.md).
+
+## P2-01 원본의 역사와 현재 근거 효력
+
+Event 및 Artifact Version의 존재, locator·hash의 관찰, 근거의 현재 이용 가능성, 사용자의 주장 검토를 구분한다. `SourceDecision`은 원본의 정확한 ID와 USER, 기록 시각, 선택적 대체 ID를 보존한다. 원본 또는 provenance가 철회·정정된 경우 신규 Proposal의 근거로 사용할 수 없으며 승인 시 다시 검사한다. 정상 참조는 함께 사용된 다른 출처의 철회와 관계없이 자체 상태를 유지한다.
+
+최신 지식 조회와 `valid_at`은 먼저 Validity Period로 Revision을 선택한 후 현재 근거를 확인한다. 확인 당시의 상태와 현재 상태를 별도로 반환한다. 일부 근거가 무효가 되면 남은 자료만으로 확인을 자동 승계하지 않는다. 확인했던 Revision은 불변으로 보존하며 허용된 범위에서 역사적으로 조회할 수 있다. [ADR-0011](adr/0011-evidence-current-validity.md)

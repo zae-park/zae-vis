@@ -21,8 +21,14 @@ from starlette.staticfiles import StaticFiles
 from zaevis.application.commands import CommandService
 from zaevis.domain.command import Operation
 from zaevis.domain.core import Action, Actor, Scope, authorize, new_id
-from zaevis.domain.evidence import ArtifactVersion, Event, SourceRef
-from zaevis.domain.knowledge import ReviewChoice
+from zaevis.domain.evidence import (
+    ArtifactVersion,
+    Event,
+    SourceRef,
+    SourceStatus,
+    SourceTarget,
+)
+from zaevis.domain.knowledge import EpistemicState, ReviewChoice
 from zaevis.domain.registry import Registry
 from zaevis.domain.work import DecisionRef
 from zaevis.infrastructure.command import SQLiteCommandExecutor
@@ -38,6 +44,7 @@ from zaevis.interfaces.http_models import (
     ProposalBody,
     ReceiptResponse,
     ReviewBody,
+    SourceDispositionBody,
     TaskChangeBody,
 )
 from zaevis.interfaces.local_auth import PrincipalDirectory
@@ -290,7 +297,45 @@ def create_app(
                 result = session.knowledge.get_revision(asset_id, revision, scope)
             item = _required(result)
             _check_sources(session, scope, item.candidate.sources)
-            return {"asset": asset, "revision": item, "epistemic_state": item.epistemic_state}
+            statuses = tuple(session.evidence.current_status(SourceTarget.from_ref(source), scope)
+                             for source in item.candidate.sources)
+            active = statuses.count(SourceStatus.ACTIVE)
+            availability = "partial" if 0 < active < len(statuses) else "all_active" if active else "none_active"
+            current_state = item.epistemic_state
+            if current_state == EpistemicState.VERIFIED and availability != "all_active":
+                current_state = item.candidate.epistemic_state
+            return {
+                "asset": asset, "revision": item,
+                "epistemic_state": current_state if revision is None else item.epistemic_state,
+                "recorded_epistemic_state": item.epistemic_state,
+                "current_epistemic_state": current_state,
+                "current_evidence": {"availability": availability, "source_statuses": statuses},
+            }
+
+        return read(actor, scope, query)
+
+    @router.post("/source-decisions")
+    def change_source(
+        workspace_id: UUID, body: SourceDispositionBody, key: _Key,
+        actor: Annotated[Actor, Depends(principal)], project_id: UUID | None = None,
+    ) -> ReceiptResponse:
+        return ReceiptResponse.from_domain(writer().change_source(
+            actor, key, Scope(workspace_id, project_id), body.value(),
+        ))
+
+    @router.get("/source-decisions")
+    def source_decision(
+        workspace_id: UUID, actor: Annotated[Actor, Depends(principal)],
+        project_id: UUID | None = None, event_id: UUID | None = None, artifact_version_id: UUID | None = None,
+    ) -> _Response:
+        scope = Scope(workspace_id, project_id)
+        target = SourceTarget(event_id, artifact_version_id)
+
+        def query(session: CommandSession) -> _Response:
+            owner = session.evidence.validate_source(target, scope)
+            _read_permission(session, owner)
+            return {"status": session.evidence.current_status(target, scope),
+                    "decision": session.evidence.source_decision(target, scope)}
 
         return read(actor, scope, query)
 

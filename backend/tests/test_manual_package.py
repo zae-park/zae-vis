@@ -13,7 +13,15 @@ import pytest
 from zaevis.application.commands import CommandService
 from zaevis.domain.command import Outcome
 from zaevis.domain.core import Action, Actor, ActorKind, Grant, Scope, new_id
-from zaevis.domain.evidence import Artifact, ArtifactVersion, Event, SourceRef
+from zaevis.domain.evidence import (
+    Artifact,
+    ArtifactVersion,
+    Event,
+    SourceDisposition,
+    SourceInactive,
+    SourceRef,
+    SourceTarget,
+)
 from zaevis.domain.registry import BUILTIN_TYPES, Registry
 from zaevis.domain.work import ProjectState
 from zaevis.infrastructure.backup import BackupService
@@ -213,3 +221,21 @@ def test_package_excludes_events_with_redaction_and_direct_source_versions(tmp_p
         event: "redaction_unsupported", version.id: "redaction_unsupported",
     }
     assert all(file.sha256 != digest for file in manifest.files)
+
+
+def test_inactive_evidence_cannot_be_transferred_as_fresh_evidence(tmp_path: Path) -> None:
+    source = _system(tmp_path.resolve() / "source")
+    source.grants[source.user.id] += (Grant(source.user.id, source.scope, Action.MANAGE_EVIDENCE),)
+    event = SourceTarget(event_id=source.source_event)
+    version = SourceTarget(artifact_version_id=source.version)
+    commands = CommandService(source.executor)
+    with pytest.raises(SourceInactive, match="replacement"):
+        commands.change_source(source.user, "correct", source.scope, SourceDisposition(event, version))
+    commands.change_source(source.user, "retract", source.scope, SourceDisposition(event))
+    for events, versions in (((source.source_event,), ()), ((), (source.version,))):
+        with pytest.raises(SourceInactive, match="transfer"):
+            source.package.export(source.user, source.scope, tmp_path / "package",
+                                  events=events, versions=versions)
+    decision = commands.change_source(source.user, "retire-version", source.scope, SourceDisposition(version))
+    assert decision.result.target_id == source.version
+    assert not (tmp_path / "package").exists()

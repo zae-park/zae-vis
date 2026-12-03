@@ -2,9 +2,11 @@ import asyncio
 import hashlib
 import json
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from threading import Barrier
 from typing import cast
 from uuid import UUID
 
@@ -96,8 +98,8 @@ def api(tmp_path: Path) -> Api:
 
     identity_file = root / "identities.json"
     identity_file.write_text(json.dumps([
-        config(user, _USER_TOKEN, (Action.READ, Action.WRITE, Action.PROPOSE, Action.APPROVE_KNOWLEDGE), None),
-        config(agent, _AGENT_TOKEN, (Action.READ, Action.WRITE, Action.PROPOSE, Action.APPROVE_KNOWLEDGE), project),
+        config(user, _USER_TOKEN, (Action.READ, Action.WRITE, Action.PROPOSE, Action.APPROVE_KNOWLEDGE, Action.MANAGE_EVIDENCE), None),
+        config(agent, _AGENT_TOKEN, (Action.READ, Action.WRITE, Action.PROPOSE, Action.APPROVE_KNOWLEDGE, Action.MANAGE_EVIDENCE), project),
         config(no_read, _NO_READ_TOKEN, (Action.WRITE,), project),
     ]), encoding="utf-8")
     identity_file.chmod(0o600)
@@ -290,3 +292,149 @@ def test_architecture_static_registry_and_private_navigation_lists(api: Api) -> 
     assert next_page["next"] is None and ids[1] in json.dumps(next_page)
     denied = api.get(f"{api.base}/projects", _AGENT_TOKEN)
     assert denied.status_code == 403 and all(id_ not in denied.text for id_ in ids)
+
+
+def _evidence_inputs(api: Api) -> tuple[str, str, str]:
+    query = f"?project_id={api.project}"
+    path = f"{api.base}/events{query}"
+    ids = tuple(str(_result(api.post(path, key, {**_event(), "external_id": key}))["target_id"])
+                for key in ("first", "second"))
+    first, second = ids
+    return query, first, second
+
+
+def _evidence_proposal(*ids: str) -> dict[str, object]:
+    return {"id": str(new_id()), "operation": "create", "candidate": {
+        "type_id": "semantic.fact", "schema_version": 2,
+        "payload": {"subject": "sample", "predicate": "test", "value": True},
+        "sources": [{"locator": "whole", "observed_hash": "a" * 64, "event_id": id_} for id_ in ids],
+    }}
+
+
+def test_source_validity_in_fallback_and_history(api: Api) -> None:
+    query, first, second = _evidence_inputs(api)
+    proposals = f"{api.base}/proposals"
+    first_proposal = _evidence_proposal(first, second)
+    assert api.post(proposals + query, "initial", first_proposal, _AGENT_TOKEN).status_code == 200
+    review = {"choice": "approve", "evidence_support_confirmed": True}
+    approved = api.post(f"{proposals}/{first_proposal['id']}/review{query}", "initial", review)
+    assert approved.status_code == 200, approved.text
+    asset = _result(approved)["result_ref"]
+    knowledge = f"{api.base}/knowledge/{asset}{query}"
+    assert _result(api.get(knowledge))["epistemic_state"] == "verified"
+    revised = _evidence_proposal(first, second)
+    candidate = cast(dict[str, object], revised["candidate"])
+    candidate["valid_from"] = (api.now + timedelta(days=7)).isoformat()
+    revised.update(operation="update", target_id=asset, expected_revision=1)
+    assert api.post(proposals + query, "future", revised, _AGENT_TOKEN).status_code == 200
+    future = api.post(f"{proposals}/{revised['id']}/review{query}", "future", review)
+    assert future.status_code == 200, future.text
+
+    decisions = f"{api.base}/source-decisions{query}"
+    assert _result(api.get(f"{decisions}&event_id={first}")) == {"status": "active", "decision": None}
+    request = {"target": {"event_id": first}, "replacement": {"event_id": second}}
+    assert api.post(decisions, "denied", request, _AGENT_TOKEN).status_code == 403
+    assert api.post(f"{api.base}/source-decisions?project_id={api.other_project}", "cross", request).status_code == 404
+    decision = api.post(decisions, "correct", request)
+    assert decision.status_code == 200, decision.text
+    assert _result(api.post(decisions, "correct", request)) == _result(decision)
+    assert _code(api.post(decisions, "correct", {"target": request["target"]})) == "IDEMPOTENCY_CONFLICT"
+    assert _code(api.post(decisions, "fresh", request)) == "SOURCE_INACTIVE"
+    assert _result(api.get(f"{decisions}&event_id={first}"))["status"] == "corrected"
+    assert api.get(f"{api.base}/events/{first}{query}").status_code == 200
+    assert api.get(f"{decisions}&event_id={first}", _NO_READ_TOKEN).status_code == 403
+    assert _code(api.post(proposals + query, "blocked", _evidence_proposal(first), _AGENT_TOKEN)) == "SOURCE_INACTIVE"
+    assert api.post(proposals + query, "usable", _evidence_proposal(second), _AGENT_TOKEN).status_code == 200
+
+    # Even asking for an old valid time applies today's evidence status.
+    current = _result(api.get(knowledge + f"&valid_at={api.now:%Y-%m-%d}T00:00:00Z"))
+    revision = cast(dict[str, object], current["revision"])
+    assert revision["revision"] == 1
+    assert current["recorded_epistemic_state"] == "verified"
+    assert current["epistemic_state"] == "asserted"
+    assert current["current_evidence"] == {
+        "availability": "partial", "source_statuses": ["corrected", "active"],
+    }
+    history = _result(api.get(knowledge + "&revision=1"))
+    assert history["revision"] == revision
+    assert history["epistemic_state"] == "verified" and history["current_epistemic_state"] == "asserted"
+    assert api.post(decisions, "retract", {"target": {"event_id": second}}).status_code == 200
+    assert _result(api.get(knowledge))["current_evidence"] == {
+        "availability": "none_active", "source_statuses": ["corrected", "retracted"],
+    }
+
+
+def test_source_disposition_and_approval_are_serialized(api: Api) -> None:
+    query, first, second = _evidence_inputs(api)
+    proposals = f"{api.base}/proposals"
+    decisions = f"{api.base}/source-decisions{query}"
+    command = {"choice": "approve", "evidence_support_confirmed": True}
+    for source in (first, second):
+        proposal = _evidence_proposal(source)
+        assert api.post(proposals + query, source, proposal).status_code == 200
+        review = f"{proposals}/{proposal['id']}/review{query}"
+        retract = {"target": {"event_id": source}}
+        if source == first:
+            assert api.post(decisions, source, retract).status_code == 200
+            assert _code(api.post(review, source, command)) == "SOURCE_INACTIVE"
+        else:
+            barrier = Barrier(2)
+
+            def submit(path: str, body: object, sync: Barrier, key: str) -> Response:
+                sync.wait(timeout=10)
+                return api.post(path, key, body)
+
+            with ThreadPoolExecutor(2) as pool:
+                approval = pool.submit(submit, review, command, barrier, source)
+                retraction = pool.submit(submit, decisions, retract, barrier, source)
+                result = approval.result(timeout=15)
+                assert retraction.result(timeout=15).status_code == 200
+            if result.status_code == 200:
+                asset = _result(result)["result_ref"]
+                assert _result(api.get(f"{api.base}/knowledge/{asset}{query}"))["epistemic_state"] == "asserted"
+            else:
+                assert _code(result) == "SOURCE_INACTIVE"
+        with transaction(api.path) as connection:
+            stored = connection.execute(
+                "SELECT count(*) FROM knowledge_revision WHERE proposal_id = ?", (proposal["id"],),
+            ).fetchone()
+            reviewed = connection.execute(
+                "SELECT count(*) FROM command_receipt WHERE operation = 'knowledge.review' AND request_key = ?",
+                (source,),
+            ).fetchone()
+        assert stored == reviewed and (source != first or stored == (0,))
+
+
+def test_source_disposition_rolls_back_with_command_metadata(api: Api) -> None:
+    query, first, _ = _evidence_inputs(api)
+    decisions = f"{api.base}/source-decisions{query}"
+    request = {"target": {"event_id": first}}
+    with transaction(api.path) as connection:
+        connection.execute("""
+            CREATE TRIGGER injected_failure BEFORE INSERT ON outbox_event
+            WHEN NEW.event_type = 'evidence.disposition'
+            BEGIN SELECT RAISE(ABORT, 'injected'); END
+        """)
+    assert api.post(decisions, "atomic", request).status_code == 500
+    assert _result(api.get(f"{decisions}&event_id={first}"))["status"] == "active"
+    with transaction(api.path) as connection:
+        for table in ("command_receipt", "command_audit"):
+            assert connection.execute(
+                f"SELECT count(*) FROM {table} WHERE operation = 'evidence.disposition'",
+            ).fetchone() == (0,)
+        connection.execute("DROP TRIGGER injected_failure")
+    assert api.post(decisions, "atomic", request).status_code == 200
+    with transaction(api.path) as connection:
+        row = connection.execute("""
+            SELECT count(*) FROM command_receipt r
+            JOIN source_decision s ON s.id = r.result_ref
+            JOIN command_audit a ON a.receipt_id = r.id
+            JOIN outbox_event e ON e.receipt_id = r.id
+            JOIN outbox_delivery d ON d.event_id = e.id
+        """).fetchone()
+        assert row == (1,)
+        for sql in ("UPDATE source_decision SET actor_id = 'changed'",
+                    "DELETE FROM source_decision",
+                    "INSERT OR REPLACE INTO source_decision SELECT * FROM source_decision"):
+            with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+                connection.execute(sql)

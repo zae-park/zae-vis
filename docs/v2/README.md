@@ -42,6 +42,7 @@
 - [ADR-0002 도메인/스키마 진화](adr/0002-schema-evolution.md)
 - [ADR-0003 MVP 실행 스택](adr/0003-mvp-stack.md)
 - [Phase 1 실행 백로그](phase1-backlog.md)
+- [Phase 2 실행 백로그](phase2-backlog.md)
 
 ## 확정된 후속 설계
 - [Concept Evolution Service 및 승인 계약](concept-evolution.md)

@@ -15,7 +15,7 @@ from zaevis.infrastructure.command import SQLiteCommandExecutor
 from zaevis.infrastructure.managed_files import DATABASE_FILE
 from zaevis.infrastructure.manual_package import ManualPackageService
 from zaevis.infrastructure.schema import JsonSchemaValidator
-from zaevis.infrastructure.settings import initialize_runtime
+from zaevis.infrastructure.settings import initialize_runtime, upgrade_runtime
 from zaevis.interfaces.architecture_demo import make_demo
 from zaevis.interfaces.http import create_app
 from zaevis.interfaces.http_models import ReceiptResponse
@@ -57,7 +57,7 @@ def _package(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("initialize", "adopt-v7", "serve", "architecture-demo", "package-export",
+    parser.add_argument("mode", choices=("initialize", "adopt-v7", "upgrade", "serve", "architecture-demo", "package-export",
                                          "package-inspect", "package-dry-run", "package-apply"))
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--identity-file", type=Path)
@@ -77,6 +77,9 @@ def main() -> None:
         return
     if mode in {"initialize", "adopt-v7"}:
         initialize_runtime(path, adopt=mode == "adopt-v7")
+        return
+    if mode == "upgrade":
+        print(upgrade_runtime(path))
         return
     identity_file = cast(Path | None, options.identity_file)
     if identity_file is None:

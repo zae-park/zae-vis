@@ -111,7 +111,7 @@ def setup(tmp_path: Path) -> Setup:
     before = Event(new_id(), scope, "legacy", "sample", "note", _NOW, _NOW, "blob", _HASH)
     evidence = SQLiteEvidenceRepository(path)
     evidence.ingest_event(before)
-    assert migrate(path) == migrate(path) == 7
+    assert migrate(path, MIGRATIONS[:7]) == migrate(path, MIGRATIONS[:7]) == 7
     initialize_runtime(path, adopt=True)
     with transaction(path) as connection:
         assert connection.execute(
@@ -142,7 +142,7 @@ def test_upgrade_preserves_published_migrations_and_v6_task(tmp_path: Path) -> N
     work.change_task(scope, TaskChange(1, 0, TaskStatus.READY, details), access)
     current = work.change_task(scope, TaskChange(2, 0, TaskStatus.IN_PROGRESS, details, _LEASE), access)
     checkpoint = work.checkpoint(scope, 3, 1, CheckpointNotes("Before upgrade"), access)
-    assert migrate(path) == 7
+    assert migrate(path) == 8
     assert work.get_task(scope) == current
     assert work.get_checkpoint(scope, checkpoint.id) == checkpoint
     assert _counts(path) == (0, 0, 0, 0)

@@ -152,3 +152,11 @@
 - 합성 사용자와 두 합성 Actor로 같은 loopback Runtime에서 Legacy Import, 지식 승인과 출처 조회, Task Lease·Checkpoint·Handoff, 중복 명령과 충돌, Inspector, 백업과 격리 복구를 검증했다. Inspector의 늦은 응답이 새 선택을 덮는 문제를 수정하고 `/v2/` 응답에 `Cache-Control: no-store`를 적용했다.
 - Linux Python 3.12.14 및 3.13.5에서 locked Ruff, Pyright Strict 및 pytest 각 99건, 기존 Node 199건, wheel 내 웹 자산 검사와 Chromium 통합 시나리오를 통과했다. 합성 화면 9장과 원격 검증은 [Phase 1 종료 검증](phase1-exit.md)에 연결한다.
 - v1–v7 SQL과 체크섬을 보존했다. 원격 Python/Architecture 및 레거시 CI 통과로 로컬 Phase 1 Exit Gate는 PASS다. 불변식 부분 충족 항목, 미검증 플랫폼, Phase 2 선행 작업 및 장기 운영 제약은 [종료 검증](phase1-exit.md)에 기록했다.
+
+## P2-01 출처 정정·철회 및 현재 효력 (2026-12-03)
+
+- Phase 1 기준 `2dab07428ca588cc7e395da88dd6967ecadb419f`에서 Phase 2를 시작했다. P2-01~09의 의존성, 재사용할 기존 구현, 수용 기준을 확정했다. [Phase 2 백로그](phase2-backlog.md)
+- v8은 원본 소유 Scope의 USER가 READ 및 `manage_evidence` Grant로 결정한 정정·철회를 추가한다. 불변 원본과 Revision을 보존하고 현재 효력은 원본 ID 및 명시적인 Artifact provenance를 따라 평가한다. Proposal 제출과 승인에 재검증을 추가했다. 효력 결정은 Receipt/Audit/Outbox와 같은 트랜잭션으로 기록한다. [ADR-0011](adr/0011-evidence-current-validity.md)
+- 지식 API는 기록된 검토와 현재 효력을 구분한다. Valid Time fallback에서도 현재 효력을 확인하며, 일부 무효로 인해 이전 검토를 자동 승계하지 않는다. 현재 유효한 참조는 독립적으로 표시한다. v7 운영 DB는 명시적 로컬 `upgrade`로 전환한다. v1–v7 SQL·checksum을 유지하며 v7/v8 백업을 격리 복구할 수 있다.
+- Linux Python 3.12.14/3.13.5 locked Ruff, Pyright Strict, pytest 각 104건 및 레거시 Node 199건이 통과했다. localhost와 Chromium 회귀, 서버 재시작·복구 이력 보존, 두 동시 HTTP 쓰기, outbox 강제 실패 롤백 및 재시도를 확인했다. [dev 원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
+- 예약·소급·철회 취소, 기존 배포 사본 회수, provenance 없는 복제본, 개인정보 Purge 및 과거 Transaction Time 재현은 후속 범위다. 다음 단계는 P2-02의 provider 독립 추출 포트와 합성 adapter다.

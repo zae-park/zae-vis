@@ -18,7 +18,7 @@ from zaevis.domain.core import (
     new_id,
     require_source_read,
 )
-from zaevis.domain.evidence import Artifact, ArtifactVersion, Event
+from zaevis.domain.evidence import Artifact, ArtifactVersion, Event, SourceDisposition
 from zaevis.domain.knowledge import Proposal, ReviewChoice
 from zaevis.domain.work import CheckpointNotes, HandoffStatus, ProjectState, TaskDetails
 from zaevis.ports.command import CommandExecutor, CommandSession, Mutation
@@ -53,6 +53,16 @@ class CommandService:
         request = (event.source_instance, event.external_id, event.event_kind, event.occurred_at,
                    event.payload_ref, event.payload_hash, event.redaction)
         return self._run(actor, key, event.scope, Operation.EVENT_INGEST, request, mutate)
+
+    def change_source(self, actor: Actor, key: str, scope: Scope, disposition: SourceDisposition) -> Receipt:
+        def mutate(session: CommandSession) -> CommandResult:
+            access = session.access
+            decision = session.evidence.change_source(
+                scope, disposition, access.principal, access.grants, access.now,
+            )
+            return CommandResult(disposition.target.id, result_ref=decision.id)
+
+        return self._run(actor, key, scope, Operation.SOURCE_DISPOSITION, disposition, mutate)
 
     def create_artifact(self, actor: Actor, key: str, artifact: Artifact) -> Receipt:
         def mutate(session: CommandSession) -> CommandResult:

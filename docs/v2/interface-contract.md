@@ -76,3 +76,11 @@ Knowledge 검토 충돌처럼 정본에 확정된 결정은 별도 성공 Receip
 ### 로컬 Manual Package
 
 같은 모듈의 `package-export`, `package-inspect`, `package-dry-run`, `package-apply`를 사용한다. 공통으로 `--data-dir`, `--identity-file`, `--package-dir`를 지정한다. Export는 `--workspace`, 선택 `--project`와 하나 이상의 `--event` 또는 `--version` ID를 받는다. Inspect는 스키마와 파일을 검사한다. Dry Run에는 대상 `--workspace` 및 선택 `--project`를 지정하고, Apply에서는 같은 대상과 Dry Run의 `--plan-hash`, 재시도에 사용할 `--request-key`를 입력한다. 인증이 필요한 Package 명령은 자격을 로컬 프롬프트에서 받는다. [ADR-0009](adr/0009-local-api-manual-package.md).
+
+## P2-01 Evidence 효력 API
+
+- `POST W/source-decisions?project_id=...`는 `Idempotency-Key` 및 `{"target":{"event_id":"UUID"},"replacement":{"artifact_version_id":"UUID"}}` 형식을 받는다. `replacement`를 생략하면 철회다. 각 대상에는 `event_id` 또는 `artifact_version_id` 중 하나만 지정한다. 원본과 대체 자료는 요청의 정확한 소유 Scope에 속해야 하며 USER에게 READ 및 `manage_evidence` Grant가 필요하다.
+- `GET W/source-decisions?project_id=...&event_id=...` 또는 `artifact_version_id`는 현재 상태와 해당 원본의 직접 결정을 반환한다. 타 Scope는 조회할 수 없다. 직접 결정이 없으면 `decision`은 null이다. 상태는 `active`, `corrected`, `retracted`, `depends_on_inactive` 중 하나다.
+- Knowledge 상세 응답에 `current_evidence`의 `availability` (`all_active`, `partial`, `none_active`)와 원래 참조 순서의 `source_statuses`, `recorded_epistemic_state`, `current_epistemic_state`를 추가했다. `epistemic_state`는 현재/valid-time 요청에서 현재 상태, 번호를 지정한 Revision 요청에서 기록된 상태다. 현재 상태가 필요한 소비자는 `current_epistemic_state`를 사용한다.
+- 출처가 현재 무효인 Proposal 제출·승인, 무효한 대체 자료 지정 또는 이미 처리된 원본을 새 키로 재처리하면 `409 SOURCE_INACTIVE`를 반환한다. 권한 오류와 idempotency 충돌은 기존 계약을 따른다.
+- 등록된 운영 DB를 v8로 전환하려면 백업과 서버 종료 후 `backend/`에서 `uv run --locked python -m zaevis.interfaces.local upgrade --data-dir /absolute/v2`를 실행한다.

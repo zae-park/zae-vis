@@ -30,9 +30,10 @@ def _exclude_snapshot(root: Path) -> None:
             raise PermissionError("backup or isolated restore cannot run services")
 
 
-def _ledger(connection: sqlite3.Connection) -> None:
+def _ledger(connection: sqlite3.Connection, *, allow_v7: bool = False) -> None:
     expected = [(migration.version, migration.checksum) for migration in MIGRATIONS]
-    if connection.execute("SELECT version, checksum FROM schema_migration ORDER BY version").fetchall() != expected:
+    applied = connection.execute("SELECT version, checksum FROM schema_migration ORDER BY version").fetchall()
+    if applied != expected and not (allow_v7 and applied == expected[:7]):
         raise ValueError("operational database requires the current migration ledger")
 
 
@@ -53,6 +54,12 @@ def initialize_runtime(path: Path, *, adopt: bool = False) -> None:
             pass
         migrate(path)
     registration = secrets.randbelow(2**31 - 1) + 1
+    if adopt:
+        with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as connection:
+            _ledger(connection, allow_v7=True)
+            if connection.execute("PRAGMA application_id").fetchone() != (0,):
+                raise PermissionError("previously registered database cannot be adopted")
+        migrate(path)
     with transaction(path) as connection:
         _ledger(connection)
         if connection.execute("PRAGMA application_id").fetchone() != (0,):
@@ -65,7 +72,13 @@ def initialize_runtime(path: Path, *, adopt: bool = False) -> None:
     sync_directory(root)
 
 
-def require_runtime_database(path: Path) -> None:
+def upgrade_runtime(path: Path) -> int:
+    """Advance an already registered operational database without activating any snapshot."""
+    require_runtime_database(path, allow_v7=True)
+    return migrate(path)
+
+
+def require_runtime_database(path: Path, *, allow_v7: bool = False) -> None:
     root = checked_root(path.parent)
     _exclude_snapshot(root)
     try:
@@ -73,7 +86,7 @@ def require_runtime_database(path: Path) -> None:
         db = checked_path(root, path.name)
         data: object = json.loads(marker.read_text(encoding="utf-8"))
         with closing(sqlite3.connect(f"{db.as_uri()}?mode=ro", uri=True)) as connection:
-            _ledger(connection)
+            _ledger(connection, allow_v7=allow_v7)
             row = connection.execute("PRAGMA application_id").fetchone()
         if row is None or not row[0] or data != {"database": path.name, "registration": row[0]}:
             raise PermissionError("operational registration mismatch")

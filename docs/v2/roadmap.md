@@ -47,4 +47,6 @@ Phase 1에 최소 type registry/schema version/migration ledger와 Architecture 
 
 ## Phase 1 검증 및 Phase 2 진입
 
-[Phase 1 종료 검증](phase1-exit.md)에 판정, 불변식 매트릭스 및 Phase 2 의존성 순서를 기록한다. 출처 철회 가시성과 현재 근거 판정을 먼저 다루고 승인 경계를 확정한 뒤 추출 기능을 연결한다. Phase 2 구현은 별도 지시를 따른다.
+[Phase 1 종료 검증](phase1-exit.md)에 판정, 불변식 매트릭스 및 Phase 2 의존성 순서를 기록한다. 출처 철회 가시성과 현재 근거 판정을 먼저 다루고 승인 경계를 확정한 뒤 추출 기능을 연결한다. Phase 2는 P2-01부터 시작했으며 단계별 진행 결과는 progress.md에 기록한다.
+
+Phase 2 착수 순서와 수용 기준은 [Phase 2 실행 백로그](phase2-backlog.md)에 기록한다.
