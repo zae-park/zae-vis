@@ -84,3 +84,9 @@ Knowledge 검토 충돌처럼 정본에 확정된 결정은 별도 성공 Receip
 - Knowledge 상세 응답에 `current_evidence`의 `availability` (`all_active`, `partial`, `none_active`)와 원래 참조 순서의 `source_statuses`, `recorded_epistemic_state`, `current_epistemic_state`를 추가했다. `epistemic_state`는 현재/valid-time 요청에서 현재 상태, 번호를 지정한 Revision 요청에서 기록된 상태다. 현재 상태가 필요한 소비자는 `current_epistemic_state`를 사용한다.
 - 출처가 현재 무효인 Proposal 제출·승인, 무효한 대체 자료 지정 또는 이미 처리된 원본을 새 키로 재처리하면 `409 SOURCE_INACTIVE`를 반환한다. 권한 오류와 idempotency 충돌은 기존 계약을 따른다.
 - 등록된 운영 DB를 v8로 전환하려면 백업과 서버 종료 후 `backend/`에서 `uv run --locked python -m zaevis.interfaces.local upgrade --data-dir /absolute/v2`를 실행한다.
+
+## P2-02 내부 추출 API
+
+`zaevis.ports.extraction`의 `ExtractionPort`는 `ExtractionInput`과 취소 체크포인트를 받아 `AdapterResult`를 반환한다. 내부 호출자는 `ExtractionService.run(actor, request, cancelled=...)`로 권한·바이트 검증과 정규화를 적용하고, 버전·방법·fingerprint·후보·실패 사유를 담은 `ExtractionResult`를 받는다. P2-02에서는 내부 Python API를 제공한다. HTTP·MCP 경로 및 저장 작업은 후속 범위다.
+
+원본 선택은 관리 파일의 `whole` 또는 `bytes:<start>:<end>`만 지원한다. 동일 요청을 다시 실행해도 쓰기나 승인 상태 변화가 없다. 결과를 Proposal로 사용하려면 기존 CommandService에서 새 명령으로 제출한다. `source_unavailable`은 부재 또는 권한 거절을 함께 나타낸다. `source_inactive`, `integrity_mismatch`, `no_evidence`, `ambiguous`, `unsupported_schema`, `cancelled`, `adapter_failure`, `invalid_output` 등은 원문·어댑터 예외 메시지 없이 구조화된다. [ADR-0012](adr/0012-knowledge-extraction-port.md)

@@ -160,3 +160,10 @@
 - 지식 API는 기록된 검토와 현재 효력을 구분한다. Valid Time fallback에서도 현재 효력을 확인하며, 일부 무효로 인해 이전 검토를 자동 승계하지 않는다. 현재 유효한 참조는 독립적으로 표시한다. v7 운영 DB는 명시적 로컬 `upgrade`로 전환한다. v1–v7 SQL·checksum을 유지하며 v7/v8 백업을 격리 복구할 수 있다.
 - Linux Python 3.12.14/3.13.5 locked Ruff, Pyright Strict, pytest 각 104건 및 레거시 Node 199건이 통과했다. localhost와 Chromium 회귀, 서버 재시작·복구 이력 보존, 두 동시 HTTP 쓰기, outbox 강제 실패 롤백 및 재시도를 확인했다. [dev 원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
 - 예약·소급·철회 취소, 기존 배포 사본 회수, provenance 없는 복제본, 개인정보 Purge 및 과거 Transaction Time 재현은 후속 범위다. 다음 단계는 P2-02의 provider 독립 추출 포트와 합성 adapter다.
+
+## P2-02 Knowledge Extraction Port (2026-12-04)
+
+- P2-01 기준 `617e19c8fb89a44d0b923d739775907d0e3861b9`에서 provider 독립 추출 포트 v1과 내부 읽기 서비스를 구현했다. 기존 Candidate, Registry, SourceRef를 재사용하며 추출 방식·버전, 불확실성, 구조화된 abstention과 안정적인 후보 fingerprint를 반환한다. [ADR-0012](adr/0012-knowledge-extraction-port.md)
+- 수동 어댑터 v1은 명시적 UTF-8 사실 레코드에서 `semantic.fact` Schema v2의 기본 필드를 추출한다. 그 외 타입·버전은 미지원이다. 관리 파일의 전체 digest와 locator 범위 관찰 hash를 검증하고, 호출 전후에 현재 READ와 출처 효력을 재확인한다. 원격 파일 다운로드, 정본 저장, 명령 실행 및 승인 상태 변경은 없다.
+- Linux Python 3.12.14·3.13.5에서 locked Ruff, Pyright Strict, pytest 각각 119건 통과. 추출 재현, 후보 순서·fingerprint, 원본 손상, 범위 위반, 파생 철회, 권한 회수·취소 경쟁, 실패·재시도, Proposal 재검증 및 추출 무쓰기 테스트를 합성 자료로 실행했다. Chromium 통합과 레거시 Node 199건도 통과했다. v1–v8 SQL, 체크섬과 의존성 lock을 보존했다. [dev 원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
+- 취소는 협력적이다. 나중에 Proposal로 사용할 때에는 기존 쓰기 권한 및 현재 근거 재검증을 거친다. 다음 P2-03은 후보 의미 검증과 충돌 사유를 다룬다. Lifecycle, LLM/MCP/RAG, Concept 활성화는 후속 범위다.
