@@ -32,6 +32,7 @@ from zaevis.ports.validation import (
     CanonicalMatch,
     CheckState,
     EvidenceSupport,
+    ExistingFact,
     Reason,
     Recommendation,
     Relation,
@@ -87,6 +88,17 @@ def classify(scope: Scope, candidate: Candidate, other_scope: Scope, other: Cand
     if set(candidate.sources).issubset(other.sources):
         return Relation.DUPLICATE
     return Relation.ADDITIONAL_EVIDENCE
+
+
+def canonical_matches(scope: Scope, candidate: Candidate, facts: tuple[ExistingFact, ...]) -> tuple[CanonicalMatch, ...]:
+    if not _clear_identity(candidate):
+        return ()
+    return tuple(
+        CanonicalMatch(relation, fact.revision.asset_id, fact.revision.revision, fact.current_revision,
+                       fact.revision.candidate.validity, fact.source_statuses)
+        for fact in facts
+        if (relation := classify(scope, candidate, scope, fact.revision.candidate)) is not None
+    )
 
 
 def _evidence_support(scope: Scope, candidate: Candidate, records: tuple[Candidate, ...], ambiguous: bool) -> EvidenceSupport:
@@ -185,8 +197,10 @@ class ValidationService:
         ambiguous = any(issue.code in (IssueCode.AMBIGUOUS, IssueCode.LIMIT_EXCEEDED) for issue in manual.issues)
         try:
             windows = tuple(dict.fromkeys(candidate.validity for _, candidate in drafts))
-            snapshot = dict(zip(windows, self._catalog.facts(actor, request.scope, windows), strict=True))
             self._source.recheck(actor, request)
+            snapshot = dict(zip(windows, self._catalog.facts(
+                actor, request.scope, windows, source=request.source,
+            ), strict=True))
         except ExtractionSourceError as error:
             return tuple(_source_failure(check, error) for check, _ in drafts)
 
@@ -196,12 +210,7 @@ class ValidationService:
                  and previous.policy_version == POLICY_VERSION else {})
         results: list[CandidateValidation] = []
         for check, candidate in drafts:
-            canonical = tuple(
-                CanonicalMatch(relation, fact.revision.asset_id, fact.revision.revision, fact.current_revision,
-                               fact.revision.candidate.validity, fact.source_statuses)
-                for fact in snapshot[candidate.validity]
-                if (relation := classify(request.scope, candidate, request.scope, fact.revision.candidate)) is not None
-            ) if _clear_identity(candidate) else ()
+            canonical = canonical_matches(request.scope, candidate, snapshot[candidate.validity])
             batch = tuple(
                 BatchMatch(relation, other.fingerprint) for other, other_candidate in drafts
                 if other.fingerprint != check.fingerprint and _clear_identity(other_candidate)

@@ -13,6 +13,7 @@ import pytest
 from zaevis.adapters.manual_extraction import FACT_SCHEMA, ManualExtraction
 from zaevis.application.commands import CommandService
 from zaevis.application.extraction import ExtractionService
+from zaevis.application.lifecycle import Submission
 from zaevis.domain.core import Action, Actor, ActorKind, Grant, Scope, new_id
 from zaevis.domain.evidence import (
     Artifact,
@@ -26,8 +27,6 @@ from zaevis.domain.evidence import (
 from zaevis.domain.knowledge import (
     Candidate,
     EpistemicState,
-    Proposal,
-    ProposalOperation,
     ReviewChoice,
     TypedContent,
 )
@@ -35,6 +34,7 @@ from zaevis.domain.registry import BUILTIN_TYPES, Registry
 from zaevis.domain.work import ProjectState
 from zaevis.infrastructure.command import SQLiteCommandExecutor
 from zaevis.infrastructure.extraction import SQLiteExtractionSource
+from zaevis.infrastructure.lifecycle_reader import local_lifecycle
 from zaevis.infrastructure.managed_files import (
     DATABASE_FILE,
     ManagedFiles,
@@ -57,6 +57,7 @@ from zaevis.ports.extraction import (
     KnowledgeSchema,
     Uncertainty,
 )
+from zaevis.ports.lifecycle import LifecycleConflict
 from zaevis.ports.workspace import Workspace
 
 _NOW = datetime(2026, 12, 4, tzinfo=UTC)
@@ -304,13 +305,13 @@ def test_service_normalizes_candidate_order_and_rejects_invalid_payload(runtime:
 
 def test_extracted_candidates_still_require_current_evidence_at_submit_and_approval(runtime: Runtime) -> None:
     source = runtime.event(manual_facts(_FACT))
-    result = runtime.service().run(runtime.user, runtime.request(source))
-    candidate = result.candidates[0].value.candidate
-    proposal = Proposal(new_id(), runtime.scope, ProposalOperation.CREATE, candidate)
-    runtime.commands.submit_knowledge(runtime.user, "submit", proposal)
+    service = local_lifecycle(runtime.executor, runtime.registry)
+    draft = service.preview(runtime.user, runtime.request(source))
+    selection = Submission(new_id(), draft.report.candidates[0].fingerprint)
+    service.submit(runtime.user, "submit", draft, selection)
     runtime.retract(source)
-    with pytest.raises(SourceInactive):
-        runtime.commands.submit_knowledge(runtime.user, "submit-late", replace(proposal, id=new_id()))
+    with pytest.raises(LifecycleConflict):
+        service.submit(runtime.user, "submit-late", draft, replace(selection, proposal_id=new_id()))
     with pytest.raises(SourceInactive):
         runtime.commands.review_knowledge(runtime.user, "approve-late", runtime.scope,
-                                          proposal.id, ReviewChoice.APPROVE)
+                                          selection.proposal_id, ReviewChoice.APPROVE)

@@ -12,6 +12,8 @@ from zaevis.domain.command import IdempotencyConflict
 from zaevis.domain.core import ReferenceUnavailable
 from zaevis.domain.evidence import SourceInactive
 from zaevis.ports.evidence import EventConflict
+from zaevis.ports.extraction import ExtractionSourceError, IssueCode
+from zaevis.ports.lifecycle import LifecycleConflict
 
 
 class ApiFailure(Exception):
@@ -35,6 +37,12 @@ def _classify(error: Exception) -> tuple[int, str]:
         return 409, "IDEMPOTENCY_CONFLICT"
     if isinstance(error, SourceInactive):
         return 409, "SOURCE_INACTIVE"
+    if isinstance(error, LifecycleConflict):
+        return 409, "LIFECYCLE_REVALIDATION_REQUIRED"
+    if isinstance(error, ExtractionSourceError):
+        if error.code in {IssueCode.SOURCE_UNAVAILABLE, IssueCode.PROTECTED_SOURCE}:
+            return 404, "RESOURCE_UNAVAILABLE"
+        return 409, error.code.value.upper()
     if isinstance(error, EventConflict):
         return 409, "EVENT_CONFLICT"
     if isinstance(error, ReferenceUnavailable):

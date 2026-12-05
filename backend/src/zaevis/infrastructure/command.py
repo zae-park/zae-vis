@@ -27,6 +27,7 @@ from zaevis.infrastructure.evidence import (
     optional_uuid,
 )
 from zaevis.infrastructure.knowledge import SQLiteKnowledgeRepository
+from zaevis.infrastructure.lifecycle import SQLiteLifecycleStore
 from zaevis.infrastructure.managed_files import (
     MANAGED_PREFIX,
     managed_path,
@@ -141,6 +142,7 @@ class SQLiteCommandExecutor:
             SQLiteKnowledgeRepository(self._path, self._registry, connection=connection),
             SQLiteWorkRepository(self._path, connection=connection),
             SQLiteWorkspaceRepository(self._path, connection=connection),
+            SQLiteLifecycleStore(connection, self._path.parent),
             self._managed_reference,
         )
 

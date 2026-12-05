@@ -96,3 +96,9 @@ Knowledge 검토 충돌처럼 정본에 확정된 결정은 별도 성공 Receip
 `ValidationService.validate(actor, request, extraction, previous=...)`는 P2-02 요청과 결과를 받아 정책 버전이 있는 `ValidationReport`를 반환한다. `CandidateValidation`은 fingerprint, 결합·스키마·참조·무결성 검사, 현재 출처 상태, 근거 판단, 사용자 검토 여부, 사유와 권고를 담는다. 정본 비교에 Asset ID, 선택 Revision, 현재 Revision, 유효기간과 참조 상태가 있으며 배치 비교에는 상대 후보 fingerprint가 있다.
 
 권고는 `create`, `add_evidence`, `no_change`, `review_conflict`, `hold`, `block`이다. 내부 Python 읽기 API이며 정본 쓰기나 승인 권한을 제공하지 않는다. 이전 보고서는 변경 감지의 비교 입력으로만 사용한다. [ADR-0013](adr/0013-knowledge-validation.md)
+
+## P2-04 내부 Knowledge Lifecycle API
+
+`zaevis.infrastructure.lifecycle_reader.local_lifecycle(executor, registry)`로 구성한다. `preview(actor, request)`는 전체 관리 사실 원본을 미리 본다. `submit(actor, key, draft, selection)`에는 후보 fingerprint와 Proposal ID를 지정한다. 변경 제안에는 Asset ID와 Expected Revision을 함께 지정한다. `review`는 기존 승인·반려·철회에, `archive`는 이유가 있는 보관 제안에 사용한다.
+
+`reader.pending(actor, scope, after=..., limit=...)`와 `reader.proposal(actor, scope, proposal_id)`는 현재 READ에 따라 검토 목록 및 단건을 반환한다. Proposal과 검토 기록은 재시작 이후 유지된다. 추출 결과와 미제출 보고서는 다시 계산한다. 기존 HTTP에서 적용 재검증이 필요하면 `409 LIFECYCLE_REVALIDATION_REQUIRED`를 반환한다. 운영 v7/v8 DB는 기존 로컬 `upgrade` 명령으로 v9을 적용할 수 있으며 스냅샷은 격리 상태를 유지한다. [ADR-0014](adr/0014-knowledge-lifecycle.md)

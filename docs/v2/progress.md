@@ -174,3 +174,10 @@
 - 정본과 배치 비교를 따로 기록한다. 중복, 근거 추가, 상충 값, 기간 및 조건 차이를 분리하고 단위·조건 의미가 불확실하면 검토에 남긴다. 정본 관측은 선택 Revision, 현재 포인터, 기간 및 출처 상태를 포함한다. 이전 보고서와 달라진 경우 재검토를 표시하며 현재 볼 수 없는 정본을 공개하지 않는다.
 - Linux Python 3.12.14·3.13.5에서 locked Ruff, Pyright Strict, pytest 각각 124건을 통과했다. fingerprint·locator·hash 위조, 전이 철회, READ 회수, 정본 포인터 변경, 무쓰기, 순서 독립성을 합성 데이터로 검증했다. Chromium 통합과 레거시 Node 199건을 통과했다. v1–v8 SQL·체크섬과 의존성 lock을 보존했다. [dev 원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
 - 근거 판단은 명시적 수동 레코드의 claim에 한정되며 사용자 검토·verified 상태나 자동 적용을 제공하지 않는다. P2-04에서 권고를 기존 Proposal/Review 흐름에 연결하고 쓰기 시점에 Revision·출처를 재검증한다.
+
+## P2-04 Knowledge Lifecycle (2026-12-05)
+
+- 기준 `470fffa53701e16c5c3e8bda377d37a69d0878cb`에서 내부 Knowledge Lifecycle 및 검토 읽기 모델을 구현했다. 입력과 비교 대상의 Scope·READ·현재 효력을 보고서 반환 전 한 읽기 스냅샷에서 확인한다. 발췌 또는 변경된 Draft·보고서로 배치 충돌과 차단을 우회할 수 없다. [ADR-0014](adr/0014-knowledge-lifecycle.md)
+- 기존 Proposal/Review, CAS, Command Receipt/Audit/Outbox를 재사용한다. 신규·근거 추가·명시적 정정·보관 및 반려/철회를 연결하고 원본·비교·배치·정책을 제출과 승인 시 다시 확인한다. v9의 불변 결합 레코드는 정책과 후보·배치·비교·Proposal digest만 추가한다. 미제출 보고서는 재계산하며 제출된 Proposal과 검토·처리 이력은 재기동 이후 보존된다.
+- Linux Python 3.12·3.13에서 locked Ruff, Pyright Strict, pytest 각각 131건 통과. READ 회수 경쟁, 위조/분할 배치, 동시 생성 승인, Revision 변경, 원자적 롤백, 재시작, v7·v8 백업 복구 및 v9 전환을 합성 데이터로 확인했다. Chromium 통합 및 레거시 Node 199건 통과. 기존 v1–v8 SQL·체크섬과 의존성 lock을 보존했다. [dev 원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
+- 전체 Evolution Center UI와 원격 추출 API, 자동 승인·병합, 실제 LLM/MCP/RAG, Concept Evolution 실행은 후속 범위다. 다음 작업은 P2-05의 불변 Concept/Schema snapshot과 영구 저장소다.

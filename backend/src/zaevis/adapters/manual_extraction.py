@@ -17,7 +17,7 @@ from zaevis.ports.extraction import (
 )
 
 FACT_SCHEMA = KnowledgeSchema("semantic.fact", 2)
-_HEADER = "zaevis.manual-facts/v1"
+MANUAL_HEADER = "zaevis.manual-facts/v1"
 _FIELDS = {"subject", "predicate", "value"}
 
 
@@ -45,7 +45,7 @@ class ManualExtraction:
         except UnicodeError:
             return AdapterResult(issues=(*issues, ExtractionIssue(IssueCode.NO_EVIDENCE)))
         header, _, body = text.partition("\n")
-        if header.rstrip("\r") != _HEADER or not body.strip():
+        if header.rstrip("\r") != MANUAL_HEADER or not body.strip():
             return AdapterResult(issues=(*issues, ExtractionIssue(IssueCode.NO_EVIDENCE)))
 
         candidates: dict[str, ExtractedCandidate] = {}

@@ -142,7 +142,7 @@ def test_upgrade_preserves_published_migrations_and_v6_task(tmp_path: Path) -> N
     work.change_task(scope, TaskChange(1, 0, TaskStatus.READY, details), access)
     current = work.change_task(scope, TaskChange(2, 0, TaskStatus.IN_PROGRESS, details, _LEASE), access)
     checkpoint = work.checkpoint(scope, 3, 1, CheckpointNotes("Before upgrade"), access)
-    assert migrate(path) == 8
+    assert migrate(path) == 9
     assert work.get_task(scope) == current
     assert work.get_checkpoint(scope, checkpoint.id) == checkpoint
     assert _counts(path) == (0, 0, 0, 0)

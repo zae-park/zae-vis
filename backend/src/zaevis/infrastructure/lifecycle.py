@@ -1,0 +1,164 @@
+"""SQLite write-time checks for lifecycle proposals."""
+
+import sqlite3
+from dataclasses import replace
+from hashlib import sha256
+from pathlib import Path
+from typing import cast
+from uuid import UUID
+
+from zaevis.adapters.manual_extraction import (
+    FACT_SCHEMA,
+    MANUAL_HEADER,
+    ManualExtraction,
+)
+from zaevis.application.extraction import candidate_fingerprint
+from zaevis.application.validation import POLICY_VERSION, canonical_matches, classify
+from zaevis.domain.command import canonical_hash
+from zaevis.domain.core import Action, Scope, authorize
+from zaevis.domain.evidence import SourceInactive, SourceStatus
+from zaevis.domain.knowledge import (
+    Proposal,
+    ProposalOperation,
+    ProposalRecord,
+    fact_identity,
+)
+from zaevis.infrastructure.evidence import scope_values
+from zaevis.infrastructure.extraction import inspect_source, read_managed_source
+from zaevis.infrastructure.managed_files import (
+    MANAGED_PREFIX,
+    managed_path,
+    open_relative,
+)
+from zaevis.infrastructure.validation import visible_facts
+from zaevis.ports.command import CommandSession
+from zaevis.ports.extraction import (
+    ExtractedCandidate,
+    ExtractionInput,
+    ExtractionRequest,
+    Uncertainty,
+)
+from zaevis.ports.lifecycle import LifecycleBinding, LifecycleConflict
+from zaevis.ports.validation import CanonicalMatch, Relation
+
+
+class SQLiteLifecycleStore:
+    def __init__(self, connection: sqlite3.Connection, root: Path) -> None:
+        self._connection = connection
+        self._root = root
+
+    def binding(self, proposal_id: UUID) -> LifecycleBinding | None:
+        row = cast(tuple[int, str, str, str, str] | None, self._connection.execute("""
+            SELECT policy_version, fingerprint, batch_digest, comparison_digest, proposal_digest
+            FROM knowledge_lifecycle_binding WHERE proposal_id = ?
+        """, (str(proposal_id),)).fetchone())
+        return LifecycleBinding(*row) if row is not None else None
+
+    def insert(self, proposal_id: UUID, binding: LifecycleBinding) -> None:
+        self._connection.execute("INSERT INTO knowledge_lifecycle_binding VALUES (?, ?, ?, ?, ?, ?)", (
+            str(proposal_id), binding.policy_version, binding.fingerprint, binding.batch_digest,
+            binding.comparison_digest, binding.proposal_digest,
+        ))
+
+    def pending_ids(self, scope: Scope, after: UUID | None, limit: int) -> tuple[UUID, ...]:
+        rows = cast(list[tuple[str]], self._connection.execute("""
+            SELECT p.id FROM knowledge_proposal p LEFT JOIN knowledge_decision d ON d.proposal_id = p.id
+            WHERE p.workspace_id = ? AND p.project_id IS ? AND p.id > ? AND d.proposal_id IS NULL
+            ORDER BY p.id LIMIT ?
+        """, (*scope_values(scope), str(after or ""), limit)).fetchall())
+        return tuple(UUID(row[0]) for row in rows)
+
+    def proposal_matches(self, session: CommandSession, record: ProposalRecord) -> tuple[CanonicalMatch, ...]:
+        proposal = record.proposal
+        candidate = proposal.candidate
+        if candidate is None or candidate.content.type_id != "semantic.fact":
+            return ()
+        if self.binding(proposal.id) is not None:
+            candidate = replace(candidate, sources=candidate.sources[:1])
+        return canonical_matches(proposal.scope, candidate, visible_facts(session, proposal.scope, candidate.validity))
+
+    def check(self, session: CommandSession, proposal: Proposal, binding: LifecycleBinding | None) -> None:
+        candidate = proposal.candidate
+        if candidate is None:
+            access = session.access
+            authorize(access.principal, access.grants, Action.READ, proposal.scope, access.now)
+            assert proposal.target_id is not None and proposal.expected_revision is not None
+            asset = session.knowledge.get_asset(proposal.target_id, proposal.scope)
+            if asset is None or asset.scope != proposal.scope or asset.current_revision != proposal.expected_revision:
+                raise LifecycleConflict("archive target revision is unavailable")
+            previous = session.knowledge.get_revision(proposal.target_id, proposal.expected_revision, proposal.scope)
+            if previous is None:
+                raise LifecycleConflict("archive target revision is unavailable")
+            for source in previous.candidate.sources:
+                inspect_source(session, proposal.scope, source)
+            return
+        if candidate.content.type_id != "semantic.fact":
+            return
+        if binding is None:
+            self._check_manual_boundary(session, proposal)
+            return
+        access = session.access
+        authorize(access.principal, access.grants, Action.READ, proposal.scope, access.now)
+        if binding.policy_version != POLICY_VERSION or binding.proposal_digest != canonical_hash(proposal):
+            raise LifecycleConflict("lifecycle policy or proposal binding changed")
+        if len(candidate.sources) > 16:
+            raise LifecycleConflict("too many lifecycle evidence references")
+        primary = replace(candidate, sources=candidate.sources[:1])
+        request = ExtractionRequest(proposal.id, proposal.scope, primary.sources[0], (FACT_SCHEMA,))
+        reference, digest, status = inspect_source(session, proposal.scope, request.source)
+        if status != SourceStatus.ACTIVE:
+            raise SourceInactive("candidate source is inactive")
+        data = read_managed_source(self._root, request.source, reference, digest, request.max_bytes)
+        batch = ManualExtraction().extract(ExtractionInput(request, data), lambda: None)
+        fingerprints = tuple(sorted(candidate_fingerprint(request, ManualExtraction.method, item)
+                                    for item in batch.candidates))
+        if (batch.issues or binding.fingerprint not in fingerprints
+                or canonical_hash(fingerprints) != binding.batch_digest or any(
+                    classify(proposal.scope, primary, proposal.scope, item.candidate)
+                    in (Relation.CONFLICTING_VALUE, Relation.UNCERTAIN) for item in batch.candidates
+                )):
+            raise LifecycleConflict("source batch or its review requirements changed")
+        for source in candidate.sources[1:]:
+            reference, digest, status = inspect_source(session, proposal.scope, source)
+            if status != SourceStatus.ACTIVE:
+                raise SourceInactive("candidate source is inactive")
+            read_managed_source(self._root, source, reference, digest, 1024 * 1024)
+        if canonical_hash(canonical_matches(
+            proposal.scope, primary, visible_facts(session, proposal.scope, primary.validity),
+        )) != binding.comparison_digest:
+            raise LifecycleConflict("canonical comparison changed")
+        if proposal.target_id is not None:
+            target = session.knowledge.get_asset(proposal.target_id, proposal.scope)
+            if target is None or target.scope != proposal.scope or target.current_revision != proposal.expected_revision:
+                raise LifecycleConflict("proposal target changed")
+        # Include nonoverlapping and unreadable identities without disclosing their IDs.
+        if proposal.operation == ProposalOperation.CREATE and any(
+            fact_identity(other.candidate.content) == fact_identity(candidate.content)
+            for _, other in session.knowledge.fact_revisions(proposal.scope, candidate.validity)
+        ):
+            raise LifecycleConflict("fresh validation or an explicit revision is required")
+        item = ExtractedCandidate(primary, Uncertainty.UNREVIEWED_ASSERTION)
+        if candidate_fingerprint(request, ManualExtraction.method, item) != binding.fingerprint:
+            raise LifecycleConflict("candidate fingerprint changed")
+
+    def _check_manual_boundary(self, session: CommandSession, proposal: Proposal) -> None:
+        assert proposal.candidate is not None
+        marker = MANUAL_HEADER.encode()
+        for source in proposal.candidate.sources:
+            reference, digest, _ = inspect_source(session, proposal.scope, source)
+            if not reference.startswith(MANAGED_PREFIX):
+                continue
+            if source.locator.startswith("bytes:"):
+                raise LifecycleConflict("managed extraction ranges require lifecycle validation")
+            try:
+                with open_relative(self._root, managed_path(digest)) as stream:
+                    # Extraction v1 cannot read larger objects. Check all possible header lines in its input range.
+                    prefix = stream.read(1024 * 1024 + 1)
+            except (OSError, ValueError):
+                raise LifecycleConflict("managed source is unavailable") from None
+            if len(prefix) > 1024 * 1024 or sha256(prefix).hexdigest() != digest:
+                raise LifecycleConflict("managed fact source exceeds the write bound or failed integrity")
+            if source.locator == "whole" and source.observed_hash != digest:
+                raise LifecycleConflict("managed whole-source hash changed")
+            if marker in prefix.splitlines():
+                raise LifecycleConflict("managed fact records require lifecycle validation")

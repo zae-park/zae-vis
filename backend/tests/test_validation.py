@@ -20,6 +20,7 @@ from zaevis.domain.knowledge import (
     ValidityPeriod,
 )
 from zaevis.infrastructure.extraction import SQLiteExtractionSource
+from zaevis.infrastructure.knowledge import SQLiteKnowledgeRepository
 from zaevis.infrastructure.sqlite import transaction
 from zaevis.infrastructure.validation import SQLiteValidationCatalog
 from zaevis.ports.extraction import (
@@ -72,10 +73,12 @@ def _approve(store: Runtime, candidate: Candidate, *, scope: Scope | None = None
     proposal_id = new_id()
     proposal = Proposal(proposal_id, scope, ProposalOperation.UPDATE if target else ProposalOperation.CREATE,
                         candidate, target, 1 if target else None)
-    store.commands.submit_knowledge(store.user, str(proposal_id), proposal)
-    result = store.commands.review_knowledge(store.user, str(proposal_id), scope, proposal_id, ReviewChoice.APPROVE)
-    assert result.result.result_ref is not None
-    return result.result.result_ref
+    repo = SQLiteKnowledgeRepository(store.executor.database_path, store.registry)
+    now = datetime.now(UTC)
+    repo.submit(proposal, store.user, tuple(store.grants), now)
+    result = repo.decide(proposal_id, ReviewChoice.APPROVE, store.user, tuple(store.grants), now)
+    assert result.approved_asset_id is not None
+    return result.approved_asset_id
 
 
 def test_new_duplicate_add_evidence_and_revision_change(runtime: Runtime) -> None:

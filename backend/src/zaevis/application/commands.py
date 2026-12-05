@@ -19,9 +19,10 @@ from zaevis.domain.core import (
     require_source_read,
 )
 from zaevis.domain.evidence import Artifact, ArtifactVersion, Event, SourceDisposition
-from zaevis.domain.knowledge import Proposal, ReviewChoice
+from zaevis.domain.knowledge import Proposal, ProposalStatus, ReviewChoice
 from zaevis.domain.work import CheckpointNotes, HandoffStatus, ProjectState, TaskDetails
 from zaevis.ports.command import CommandExecutor, CommandSession, Mutation
+from zaevis.ports.lifecycle import LifecycleBinding
 from zaevis.ports.work import TaskChange
 from zaevis.ports.workspace import Workspace
 
@@ -84,12 +85,21 @@ class CommandService:
         return self._run(actor, key, scope, Operation.ARTIFACT_APPEND, version, mutate)
 
     def submit_knowledge(self, actor: Actor, key: str, proposal: Proposal) -> Receipt:
+        return self._submit_knowledge(actor, key, proposal, proposal)
+
+    def _submit_knowledge(
+        self, actor: Actor, key: str, proposal: Proposal, request: object, binding: LifecycleBinding | None = None,
+    ) -> Receipt:
+        """Run the trusted lifecycle plan or the ordinary manual submission."""
         def mutate(session: CommandSession) -> CommandResult:
             access = session.access
+            session.lifecycle.check(session, proposal, binding)
             session.knowledge.submit(proposal, access.principal, access.grants, access.now)
+            if binding is not None:
+                session.lifecycle.insert(proposal.id, binding)
             return CommandResult(proposal.id, Outcome.PENDING)
 
-        return self._run(actor, key, proposal.scope, Operation.KNOWLEDGE_SUBMIT, proposal, mutate)
+        return self._run(actor, key, proposal.scope, Operation.KNOWLEDGE_SUBMIT, request, mutate)
 
     def review_knowledge(
         self, actor: Actor, key: str, scope: Scope, proposal_id: UUID, choice: ReviewChoice, *,
@@ -97,6 +107,9 @@ class CommandService:
     ) -> Receipt:
         def mutate(session: CommandSession) -> CommandResult:
             access = session.access
+            pending = session.knowledge.get_proposal(proposal_id, scope)
+            if choice == ReviewChoice.APPROVE and pending is not None and pending.status == ProposalStatus.PENDING:
+                session.lifecycle.check(session, pending.proposal, session.lifecycle.binding(proposal_id))
             record = session.knowledge.decide(
                 proposal_id, choice, access.principal, access.grants, access.now,
                 evidence_support_confirmed=evidence_support_confirmed, explanation=explanation,

@@ -1,11 +1,14 @@
 """Resolve and verify authorized local managed evidence for extraction."""
 
+from __future__ import annotations
+
 import re
 from hashlib import sha256
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 from zaevis.domain.core import Actor, Scope, require_source_read
 from zaevis.domain.evidence import SourceRef, SourceStatus, SourceTarget
-from zaevis.infrastructure.command import SQLiteCommandExecutor
 from zaevis.infrastructure.managed_files import (
     MANAGED_PREFIX,
     managed_path,
@@ -13,6 +16,9 @@ from zaevis.infrastructure.managed_files import (
 )
 from zaevis.ports.command import CommandSession
 from zaevis.ports.extraction import ExtractionRequest, ExtractionSourceError, IssueCode
+
+if TYPE_CHECKING:
+    from zaevis.infrastructure.command import SQLiteCommandExecutor
 
 
 def inspect_source(session: CommandSession, scope: Scope, source: SourceRef) -> tuple[str, str, SourceStatus]:
@@ -70,26 +76,31 @@ class SQLiteExtractionSource:
 
     def load(self, actor: Actor, request: ExtractionRequest) -> bytes:
         reference, digest = self._metadata(actor, request)
-        if reference != MANAGED_PREFIX + digest:
-            raise ExtractionSourceError(IssueCode.UNMANAGED_SOURCE, SourceStatus.ACTIVE)
-        try:
-            with open_relative(self._reader.database_path.parent, managed_path(digest)) as source:
-                data = source.read(request.max_bytes + 1)
-        except (OSError, ValueError):
-            raise ExtractionSourceError(IssueCode.INTEGRITY_MISMATCH, SourceStatus.ACTIVE) from None
-        if len(data) > request.max_bytes:
-            raise ExtractionSourceError(IssueCode.LIMIT_EXCEEDED, SourceStatus.ACTIVE)
-        if sha256(data).hexdigest() != digest:
-            raise ExtractionSourceError(IssueCode.INTEGRITY_MISMATCH, SourceStatus.ACTIVE)
-        locator = request.source.locator
-        if locator != "whole":
-            match = re.fullmatch(r"bytes:(0|[1-9][0-9]{0,6}):(0|[1-9][0-9]{0,6})", locator)
-            if match is None:
-                raise ExtractionSourceError(IssueCode.INVALID_LOCATOR, SourceStatus.ACTIVE)
-            start, end = map(int, match.groups())
-            if not 0 <= start < end <= len(data):
-                raise ExtractionSourceError(IssueCode.INVALID_LOCATOR, SourceStatus.ACTIVE)
-            data = data[start:end]
-        if sha256(data).hexdigest() != request.source.observed_hash:
-            raise ExtractionSourceError(IssueCode.INTEGRITY_MISMATCH, SourceStatus.ACTIVE)
-        return data
+        return read_managed_source(self._reader.database_path.parent, request.source, reference, digest,
+                                   request.max_bytes)
+
+
+def read_managed_source(root: Path, ref: SourceRef, reference: str, digest: str, max_bytes: int) -> bytes:
+    if reference != MANAGED_PREFIX + digest:
+        raise ExtractionSourceError(IssueCode.UNMANAGED_SOURCE, SourceStatus.ACTIVE)
+    try:
+        with open_relative(root, managed_path(digest)) as source:
+            data = source.read(max_bytes + 1)
+    except (OSError, ValueError):
+        raise ExtractionSourceError(IssueCode.INTEGRITY_MISMATCH, SourceStatus.ACTIVE) from None
+    if len(data) > max_bytes:
+        raise ExtractionSourceError(IssueCode.LIMIT_EXCEEDED, SourceStatus.ACTIVE)
+    if sha256(data).hexdigest() != digest:
+        raise ExtractionSourceError(IssueCode.INTEGRITY_MISMATCH, SourceStatus.ACTIVE)
+    locator = ref.locator
+    if locator != "whole":
+        match = re.fullmatch(r"bytes:(0|[1-9][0-9]{0,6}):(0|[1-9][0-9]{0,6})", locator)
+        if match is None:
+            raise ExtractionSourceError(IssueCode.INVALID_LOCATOR, SourceStatus.ACTIVE)
+        start, end = map(int, match.groups())
+        if not 0 <= start < end <= len(data):
+            raise ExtractionSourceError(IssueCode.INVALID_LOCATOR, SourceStatus.ACTIVE)
+        data = data[start:end]
+    if sha256(data).hexdigest() != ref.observed_hash:
+        raise ExtractionSourceError(IssueCode.INTEGRITY_MISMATCH, SourceStatus.ACTIVE)
+    return data

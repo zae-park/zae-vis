@@ -6,7 +6,7 @@ from typing import Protocol
 from uuid import UUID
 
 from zaevis.domain.core import Actor, Scope
-from zaevis.domain.evidence import SourceStatus
+from zaevis.domain.evidence import SourceRef, SourceStatus
 from zaevis.domain.knowledge import AssetRevision, ValidityPeriod
 from zaevis.ports.extraction import IssueCode
 
@@ -64,7 +64,7 @@ class ExistingFact:
 
 class ValidationCatalog(Protocol):
     def facts(
-        self, actor: Actor, scope: Scope, windows: tuple[ValidityPeriod, ...],
+        self, actor: Actor, scope: Scope, windows: tuple[ValidityPeriod, ...], *, source: SourceRef | None = None,
     ) -> tuple[tuple[ExistingFact, ...], ...]: ...
 
 
