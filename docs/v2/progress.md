@@ -167,3 +167,10 @@
 - 수동 어댑터 v1은 명시적 UTF-8 사실 레코드에서 `semantic.fact` Schema v2의 기본 필드를 추출한다. 그 외 타입·버전은 미지원이다. 관리 파일의 전체 digest와 locator 범위 관찰 hash를 검증하고, 호출 전후에 현재 READ와 출처 효력을 재확인한다. 원격 파일 다운로드, 정본 저장, 명령 실행 및 승인 상태 변경은 없다.
 - Linux Python 3.12.14·3.13.5에서 locked Ruff, Pyright Strict, pytest 각각 119건 통과. 추출 재현, 후보 순서·fingerprint, 원본 손상, 범위 위반, 파생 철회, 권한 회수·취소 경쟁, 실패·재시도, Proposal 재검증 및 추출 무쓰기 테스트를 합성 자료로 실행했다. Chromium 통합과 레거시 Node 199건도 통과했다. v1–v8 SQL, 체크섬과 의존성 lock을 보존했다. [dev 원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
 - 취소는 협력적이다. 나중에 Proposal로 사용할 때에는 기존 쓰기 권한 및 현재 근거 재검증을 거친다. 다음 P2-03은 후보 의미 검증과 충돌 사유를 다룬다. Lifecycle, LLM/MCP/RAG, Concept 활성화는 후속 범위다.
+
+## P2-03 Knowledge Validation / Conflict Detection (2026-12-05)
+
+- P2-02 기준 `155ab1f803e78a143662159c4d3d4b0d700c6798`에서 읽기 전용 검증 정책 v1을 구현했다. 기존 fingerprint, 관리 파일 로더, Registry, Fact Identity, compare_facts, SQLite Valid Time fallback을 재사용한다. 요청·후보·출처 결합을 재검증하며 원본의 명시적 사실과 일치, 불일치, 판단 불가, 근거 부족을 구분한다. [ADR-0013](adr/0013-knowledge-validation.md)
+- 정본과 배치 비교를 따로 기록한다. 중복, 근거 추가, 상충 값, 기간 및 조건 차이를 분리하고 단위·조건 의미가 불확실하면 검토에 남긴다. 정본 관측은 선택 Revision, 현재 포인터, 기간 및 출처 상태를 포함한다. 이전 보고서와 달라진 경우 재검토를 표시하며 현재 볼 수 없는 정본을 공개하지 않는다.
+- Linux Python 3.12.14·3.13.5에서 locked Ruff, Pyright Strict, pytest 각각 124건을 통과했다. fingerprint·locator·hash 위조, 전이 철회, READ 회수, 정본 포인터 변경, 무쓰기, 순서 독립성을 합성 데이터로 검증했다. Chromium 통합과 레거시 Node 199건을 통과했다. v1–v8 SQL·체크섬과 의존성 lock을 보존했다. [dev 원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
+- 근거 판단은 명시적 수동 레코드의 claim에 한정되며 사용자 검토·verified 상태나 자동 적용을 제공하지 않는다. P2-04에서 권고를 기존 Proposal/Review 흐름에 연결하고 쓰기 시점에 Revision·출처를 재검증한다.

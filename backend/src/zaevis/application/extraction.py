@@ -8,6 +8,7 @@ from zaevis.domain.knowledge import EpistemicState
 from zaevis.domain.registry import Registry
 from zaevis.ports.extraction import (
     AdapterResult,
+    ExtractedCandidate,
     ExtractionInput,
     ExtractionIssue,
     ExtractionMethod,
@@ -22,6 +23,25 @@ from zaevis.ports.extraction import (
     KnowledgeSchema,
     Uncertainty,
 )
+
+
+def candidate_fingerprint(
+    request: ExtractionRequest, method: ExtractionMethod, item: ExtractedCandidate,
+) -> str:
+    return canonical_hash((
+        request.contract_version, request.scope, request.allowed, request.max_bytes,
+        request.max_candidates, method, item,
+    ))
+
+
+def bound_to_request(request: ExtractionRequest, item: ExtractedCandidate) -> bool:
+    candidate = item.candidate
+    return (
+        candidate.sources == (request.source,)
+        and type(item.uncertainty) is Uncertainty
+        and candidate.epistemic_state in (EpistemicState.ASSERTED, EpistemicState.INFERRED)
+        and len(candidate.content.payload_json.encode()) <= request.max_bytes
+    )
 
 
 class ExtractionService:
@@ -85,16 +105,10 @@ class ExtractionService:
         for item in raw.candidates:
             candidate = item.candidate
             content = candidate.content
-            if (candidate.sources != (request.source,)
-                    or type(item.uncertainty) is not Uncertainty
-                    or candidate.epistemic_state not in (EpistemicState.ASSERTED, EpistemicState.INFERRED)
-                    or KnowledgeSchema(content.type_id, content.schema_version) not in permitted
-                    or len(content.payload_json.encode()) > request.max_bytes):
+            if (not bound_to_request(request, item)
+                    or KnowledgeSchema(content.type_id, content.schema_version) not in permitted):
                 raise ValueError("invalid extracted candidate")
             self._registry.validate(content.type_id, content.schema_version, content.payload_json)
-            digest = canonical_hash((
-                request.contract_version, request.scope, request.allowed, request.max_bytes,
-                request.max_candidates, method, item,
-            ))
+            digest = candidate_fingerprint(request, method, item)
             result[digest] = FingerprintedCandidate(item, digest)
         return tuple(result[key] for key in sorted(result))

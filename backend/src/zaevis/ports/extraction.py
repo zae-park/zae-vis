@@ -7,7 +7,7 @@ from typing import Protocol
 from uuid import UUID
 
 from zaevis.domain.core import Actor, Scope, require_revision
-from zaevis.domain.evidence import SourceRef
+from zaevis.domain.evidence import SourceRef, SourceStatus
 from zaevis.domain.knowledge import Candidate
 
 
@@ -115,8 +115,9 @@ class ExtractionStopped(Exception):
 
 
 class ExtractionSourceError(Exception):
-    def __init__(self, code: IssueCode) -> None:
+    def __init__(self, code: IssueCode, status: SourceStatus | None = None) -> None:
         self.code = code
+        self.status = status
 
 
 type CheckCancellation = Callable[[], None]

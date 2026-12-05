@@ -90,3 +90,9 @@ Knowledge 검토 충돌처럼 정본에 확정된 결정은 별도 성공 Receip
 `zaevis.ports.extraction`의 `ExtractionPort`는 `ExtractionInput`과 취소 체크포인트를 받아 `AdapterResult`를 반환한다. 내부 호출자는 `ExtractionService.run(actor, request, cancelled=...)`로 권한·바이트 검증과 정규화를 적용하고, 버전·방법·fingerprint·후보·실패 사유를 담은 `ExtractionResult`를 받는다. P2-02에서는 내부 Python API를 제공한다. HTTP·MCP 경로 및 저장 작업은 후속 범위다.
 
 원본 선택은 관리 파일의 `whole` 또는 `bytes:<start>:<end>`만 지원한다. 동일 요청을 다시 실행해도 쓰기나 승인 상태 변화가 없다. 결과를 Proposal로 사용하려면 기존 CommandService에서 새 명령으로 제출한다. `source_unavailable`은 부재 또는 권한 거절을 함께 나타낸다. `source_inactive`, `integrity_mismatch`, `no_evidence`, `ambiguous`, `unsupported_schema`, `cancelled`, `adapter_failure`, `invalid_output` 등은 원문·어댑터 예외 메시지 없이 구조화된다. [ADR-0012](adr/0012-knowledge-extraction-port.md)
+
+## P2-03 내부 검증 API
+
+`ValidationService.validate(actor, request, extraction, previous=...)`는 P2-02 요청과 결과를 받아 정책 버전이 있는 `ValidationReport`를 반환한다. `CandidateValidation`은 fingerprint, 결합·스키마·참조·무결성 검사, 현재 출처 상태, 근거 판단, 사용자 검토 여부, 사유와 권고를 담는다. 정본 비교에 Asset ID, 선택 Revision, 현재 Revision, 유효기간과 참조 상태가 있으며 배치 비교에는 상대 후보 fingerprint가 있다.
+
+권고는 `create`, `add_evidence`, `no_change`, `review_conflict`, `hold`, `block`이다. 내부 Python 읽기 API이며 정본 쓰기나 승인 권한을 제공하지 않는다. 이전 보고서는 변경 감지의 비교 입력으로만 사용한다. [ADR-0013](adr/0013-knowledge-validation.md)

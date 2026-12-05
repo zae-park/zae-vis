@@ -203,30 +203,39 @@ def _effective_revisions(
     return tuple(sorted((number for number in numbers if number is not None), reverse=True))
 
 
+def _fact_revisions(
+    connection: sqlite3.Connection, scope: Scope, validity: ValidityPeriod, *,
+    exclude: UUID | None = None, include_nonoverlap: bool = False,
+) -> Generator[tuple[int, AssetRevision]]:
+    rows = cast(list[tuple[str, int]], connection.execute("""
+        SELECT id, current_revision FROM knowledge_asset
+        WHERE workspace_id = ? AND project_id IS ? AND type_id = 'semantic.fact'
+          AND lifecycle = 'active' AND id IS NOT ? ORDER BY id
+    """, (*scope_values(scope), str(exclude) if exclude else None)).fetchall())
+    for id_, current in rows:
+        asset_id = UUID(id_)
+        effective = _effective_revisions(_revision_periods(connection, asset_id, current), validity)
+        if not effective and include_nonoverlap:
+            effective = (current,)
+        for number in effective:
+            revision = _revision(connection, asset_id, number)
+            if revision is None:
+                raise ValueError("missing persisted knowledge revision")
+            yield current, revision
+
+
 def _semantic_collision(
     connection: sqlite3.Connection, proposal: Proposal, candidate: Candidate,
 ) -> tuple[FactComparison, AssetRevision] | None:
     if candidate.content.type_id != "semantic.fact":
         return None
-    workspace, project = scope_values(proposal.scope)
-    rows = cast(list[tuple[str, int]], connection.execute("""
-        SELECT id, current_revision FROM knowledge_asset
-        WHERE workspace_id = ? AND project_id IS ? AND type_id = 'semantic.fact'
-          AND lifecycle = 'active' AND id IS NOT ? ORDER BY id
-    """, (workspace, project, str(proposal.target_id) if proposal.target_id else None)).fetchall())
     duplicate = None
-    for id_, revision in rows:
-        asset_id = UUID(id_)
-        periods = _revision_periods(connection, asset_id, revision)
-        for effective in _effective_revisions(periods, candidate.validity):
-            other = _revision(connection, asset_id, effective)
-            if other is None:
-                raise ValueError("missing persisted knowledge revision")
-            comparison = compare_facts(proposal.scope, candidate, proposal.scope, other.candidate)
-            if comparison == FactComparison.CONFLICT:
-                return comparison, other
-            if comparison == FactComparison.ADDITIONAL_EVIDENCE and duplicate is None:
-                duplicate = comparison, other
+    for _, other in _fact_revisions(connection, proposal.scope, candidate.validity, exclude=proposal.target_id):
+        comparison = compare_facts(proposal.scope, candidate, proposal.scope, other.candidate)
+        if comparison == FactComparison.CONFLICT:
+            return comparison, other
+        if comparison == FactComparison.ADDITIONAL_EVIDENCE and duplicate is None:
+            duplicate = comparison, other
     return duplicate
 
 
@@ -441,3 +450,8 @@ class SQLiteKnowledgeRepository:
             if asset is None or not asset.scope.contains(scope):
                 return None
             return _revision(connection, asset_id, asset.current_revision)
+
+
+    def fact_revisions(self, scope: Scope, validity: ValidityPeriod) -> tuple[tuple[int, AssetRevision], ...]:
+        with self._reader(scope) as connection:
+            return tuple(_fact_revisions(connection, scope, validity, include_nonoverlap=True))
