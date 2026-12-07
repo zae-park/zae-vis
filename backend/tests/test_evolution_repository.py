@@ -117,7 +117,7 @@ def test_durable_replay_approval_run_and_restore(runtime: Runtime) -> None:
     backup, restored = (runtime.root.with_name(runtime.root.name + suffix) for suffix in ("-backup", "-restore"))
     service = BackupService(runtime.root)
     manifest = service.backup(backup)
-    assert manifest.schema_version == 10 and service.restore(backup, restored) == manifest
+    assert manifest.schema_version == 11 and service.restore(backup, restored) == manifest
     tables = ("evolution_schema", "evolution_concept", "evolution_registry", "evolution_active_registry",
               "evolution_proposal", "evolution_decision", "evolution_run")
     with transaction(runtime.executor.database_path) as live, transaction(restored / DATABASE_FILE) as copy:

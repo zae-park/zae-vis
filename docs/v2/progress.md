@@ -189,3 +189,10 @@
 - P2-04 후속 점검에서 관리 non-whole 설명형 locator의 전체 digest 확인을 추가했다. 명시 provenance로 연결된 Artifact가 원본 사실 배치를 좁혀 제출하는 경로를 차단하고 정상 수동 입력을 회귀 테스트했다.
 - Linux Python 3.12.14·3.13.5 각각 locked Ruff, Pyright Strict, pytest 138건 통과. 실제 Chromium 통합 1건과 레거시 Node 199건 통과. v1–v9 SQL·체크섬, v9 등록 Runtime 업그레이드 및 v10 백업·격리 복구를 확인했다. [dev 원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
 - 활성화 CAS, 실제 Migration Run 처리·재분류, impact 실측, HTTP·UI 및 외부 어댑터는 후속 범위다. 독립 리뷰는 handoff 결과에서 정확한 구현 SHA를 기준으로 진행한다.
+
+## P2-06 Concept Evolution Service / Atomic Activation (2026-12-08 KST)
+
+- 기준 구현 `b4c7818daeafb54eb8daacf484ae11d067ad3195`와 P2-06 인계에서 착수했다. 신규 사용자 정의 타입의 ADD만 실행한다. 현재 저장소의 영향 대상, 스냅샷, 원본, 정책 및 Registry revision을 계획에 결합하고 기존 v2 승인과 별도로 실행 승인을 기록한다. [ADR-0016](adr/0016-atomic-additive-concept-activation.md)
+- v11은 불변 실행 계획·승인·이력과 workspace 활성 Schema를 추가한다. zero-conversion 적용과 Registry 포인터 CAS, Receipt·Audit·Outbox를 원자적으로 커밋한다. 모호함, 기존 대상, 무결성 실패는 새 검토가 필요하다. 기존 Registry에서 내장 Schema를 계속 해석하며 활성 사용자 Schema는 workspace별로 확인한다.
+- Linux Python 3.12.14·3.13.5 locked Ruff와 Pyright Strict, pytest 각각 141건, Chromium 통합 1건과 레거시 Node 199건을 통과했다. v1–v10 체크섬 일치, v10 등록 DB 업그레이드, v11 백업 격리 복구를 검증했다. [원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
+- 변환과 비호환 개념 변경, 장기 staging/reclassification, Evolution Center, 실제 LLM/MCP/RAG는 후속 범위다. 독립 검토 전까지 CURRENT를 전진시키지 않는다.

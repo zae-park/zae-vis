@@ -33,7 +33,7 @@ def _exclude_snapshot(root: Path) -> None:
 def _ledger(connection: sqlite3.Connection, *, allow_previous: bool = False) -> None:
     expected = [(migration.version, migration.checksum) for migration in MIGRATIONS]
     applied = connection.execute("SELECT version, checksum FROM schema_migration ORDER BY version").fetchall()
-    if applied != expected and not (allow_previous and applied in (expected[:7], expected[:8], expected[:9])):
+    if applied != expected and not (allow_previous and applied in (expected[:7], expected[:8], expected[:9], expected[:10])):
         raise ValueError("operational database requires the current migration ledger")
 
 

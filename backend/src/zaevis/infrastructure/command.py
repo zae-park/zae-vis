@@ -21,6 +21,7 @@ from zaevis.domain.command import (
 from zaevis.domain.core import Action, Actor, Grant, Scope, authorize, new_id
 from zaevis.domain.knowledge import utc
 from zaevis.domain.registry import Registry
+from zaevis.infrastructure.activation import SQLiteActivationStore
 from zaevis.infrastructure.evidence import (
     SQLiteEvidenceRepository,
     check_scope_parent,
@@ -75,11 +76,13 @@ def _permit(access: WorkAccess, scope: Scope, operation: Operation) -> None:
         authorize(access.principal, access.grants, Action.READ, scope, access.now)
         action = Action.MANAGE_EVIDENCE
     elif operation in {Operation.EVOLUTION_BOOTSTRAP, Operation.EVOLUTION_STAGE,
-                       Operation.EVOLUTION_SUBMIT, Operation.EVOLUTION_REVIEW, Operation.EVOLUTION_RUN}:
+                       Operation.EVOLUTION_SUBMIT, Operation.EVOLUTION_REVIEW, Operation.EVOLUTION_RUN,
+                       Operation.ACTIVATION_PREPARE, Operation.ACTIVATION_APPROVE, Operation.ACTIVATION_APPLY}:
         if scope.project_id is not None:
             raise PermissionError("workspace scope required")
         authorize(access.principal, access.grants, Action.READ, scope, access.now)
-        action = (Action.PROPOSE if operation in {Operation.EVOLUTION_STAGE, Operation.EVOLUTION_SUBMIT}
+        action = (Action.PROPOSE if operation in {Operation.EVOLUTION_STAGE, Operation.EVOLUTION_SUBMIT,
+                                             Operation.ACTIVATION_PREPARE}
                   else Action.APPROVE_EVOLUTION)
     elif operation == Operation.KNOWLEDGE_REVIEW:
         action = Action.APPROVE_KNOWLEDGE
@@ -144,6 +147,7 @@ class SQLiteCommandExecutor:
         return self._path
 
     def _session(self, connection: sqlite3.Connection, access: WorkAccess) -> CommandSession:
+        evolution = SQLiteEvolutionStore(connection, self._registry)
         return CommandSession(
             access,
             SQLiteEvidenceRepository(self._path, connection=connection),
@@ -151,7 +155,8 @@ class SQLiteCommandExecutor:
             SQLiteWorkRepository(self._path, connection=connection),
             SQLiteWorkspaceRepository(self._path, connection=connection),
             SQLiteLifecycleStore(connection, self._path.parent),
-            SQLiteEvolutionStore(connection, self._registry),
+            evolution,
+            SQLiteActivationStore(connection, evolution, self._path.parent),
             self._managed_reference,
         )
 

@@ -244,7 +244,7 @@ def test_phase1_runtime_exit_scenario(tmp_path: Path) -> None:
     backup, restore = root / "backup", root / "isolated-copy"
     service = BackupService(data)
     manifest = service.backup(backup)
-    assert manifest.schema_version == 10 and service.restore(backup, restore) == manifest
+    assert manifest.schema_version == 11 and service.restore(backup, restore) == manifest
     assert (restore / managed_path(digest)).read_bytes() == original
     tables = (
         "schema_migration", "workspace", "project", "project_state", "event", "artifact",

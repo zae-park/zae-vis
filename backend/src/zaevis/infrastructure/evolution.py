@@ -220,6 +220,23 @@ class SQLiteEvolutionStore:
             raise ValueError("new concept already active")
         return baseline
 
+    def verify_snapshot(self, record: EvolutionRecord) -> RegistryBaseline:
+        baseline = self._fresh(record.proposal)
+        if record.hash_version != PLAN_HASH_VERSION or self._hash(record.proposal, record.provenance) != record.plan_hash:
+            raise ValueError("evolution snapshot changed")
+        return baseline
+
+    def append_registry(self, scope: Scope, baseline: RegistryBaseline) -> None:
+        self._db.execute("INSERT INTO evolution_registry VALUES (?,?,?)",
+                         (str(scope.workspace_id), baseline.revision, _BASELINE.dump_json(baseline).decode()))
+
+    def active_schema(self, scope: Scope, ref: SchemaRef) -> TypeDefinition | None:
+        enabled = self._db.execute("""
+            SELECT 1 FROM evolution_enabled_schema e JOIN evolution_active_registry a USING(workspace_id)
+            WHERE e.workspace_id=? AND e.type_id=? AND e.version=? AND e.registry_revision<=a.revision
+        """, (str(scope.workspace_id), ref.type_id, ref.version)).fetchone()
+        return self.schema(Scope(scope.workspace_id), ref) if enabled is not None else None
+
     def proposal(self, session: CommandSession, scope: Scope, id_: UUID) -> EvolutionRecord | None:
         args = (str(scope.workspace_id), str(id_))
         body = self._body("SELECT body FROM evolution_proposal WHERE workspace_id=? AND id=?", args)

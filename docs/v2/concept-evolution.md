@@ -66,3 +66,7 @@ Concept revision은 `(workspace_id, concept_id, revision)`, Schema version은 `(
 ## P2-05 저장 계약
 
 `EvolutionCommands`와 `EvolutionReader`가 immutable Concept/Schema snapshot, workspace Registry baseline과 포인터, 제안/검토 기록 및 planned Run을 제공한다. 기준선 설정만 활성 포인터를 최초 기록하며, 현재 앱의 Registry는 기존 코드로 계속 읽는다. 승인 대상은 스냅샷을 해석해 서버가 생성한 plan hash v2에서 확인한다. 이전 primitive hash는 순수 호출의 호환성을 위해 보존한다. Proof 및 impact validation, 활성화 CAS, 데이터 재분류는 P2-06 이후 범위다. [ADR-0015](adr/0015-durable-concept-evolution.md)
+
+## P2-06 실행 계약
+
+실행 정책 v1은 변환 대상이 없는 신규 사용자 정의 타입의 ADD를 지원한다. 계획의 실제 영향과 원본 무결성을 확인하고, 예전 v2 승인과 별개인 실행 승인을 기록한다. v11의 포인터 전환은 실행 이벤트, 새 Registry revision, Receipt·Audit·Outbox와 함께 원자적으로 반영한다. 기존 스냅샷과 Knowledge 해석을 보존한다. [ADR-0016](adr/0016-atomic-additive-concept-activation.md)

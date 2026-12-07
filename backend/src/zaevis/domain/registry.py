@@ -141,6 +141,9 @@ class Registry:
 
     def validate(self, type_id: str, version: int, payload_json: str) -> None:
         definition = self.resolve(type_id, version)
+        self.validate_payload(definition, payload_json)
+
+    def validate_payload(self, definition: TypeDefinition, payload_json: str) -> None:
         self._validator.validate(definition.schema_json, payload_json)
 
 

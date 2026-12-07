@@ -79,3 +79,24 @@ class EvolutionCommands:
             return CommandResult(run_id, Outcome.APPLIED if inserted else Outcome.REPLAYED, result_ref=proposal_id)
 
         return self._run(actor, key, scope, Operation.EVOLUTION_RUN, (proposal_id, run_id), change)
+
+    def prepare_activation(self, actor: Actor, key: str, scope: Scope, proposal: UUID, plan: UUID) -> Receipt:
+        def change(session: CommandSession) -> CommandResult:
+            session.activation.prepare(session, scope, proposal, plan)
+            return CommandResult(plan, Outcome.PENDING, result_ref=proposal)
+
+        return self._run(actor, key, scope, Operation.ACTIVATION_PREPARE, (proposal, plan), change)
+
+    def approve_activation(self, actor: Actor, key: str, scope: Scope, plan: UUID, digest: str) -> Receipt:
+        def change(session: CommandSession) -> CommandResult:
+            session.activation.approve(session, scope, plan, digest)
+            return CommandResult(plan, Outcome.APPROVED)
+
+        return self._run(actor, key, scope, Operation.ACTIVATION_APPROVE, (plan, digest), change)
+
+    def apply_activation(self, actor: Actor, key: str, scope: Scope, plan: UUID, digest: str) -> Receipt:
+        def change(session: CommandSession) -> CommandResult:
+            result = session.activation.apply(session, scope, plan, digest)
+            return CommandResult(plan, before_revision=result.before_revision, after_revision=result.after.revision)
+
+        return self._run(actor, key, scope, Operation.ACTIVATION_APPLY, (plan, digest), change)

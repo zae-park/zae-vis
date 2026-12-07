@@ -106,3 +106,7 @@ Knowledge 검토 충돌처럼 정본에 확정된 결정은 별도 성공 Receip
 ## P2-05 내부 Concept Evolution API
 
 `EvolutionCommands`는 등록 Runtime의 공통 Executor에서 `bootstrap`, `stage`, `submit`, `review`, `plan_run`을 실행한다. `EvolutionReader`는 현재 workspace READ로 기준선, 정확한 Schema/Concept snapshot, Proposal/Decision과 planned Run을 조회한다. 검토 요청에는 서버가 계산한 hash v2를 전달한다. v7–v9 운영 DB는 기존 `upgrade` 명령으로 v10을 적용할 수 있으며 restore는 계속 격리된다. [ADR-0015](adr/0015-durable-concept-evolution.md)
+
+## P2-06 내부 실행 API
+
+`EvolutionReader.preview_activation`이 저장된 Proposal에서 실제 영향을 계산한다. `EvolutionCommands.prepare_activation`으로 계획을 저장한 뒤 `approve_activation`과 `apply_activation`에 정확한 실행 hash를 각각 전달한다. `EvolutionReader.activation_events`에서 실행 이벤트를, `active_schema`에서 현재 workspace에 적용된 사용자 Schema를 읽는다. 기존 v7–v10 운영 DB는 로컬 `upgrade`로 v11을 적용할 수 있으며 백업 복구본은 계속 격리된다. [ADR-0016](adr/0016-atomic-additive-concept-activation.md)

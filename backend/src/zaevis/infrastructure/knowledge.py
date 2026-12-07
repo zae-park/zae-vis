@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import cast
 from uuid import UUID
 
+from zaevis.domain.concept import SchemaRef
 from zaevis.domain.core import (
     Action,
     Actor,
@@ -50,6 +51,7 @@ from zaevis.infrastructure.evidence import (
     source_status,
     stored_scope,
 )
+from zaevis.infrastructure.evolution import SQLiteEvolutionStore
 from zaevis.infrastructure.sqlite import write_transaction
 
 type _ProposalRow = tuple[
@@ -261,7 +263,16 @@ class SQLiteKnowledgeRepository:
         actor: Actor, grants: tuple[Grant, ...], now: datetime,
     ) -> None:
         content = candidate.content
-        self._registry.validate(content.type_id, content.schema_version, content.payload_json)
+        try:
+            definition = self._registry.resolve(content.type_id, content.schema_version)
+        except ValueError:
+            enabled = SQLiteEvolutionStore(connection, self._registry).active_schema(
+                scope, SchemaRef(content.type_id, content.schema_version),
+            )
+            if enabled is None:
+                raise
+            definition = enabled
+        self._registry.validate_payload(definition, content.payload_json)
         for source in candidate.sources:
             source_scope = resolve_source_scope(connection, source, scope)
             require_source_read(actor, grants, source_scope, now)
