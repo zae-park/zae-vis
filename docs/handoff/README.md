@@ -5,7 +5,8 @@ This is a temporary GitHub-based dogfooding workflow, not zae-vis runtime functi
 ## Read first
 - [Current development instruction](CURRENT.md)
 - [Design and review history](history.md)
-- [Reusable diagram](diagrams/concept-evolution.svg)
+- [Concept evolution diagram](diagrams/concept-evolution.svg)
+- [Shared development context diagram](diagrams/shared-context.svg)
 - [Existing progress](../v2/progress.md), [roadmap](../v2/roadmap.md), [Phase 2 backlog](../v2/phase2-backlog.md)
 - [Repository skill](../../.agents/skills/context-handoff/SKILL.md)
 
