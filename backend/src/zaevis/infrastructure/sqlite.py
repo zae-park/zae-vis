@@ -10,6 +10,7 @@ from pathlib import Path
 
 from zaevis.infrastructure.command_schema import COMMAND_V7
 from zaevis.infrastructure.evidence_schema import EVIDENCE_V3
+from zaevis.infrastructure.evolution_schema import EVOLUTION_V10
 from zaevis.infrastructure.knowledge_schema import KNOWLEDGE_V4, KNOWLEDGE_V5
 from zaevis.infrastructure.lifecycle_schema import LIFECYCLE_V9
 from zaevis.infrastructure.source_schema import SOURCE_V8
@@ -49,6 +50,7 @@ MIGRATIONS = (
     Migration(7, COMMAND_V7),
     Migration(8, SOURCE_V8),
     Migration(9, LIFECYCLE_V9),
+    Migration(10, EVOLUTION_V10),
 )
 
 

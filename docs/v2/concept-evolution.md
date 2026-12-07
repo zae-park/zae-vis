@@ -61,4 +61,8 @@ Phase 8: 의미 변화 탐지/재분류 정확도 및 사용자 질문 부담 �
 
 Concept revision은 `(workspace_id, concept_id, revision)`, Schema version은 `(registry namespace, type_id, schema_version)`으로 식별한다. 각 키는 정규화된 내용 하나만 가리킨다. 영구 저장소는 두 키에 각각 유일 제약을 두고 append-only로 구현한다. 동일 키·동일 내용의 retry는 기존 레코드를 반환할 수 있으며, 동일 키·다른 내용은 충돌로 거절한다. 새 revision을 만들 때도 개념의 workspace와 stable ID를 재할당하지 않는다.
 
-현재 plan hash는 workspace와 개념 revision 참조를 묶는다. 참조가 실제 내용을 고정하려면 리뷰 전에 이전·후보 개념 revision 및 각 schema version을 신뢰 가능한 저장소에 불변 스냅샷으로 보관해야 한다. 승인 및 실행 서비스는 같은 workspace에서 그 스냅샷을 해석하고, 현재 활성 revision 및 승인 hash를 다시 확인한다. 구조적 scope 포함 관계와 DB의 부모 존재 검사는 별개다. Actor는 인증된 principal로부터, Grant는 DB에서 조회한다. 요청 payload로 권한이나 현재 revision을 정할 수 없다. 이 저장 및 실행 경로는 후속 작업이다.
+현재 plan hash는 workspace와 개념 revision 참조를 묶는다. 참조가 실제 내용을 고정하려면 리뷰 전에 이전·후보 개념 revision 및 각 schema version을 신뢰 가능한 저장소에 불변 스냅샷으로 보관해야 한다. 승인 및 실행 서비스는 같은 workspace에서 그 스냅샷을 해석하고, 현재 활성 revision 및 승인 hash를 다시 확인한다. 구조적 scope 포함 관계와 DB의 부모 존재 검사는 별개다. Actor는 인증된 principal로부터, Grant는 DB에서 조회한다. 요청 payload로 권한이나 현재 revision을 정할 수 없다. 영구 저장은 아래 P2-05 계약에 따르며, 실행 경로는 후속 작업이다.
+
+## P2-05 저장 계약
+
+`EvolutionCommands`와 `EvolutionReader`가 immutable Concept/Schema snapshot, workspace Registry baseline과 포인터, 제안/검토 기록 및 planned Run을 제공한다. 기준선 설정만 활성 포인터를 최초 기록하며, 현재 앱의 Registry는 기존 코드로 계속 읽는다. 승인 대상은 스냅샷을 해석해 서버가 생성한 plan hash v2에서 확인한다. 이전 primitive hash는 순수 호출의 호환성을 위해 보존한다. Proof 및 impact validation, 활성화 CAS, 데이터 재분류는 P2-06 이후 범위다. [ADR-0015](adr/0015-durable-concept-evolution.md)

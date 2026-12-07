@@ -15,6 +15,7 @@ from zaevis.domain.command import (
 )
 from zaevis.domain.core import Actor, Scope
 from zaevis.ports.evidence import EvidenceRepository
+from zaevis.ports.evolution import EvolutionStore
 from zaevis.ports.knowledge import KnowledgeRepository
 from zaevis.ports.lifecycle import LifecycleStore
 from zaevis.ports.work import WorkAccess, WorkRepository
@@ -29,6 +30,7 @@ class CommandSession:
     work: WorkRepository
     workspace: WorkspaceRepository
     lifecycle: LifecycleStore
+    evolution: EvolutionStore
     check_managed_reference: Callable[[str, str], None]
 
 

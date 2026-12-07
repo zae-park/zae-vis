@@ -83,12 +83,15 @@ class Registry:
             key = (definition.type_id, definition.schema_version)
             if key in self._definitions:
                 raise ValueError("duplicate type version")
-            self.resolve_policy(definition.lifecycle_policy)
-            for facet in definition.facets:
-                if ViewSource.ASSET not in self.resolve_view(facet).sources:
-                    raise ValueError("asset facet requires an asset view")
-            validator.check_schema(definition.schema_json)
+            self.check_definition(definition)
             self._definitions[key] = definition
+
+    def check_definition(self, definition: TypeDefinition) -> None:
+        self.resolve_policy(definition.lifecycle_policy)
+        for facet in definition.facets:
+            if ViewSource.ASSET not in self.resolve_view(facet).sources:
+                raise ValueError("asset facet requires an asset view")
+        self._validator.check_schema(definition.schema_json)
 
     @property
     def revision(self) -> int:

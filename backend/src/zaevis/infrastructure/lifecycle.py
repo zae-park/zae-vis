@@ -105,7 +105,7 @@ class SQLiteLifecycleStore:
             raise LifecycleConflict("too many lifecycle evidence references")
         primary = replace(candidate, sources=candidate.sources[:1])
         request = ExtractionRequest(proposal.id, proposal.scope, primary.sources[0], (FACT_SCHEMA,))
-        reference, digest, status = inspect_source(session, proposal.scope, request.source)
+        reference, digest, status = inspect_source(session, proposal.scope, request.source, ancestor=self._reject_fact_ancestor)
         if status != SourceStatus.ACTIVE:
             raise SourceInactive("candidate source is inactive")
         data = read_managed_source(self._root, request.source, reference, digest, request.max_bytes)
@@ -119,7 +119,7 @@ class SQLiteLifecycleStore:
                 )):
             raise LifecycleConflict("source batch or its review requirements changed")
         for source in candidate.sources[1:]:
-            reference, digest, status = inspect_source(session, proposal.scope, source)
+            reference, digest, status = inspect_source(session, proposal.scope, source, ancestor=self._reject_fact_ancestor)
             if status != SourceStatus.ACTIVE:
                 raise SourceInactive("candidate source is inactive")
             read_managed_source(self._root, source, reference, digest, 1024 * 1024)
@@ -141,24 +141,35 @@ class SQLiteLifecycleStore:
         if candidate_fingerprint(request, ManualExtraction.method, item) != binding.fingerprint:
             raise LifecycleConflict("candidate fingerprint changed")
 
+    def _managed_fact_bytes(self, reference: str, digest: str) -> bytes | None:
+        if not reference.startswith(MANAGED_PREFIX):
+            return None
+        try:
+            with open_relative(self._root, managed_path(digest)) as stream:
+                data = stream.read(1024 * 1024 + 1)
+        except (OSError, ValueError):
+            raise LifecycleConflict("managed source is unavailable") from None
+        if len(data) > 1024 * 1024 or sha256(data).hexdigest() != digest:
+            raise LifecycleConflict("managed fact source exceeds the write bound or failed integrity")
+        return data
+
+    def _reject_fact_ancestor(self, reference: str, digest: str) -> None:
+        data = self._managed_fact_bytes(reference, digest)
+        if data is not None and MANUAL_HEADER.encode() in data.splitlines():
+            raise LifecycleConflict("derived evidence cannot replace the original fact batch")
+
     def _check_manual_boundary(self, session: CommandSession, proposal: Proposal) -> None:
         assert proposal.candidate is not None
-        marker = MANUAL_HEADER.encode()
         for source in proposal.candidate.sources:
-            reference, digest, _ = inspect_source(session, proposal.scope, source)
-            if not reference.startswith(MANAGED_PREFIX):
+            reference, digest, _ = inspect_source(
+                session, proposal.scope, source, ancestor=self._reject_fact_ancestor,
+            )
+            data = self._managed_fact_bytes(reference, digest)
+            if data is None:
                 continue
             if source.locator.startswith("bytes:"):
                 raise LifecycleConflict("managed extraction ranges require lifecycle validation")
-            try:
-                with open_relative(self._root, managed_path(digest)) as stream:
-                    # Extraction v1 cannot read larger objects. Check all possible header lines in its input range.
-                    prefix = stream.read(1024 * 1024 + 1)
-            except (OSError, ValueError):
-                raise LifecycleConflict("managed source is unavailable") from None
-            if len(prefix) > 1024 * 1024 or sha256(prefix).hexdigest() != digest:
-                raise LifecycleConflict("managed fact source exceeds the write bound or failed integrity")
-            if source.locator == "whole" and source.observed_hash != digest:
-                raise LifecycleConflict("managed whole-source hash changed")
-            if marker in prefix.splitlines():
+            if source.observed_hash != digest:
+                raise LifecycleConflict("managed reference must attest to the whole source")
+            if MANUAL_HEADER.encode() in data.splitlines():
                 raise LifecycleConflict("managed fact records require lifecycle validation")

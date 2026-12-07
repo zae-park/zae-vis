@@ -181,3 +181,11 @@
 - 기존 Proposal/Review, CAS, Command Receipt/Audit/Outbox를 재사용한다. 신규·근거 추가·명시적 정정·보관 및 반려/철회를 연결하고 원본·비교·배치·정책을 제출과 승인 시 다시 확인한다. v9의 불변 결합 레코드는 정책과 후보·배치·비교·Proposal digest만 추가한다. 미제출 보고서는 재계산하며 제출된 Proposal과 검토·처리 이력은 재기동 이후 보존된다.
 - Linux Python 3.12·3.13에서 locked Ruff, Pyright Strict, pytest 각각 131건 통과. READ 회수 경쟁, 위조/분할 배치, 동시 생성 승인, Revision 변경, 원자적 롤백, 재시작, v7·v8 백업 복구 및 v9 전환을 합성 데이터로 확인했다. Chromium 통합 및 레거시 Node 199건 통과. 기존 v1–v8 SQL·체크섬과 의존성 lock을 보존했다. [dev 원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
 - 전체 Evolution Center UI와 원격 추출 API, 자동 승인·병합, 실제 LLM/MCP/RAG, Concept Evolution 실행은 후속 범위다. 다음 작업은 P2-05의 불변 Concept/Schema snapshot과 영구 저장소다.
+
+## P2-05 Durable Concept Evolution Repository (2026-12-07)
+
+- 기준 구현 `5256b06f1a398f04afbf76c7260ef971550f453a`와 handoff 문서 기준 `ad16f3848743bea4d583a80fb57f029eb34d1aa2`에서 작업했다. v10에 불변 Schema와 Concept revision, 명시적으로 초기화하는 workspace Registry, Proposal/Decision 및 planned Run을 추가했다. 승인이나 Run 계획 기록은 활성 포인터와 런타임 Registry를 변경하지 않는다. [ADR-0015](adr/0015-durable-concept-evolution.md)
+- 실제 전후 정의·스키마·관계와 provenance를 검증해 plan hash v2를 서버에서 계산한다. 기존 순수 승인 primitive의 hash 계약은 유지했다. 현재 Grant·Scope, 검토와 멱등 요청을 기존 Command/Receipt/Audit/Outbox에 연결했다.
+- P2-04 후속 점검에서 관리 non-whole 설명형 locator의 전체 digest 확인을 추가했다. 명시 provenance로 연결된 Artifact가 원본 사실 배치를 좁혀 제출하는 경로를 차단하고 정상 수동 입력을 회귀 테스트했다.
+- Linux Python 3.12.14·3.13.5 각각 locked Ruff, Pyright Strict, pytest 138건 통과. 실제 Chromium 통합 1건과 레거시 Node 199건 통과. v1–v9 SQL·체크섬, v9 등록 Runtime 업그레이드 및 v10 백업·격리 복구를 확인했다. [dev 원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
+- 활성화 CAS, 실제 Migration Run 처리·재분류, impact 실측, HTTP·UI 및 외부 어댑터는 후속 범위다. 독립 리뷰는 handoff 결과에서 정확한 구현 SHA를 기준으로 진행한다.

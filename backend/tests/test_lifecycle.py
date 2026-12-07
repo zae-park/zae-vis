@@ -10,10 +10,11 @@ from test_extraction import Runtime, manual_facts
 from zaevis.application.extraction import candidate_fingerprint
 from zaevis.application.lifecycle import Draft, Submission
 from zaevis.application.validation import ValidationService
-from zaevis.domain.command import IdempotencyConflict, Outcome
+from zaevis.domain.command import IdempotencyConflict, Outcome, Receipt
 from zaevis.domain.core import Action, Actor, ActorKind, Grant, Scope, new_id
-from zaevis.domain.evidence import SourceInactive
+from zaevis.domain.evidence import SourceInactive, SourceRef
 from zaevis.domain.knowledge import (
+    Candidate,
     EvidenceChange,
     Proposal,
     ProposalOperation,
@@ -266,3 +267,25 @@ def test_explicit_correction_and_stale_revision(runtime: Runtime) -> None:
     assert current.candidate.sources == (correction.request.source,)
     with pytest.raises(LifecycleConflict, match="preview"):
         service.submit(runtime.user, "stale", old, stale)
+
+
+def test_managed_locator_and_derived_fact_batches_cannot_bypass_lifecycle(runtime: Runtime) -> None:
+    def manual(ref: SourceRef) -> Receipt:
+        candidate = Candidate(TypedContent("semantic.fact", 2, json.dumps(_FACT)), (ref,))
+        return runtime.commands.submit_knowledge(runtime.user, str(new_id()),
+                                                Proposal(new_id(), runtime.scope, ProposalOperation.CREATE, candidate))
+
+    plain = runtime.event(b"synthetic manual note")
+    with pytest.raises(LifecycleConflict, match="whole source"):
+        manual(replace(plain, locator="descriptive section", observed_hash="a" * 64))
+    assert manual(replace(plain, locator="descriptive section")).result.outcome == Outcome.PENDING
+
+    batch = runtime.event(manual_facts(_FACT, {**_FACT, "value": 2}))
+    plain_derivative = runtime.artifact(batch, b"narrowed manual note")
+    with pytest.raises(LifecycleConflict, match="original fact batch"):
+        manual(plain_derivative)
+    narrowed = runtime.artifact(plain_derivative, manual_facts(_FACT))
+    service = local_lifecycle(runtime.executor, runtime.registry)
+    preview = service.preview(runtime.user, runtime.request(narrowed))
+    with pytest.raises(LifecycleConflict, match="original fact batch"):
+        service.submit(runtime.user, "narrowed", preview, _selection(preview))

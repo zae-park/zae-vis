@@ -102,3 +102,7 @@ Knowledge 검토 충돌처럼 정본에 확정된 결정은 별도 성공 Receip
 `zaevis.infrastructure.lifecycle_reader.local_lifecycle(executor, registry)`로 구성한다. `preview(actor, request)`는 전체 관리 사실 원본을 미리 본다. `submit(actor, key, draft, selection)`에는 후보 fingerprint와 Proposal ID를 지정한다. 변경 제안에는 Asset ID와 Expected Revision을 함께 지정한다. `review`는 기존 승인·반려·철회에, `archive`는 이유가 있는 보관 제안에 사용한다.
 
 `reader.pending(actor, scope, after=..., limit=...)`와 `reader.proposal(actor, scope, proposal_id)`는 현재 READ에 따라 검토 목록 및 단건을 반환한다. Proposal과 검토 기록은 재시작 이후 유지된다. 추출 결과와 미제출 보고서는 다시 계산한다. 기존 HTTP에서 적용 재검증이 필요하면 `409 LIFECYCLE_REVALIDATION_REQUIRED`를 반환한다. 운영 v7/v8 DB는 기존 로컬 `upgrade` 명령으로 v9을 적용할 수 있으며 스냅샷은 격리 상태를 유지한다. [ADR-0014](adr/0014-knowledge-lifecycle.md)
+
+## P2-05 내부 Concept Evolution API
+
+`EvolutionCommands`는 등록 Runtime의 공통 Executor에서 `bootstrap`, `stage`, `submit`, `review`, `plan_run`을 실행한다. `EvolutionReader`는 현재 workspace READ로 기준선, 정확한 Schema/Concept snapshot, Proposal/Decision과 planned Run을 조회한다. 검토 요청에는 서버가 계산한 hash v2를 전달한다. v7–v9 운영 DB는 기존 `upgrade` 명령으로 v10을 적용할 수 있으며 restore는 계속 격리된다. [ADR-0015](adr/0015-durable-concept-evolution.md)

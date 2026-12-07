@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from hashlib import sha256
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -21,7 +22,10 @@ if TYPE_CHECKING:
     from zaevis.infrastructure.command import SQLiteCommandExecutor
 
 
-def inspect_source(session: CommandSession, scope: Scope, source: SourceRef) -> tuple[str, str, SourceStatus]:
+def inspect_source(
+    session: CommandSession, scope: Scope, source: SourceRef, *,
+    ancestor: Callable[[str, str], None] | None = None,
+) -> tuple[str, str, SourceStatus]:
     """Resolve the source and require visibility of the complete explicit provenance."""
     target = SourceTarget.from_ref(source)
     queue = [target]
@@ -45,12 +49,16 @@ def inspect_source(session: CommandSession, scope: Scope, source: SourceRef) -> 
                 raise ExtractionSourceError(IssueCode.PROTECTED_SOURCE)
             if parent == target:
                 storage = event.payload_ref, event.payload_hash
+            elif ancestor is not None:
+                ancestor(event.payload_ref, event.payload_hash)
         else:
             version = session.evidence.get_version(parent.id, scope)
             if version is None:
                 raise ExtractionSourceError(IssueCode.SOURCE_UNAVAILABLE)
             if parent == target:
                 storage = version.storage_ref, version.digest
+            elif ancestor is not None:
+                ancestor(version.storage_ref, version.digest)
             queue.extend(SourceTarget.from_ref(source) for source in version.provenance)
     assert storage is not None
     return (*storage, session.evidence.current_status(target, scope))

@@ -26,6 +26,7 @@ from zaevis.infrastructure.evidence import (
     check_scope_parent,
     optional_uuid,
 )
+from zaevis.infrastructure.evolution import SQLiteEvolutionStore
 from zaevis.infrastructure.knowledge import SQLiteKnowledgeRepository
 from zaevis.infrastructure.lifecycle import SQLiteLifecycleStore
 from zaevis.infrastructure.managed_files import (
@@ -73,6 +74,13 @@ def _permit(access: WorkAccess, scope: Scope, operation: Operation) -> None:
     elif operation == Operation.SOURCE_DISPOSITION:
         authorize(access.principal, access.grants, Action.READ, scope, access.now)
         action = Action.MANAGE_EVIDENCE
+    elif operation in {Operation.EVOLUTION_BOOTSTRAP, Operation.EVOLUTION_STAGE,
+                       Operation.EVOLUTION_SUBMIT, Operation.EVOLUTION_REVIEW, Operation.EVOLUTION_RUN}:
+        if scope.project_id is not None:
+            raise PermissionError("workspace scope required")
+        authorize(access.principal, access.grants, Action.READ, scope, access.now)
+        action = (Action.PROPOSE if operation in {Operation.EVOLUTION_STAGE, Operation.EVOLUTION_SUBMIT}
+                  else Action.APPROVE_EVOLUTION)
     elif operation == Operation.KNOWLEDGE_REVIEW:
         action = Action.APPROVE_KNOWLEDGE
     authorize(access.principal, access.grants, action, scope, access.now)
@@ -143,6 +151,7 @@ class SQLiteCommandExecutor:
             SQLiteWorkRepository(self._path, connection=connection),
             SQLiteWorkspaceRepository(self._path, connection=connection),
             SQLiteLifecycleStore(connection, self._path.parent),
+            SQLiteEvolutionStore(connection, self._registry),
             self._managed_reference,
         )
 

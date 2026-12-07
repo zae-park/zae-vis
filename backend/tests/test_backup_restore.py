@@ -61,7 +61,7 @@ def dataset(tmp_path: Path) -> tuple[Path, str]:
     root = base / "live"
     root.mkdir()
     path = root / DATABASE_FILE
-    assert migrate(path) == 9
+    assert migrate(path) == 10
     initialize_runtime(path, adopt=True)
     scope = Scope(new_id())
     actor = Actor(new_id(), scope.workspace_id, ActorKind.USER)
@@ -117,7 +117,7 @@ def test_full_snapshot_and_isolated_restore(dataset: tuple[Path, str]) -> None:
     service = BackupService(root)
     backup, restored = root.with_name("backup"), root.with_name("isolated")
     manifest = service.backup(backup)
-    assert manifest.schema_version == 9 and manifest.completeness == "complete"
+    assert manifest.schema_version == 10 and manifest.completeness == "complete"
     assert manifest.migrations[6].sha256 == "1221dd95b88655205f03f8366a5e46aa5bc3a7b15f4c09b8101729c33e423f6e"
     assert [(entry.version, entry.sha256) for entry in manifest.migrations] == [
         (migration.version, migration.checksum) for migration in MIGRATIONS
@@ -324,7 +324,7 @@ def test_snapshot_detects_audit_relationship_corruption(dataset: tuple[Path, str
         BackupService(root).backup(incomplete)
     assert not incomplete.exists()
 
-@pytest.mark.parametrize("version", [7, 8])
+@pytest.mark.parametrize("version", [7, 8, 9])
 def test_registered_upgrade_and_snapshot_restore(tmp_path: Path, version: int) -> None:
     root = tmp_path.resolve() / "registered"
     root.mkdir()
@@ -345,7 +345,7 @@ def test_registered_upgrade_and_snapshot_restore(tmp_path: Path, version: int) -
         upgrade_runtime(isolated / DATABASE_FILE)
     with pytest.raises(PermissionError):
         require_runtime_database(db)
-    assert upgrade_runtime(db) == upgrade_runtime(db) == 9
+    assert upgrade_runtime(db) == upgrade_runtime(db) == 10
     require_runtime_database(db)
     with transaction(db) as connection:
         assert connection.execute("SELECT * FROM schema_migration WHERE version <= ? ORDER BY version", (version,)).fetchall() == published

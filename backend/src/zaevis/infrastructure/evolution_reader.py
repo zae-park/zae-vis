@@ -1,0 +1,35 @@
+"""Local authenticated reads for staged Concept Evolution records."""
+
+from uuid import UUID
+
+from zaevis.application.evolution import workspace_only
+from zaevis.domain.concept import ConceptDefinition, ConceptRef, SchemaRef
+from zaevis.domain.core import Actor, Scope
+from zaevis.domain.registry import TypeDefinition
+from zaevis.infrastructure.command import SQLiteCommandExecutor
+from zaevis.ports.evolution import EvolutionRecord, MigrationRun, RegistryBaseline
+
+
+class EvolutionReader:
+    def __init__(self, executor: SQLiteCommandExecutor) -> None:
+        self._executor = executor
+
+    def baseline(self, actor: Actor, scope: Scope) -> RegistryBaseline | None:
+        workspace_only(scope)
+        return self._executor.read(actor, scope, lambda s: s.evolution.baseline(scope))
+
+    def schema(self, actor: Actor, scope: Scope, ref: SchemaRef) -> TypeDefinition | None:
+        workspace_only(scope)
+        return self._executor.read(actor, scope, lambda s: s.evolution.schema(scope, ref))
+
+    def concept(self, actor: Actor, scope: Scope, ref: ConceptRef) -> ConceptDefinition | None:
+        workspace_only(scope)
+        return self._executor.read(actor, scope, lambda s: s.evolution.concept(scope, ref))
+
+    def proposal(self, actor: Actor, scope: Scope, id_: UUID) -> EvolutionRecord | None:
+        workspace_only(scope)
+        return self._executor.read(actor, scope, lambda s: s.evolution.proposal(s, scope, id_))
+
+    def run(self, actor: Actor, scope: Scope, id_: UUID) -> MigrationRun | None:
+        workspace_only(scope)
+        return self._executor.read(actor, scope, lambda s: s.evolution.run(s, scope, id_))
