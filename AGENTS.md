@@ -11,3 +11,5 @@
 - 모든 단위 작업은 dev에 직접 커밋/push한다. 기존 dev 커밋을 보존하고 force-push하지 않는다. 작업별 PR을 만들지 않는다. 큰 업데이트의 dev 테스트가 완료된 뒤 main으로 통합하는 PR만 생성한다. Release는 main에 한정한다.
 
 - v2 backend는 Python(ADR-0004), 기존 Node는 레거시. Concept Evolution의 의미 변경은 사용자 승인 및 plan/revision 검증 없이 활성화 금지. Phase 1은 phase1-backlog.md를 따른다.
+
+- 컨텍스트 인계 및 개발 검수에는 [.agents/skills/context-handoff/SKILL.md](.agents/skills/context-handoff/SKILL.md)를 사용한다. [현재 작업](docs/handoff/CURRENT.md)과 [인계 규칙](docs/handoff/README.md)을 확인하고, 구현 완료 시 commit SHA·CI·제약을 별도 결과에 기록한다. 리뷰어의 PASS를 대신 기록하거나 다음 Phase를 자동 시작하지 않는다. 공개 레포에는 정제된 프로젝트 정보만 남긴다.
