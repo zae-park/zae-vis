@@ -11,13 +11,20 @@ from pydantic import TypeAdapter
 from zaevis.domain.command import canonical_hash
 from zaevis.domain.concept import ConceptStatus, SchemaRef
 from zaevis.domain.core import ReferenceUnavailable, Scope
-from zaevis.domain.evidence import SourceInactive, SourceStatus
 from zaevis.domain.evolution import ChangeKind, ProposalStatus
+from zaevis.infrastructure.activation_evidence import verify_activation_evidence
 from zaevis.infrastructure.evolution import SQLiteEvolutionStore
-from zaevis.infrastructure.extraction import inspect_source, read_managed_source
-from zaevis.ports.activation import ActivationApproval, ActivationPlan, RunEvent, Stage
+from zaevis.ports.activation import (
+    ActivationApproval,
+    ActivationPlan,
+    ActivationWorkflow,
+    RunEvent,
+    Stage,
+    WorkflowState,
+)
 from zaevis.ports.command import CommandSession
 from zaevis.ports.evolution import RegistryBaseline
+from zaevis.ports.extraction import ExtractionSourceError
 
 _PLAN = TypeAdapter(ActivationPlan)
 _APPROVAL = TypeAdapter(ActivationApproval)
@@ -40,13 +47,7 @@ class SQLiteActivationStore:
         body = record.proposal
         if body.kind != ChangeKind.ADD or body.old_definitions or not body.new_definitions:
             raise ValueError("only additive custom concepts can be executed")
-        if len(record.provenance) > 8:
-            raise ValueError("activation provenance exceeds limit")
-        for source in record.provenance:
-            reference, digest, status = inspect_source(session, scope, source)
-            if status != SourceStatus.ACTIVE:
-                raise SourceInactive("activation provenance is inactive")
-            read_managed_source(self._root, source, reference, digest, 256 * 1024)
+        verify_activation_evidence(session, scope, record.provenance, self._root)
         active = (*baseline.active, *body.new_definitions)
         new_schemas: set[SchemaRef] = set()
         for ref in body.new_definitions:
@@ -82,7 +83,7 @@ class SQLiteActivationStore:
             baseline.revision + 1, tuple(sorted(active, key=lambda ref: ref.id)),
             tuple(sorted((*baseline.schemas, *new_schemas), key=lambda ref: (ref.type_id, ref.version))),
         )
-        unsigned = ActivationPlan(plan, scope, proposal, record.plan_hash, baseline.revision, after, targets, ambiguous, "")
+        unsigned = ActivationPlan(plan, scope, proposal, record.plan_hash, baseline.revision, after, targets, ambiguous, "", policy_version=2)
         return replace(unsigned, hash=canonical_hash(unsigned))
 
     def get(self, session: CommandSession, scope: Scope, plan: UUID) -> ActivationPlan | None:
@@ -105,6 +106,44 @@ class SQLiteActivationStore:
         ).fetchall())
         order = tuple(Stage)
         return tuple(sorted((_EVENT.validate_json(row[0]) for row in rows), key=lambda event: order.index(event.stage)))
+
+    def _approval(self, scope: Scope, plan: UUID) -> ActivationApproval | None:
+        row = cast(tuple[str] | None, self._db.execute(
+            "SELECT body FROM evolution_execution_approval WHERE workspace_id=? AND id=?",
+            (str(scope.workspace_id), str(plan)),
+        ).fetchone())
+        return _APPROVAL.validate_json(row[0]) if row else None
+
+    def workflow(self, session: CommandSession, scope: Scope, plan: UUID) -> ActivationWorkflow | None:
+        saved = self.get(session, scope, plan)
+        if saved is None:
+            return None
+        record = self._evolution.proposal(session, scope, saved.proposal_id)
+        assert record is not None
+        status = record.proposal.status
+        approval = self._approval(scope, plan)
+        events = self.events(session, scope, plan)
+        if events and events[-1].stage == Stage.APPLIED:
+            state = WorkflowState.APPLIED
+        elif status in (ProposalStatus.REJECTED, ProposalStatus.DEFERRED):
+            state = WorkflowState(status)
+        else:
+            try:
+                current = self.draft(session, scope, saved.proposal_id, plan)
+            except (ValueError, ExtractionSourceError):
+                state = WorkflowState.STALE
+            else:
+                if saved != current:
+                    state = WorkflowState.STALE
+                elif saved.targets or saved.ambiguous:
+                    state = WorkflowState.BLOCKED
+                elif approval is None:
+                    state = WorkflowState.AWAITING_EXECUTION_APPROVAL
+                elif approval.hash != saved.hash:
+                    state = WorkflowState.STALE
+                else:
+                    state = WorkflowState.READY_TO_APPLY
+        return ActivationWorkflow(saved, status, approval, events, state)
 
     def _event(self, session: CommandSession, plan: ActivationPlan, stage: Stage) -> None:
         event = RunEvent(stage, session.access.principal.id, session.access.now)
@@ -138,10 +177,8 @@ class SQLiteActivationStore:
     def apply(self, session: CommandSession, scope: Scope, plan: UUID, digest: str) -> ActivationPlan:
         saved = self._fresh(session, scope, plan, digest)
         workspace = str(scope.workspace_id)
-        row = cast(tuple[str] | None, self._db.execute(
-            "SELECT body FROM evolution_execution_approval WHERE workspace_id=? AND id=?", (workspace, str(plan)),
-        ).fetchone())
-        if row is None or _APPROVAL.validate_json(row[0]).hash != digest:
+        approval = self._approval(scope, plan)
+        if approval is None or approval.hash != digest:
             raise ValueError("fresh executable approval required")
         before = self._evolution.baseline(scope)
         assert before is not None

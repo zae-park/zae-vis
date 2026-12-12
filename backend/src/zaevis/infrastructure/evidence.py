@@ -29,7 +29,7 @@ from zaevis.domain.evidence import (
     SourceTarget,
 )
 from zaevis.infrastructure.sqlite import write_transaction
-from zaevis.ports.evidence import EventConflict
+from zaevis.ports.evidence import EventConflict, ProvenanceLimit
 
 type _EventRow = tuple[str, str, str | None, str, str, str, str, str, str, str, str | None]
 
@@ -237,7 +237,7 @@ class SQLiteEvidenceRepository:
                 version.storage_ref,
             ))
 
-    def get_version(self, version_id: UUID, consumer_scope: Scope) -> ArtifactVersion | None:
+    def get_version(self, version_id: UUID, consumer_scope: Scope, *, provenance_limit: int | None = None) -> ArtifactVersion | None:
         with self._reader() as connection:
             check_scope_parent(connection, consumer_scope)
             row = cast(tuple[str, str, str, str, str, str | None] | None, connection.execute("""
@@ -250,8 +250,10 @@ class SQLiteEvidenceRepository:
                 return None
             sources = cast(list[tuple[str, str, str | None, str | None]], connection.execute("""
                 SELECT locator, observed_hash, event_id, artifact_version_id
-                FROM artifact_version_source WHERE version_id = ? ORDER BY position
-            """, (str(version_id),)).fetchall())
+                FROM artifact_version_source WHERE version_id = ? ORDER BY position LIMIT ?
+            """, (str(version_id), -1 if provenance_limit is None else provenance_limit + 1)).fetchall())
+            if provenance_limit is not None and len(sources) > provenance_limit:
+                raise ProvenanceLimit("artifact provenance exceeds limit")
         artifact_id, digest, media_type, storage_ref, _, _ = row
         return ArtifactVersion(version_id, UUID(artifact_id), digest, media_type, storage_ref, tuple(
             SourceRef(locator, digest, optional_uuid(event_id), optional_uuid(source_version_id))

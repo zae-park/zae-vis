@@ -33,6 +33,7 @@ from zaevis.ports.evolution import (
     EvolutionRecord,
     MigrationRun,
     RegistryBaseline,
+    SchemaOrigin,
     Snapshots,
 )
 
@@ -230,12 +231,26 @@ class SQLiteEvolutionStore:
         self._db.execute("INSERT INTO evolution_registry VALUES (?,?,?)",
                          (str(scope.workspace_id), baseline.revision, _BASELINE.dump_json(baseline).decode()))
 
-    def active_schema(self, scope: Scope, ref: SchemaRef) -> TypeDefinition | None:
+    def active_schema_origin(self, scope: Scope, ref: SchemaRef) -> SchemaOrigin | None:
+        baseline = self.baseline(scope)
+        if baseline is None or ref not in baseline.schemas:
+            return None
+        args = (str(scope.workspace_id),)
+        initial = self._body("""
+            SELECT body FROM evolution_registry WHERE workspace_id=? ORDER BY revision LIMIT 1
+        """, args)
+        if initial is not None and ref in _BASELINE.validate_json(initial).schemas:
+            return SchemaOrigin.BOOTSTRAP
         enabled = self._db.execute("""
             SELECT 1 FROM evolution_enabled_schema e JOIN evolution_active_registry a USING(workspace_id)
             WHERE e.workspace_id=? AND e.type_id=? AND e.version=? AND e.registry_revision<=a.revision
-        """, (str(scope.workspace_id), ref.type_id, ref.version)).fetchone()
-        return self.schema(Scope(scope.workspace_id), ref) if enabled is not None else None
+        """, (*args, ref.type_id, ref.version)).fetchone()
+        return SchemaOrigin.EXECUTION_APPROVAL if enabled is not None else None
+
+    def active_schema(self, scope: Scope, ref: SchemaRef) -> TypeDefinition | None:
+        if self.active_schema_origin(scope, ref) is None:
+            return None
+        return self.schema(Scope(scope.workspace_id), ref)
 
     def proposal(self, session: CommandSession, scope: Scope, id_: UUID) -> EvolutionRecord | None:
         args = (str(scope.workspace_id), str(id_))

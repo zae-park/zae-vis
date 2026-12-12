@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol
 from uuid import UUID
 
@@ -53,9 +54,15 @@ class MigrationRun:
     stage: str = "planned"
 
 
+class SchemaOrigin(StrEnum):
+    BOOTSTRAP = "bootstrap"
+    EXECUTION_APPROVAL = "execution_approval"
+
+
 class EvolutionStore(Protocol):
     def baseline(self, scope: Scope) -> RegistryBaseline | None: ...
     def schema(self, scope: Scope, ref: SchemaRef) -> TypeDefinition | None: ...
+    def active_schema_origin(self, scope: Scope, ref: SchemaRef) -> SchemaOrigin | None: ...
     def active_schema(self, scope: Scope, ref: SchemaRef) -> TypeDefinition | None: ...
     def concept(self, scope: Scope, ref: ConceptRef) -> ConceptDefinition | None: ...
     def proposal(self, session: CommandSession, scope: Scope, id_: UUID) -> EvolutionRecord | None: ...

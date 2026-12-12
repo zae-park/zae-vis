@@ -7,8 +7,13 @@ from zaevis.domain.concept import ConceptDefinition, ConceptRef, SchemaRef
 from zaevis.domain.core import Actor, Scope
 from zaevis.domain.registry import TypeDefinition
 from zaevis.infrastructure.command import SQLiteCommandExecutor
-from zaevis.ports.activation import ActivationPlan, RunEvent
-from zaevis.ports.evolution import EvolutionRecord, MigrationRun, RegistryBaseline
+from zaevis.ports.activation import ActivationPlan, ActivationWorkflow, RunEvent
+from zaevis.ports.evolution import (
+    EvolutionRecord,
+    MigrationRun,
+    RegistryBaseline,
+    SchemaOrigin,
+)
 
 
 class EvolutionReader:
@@ -49,3 +54,11 @@ class EvolutionReader:
 
     def active_schema(self, actor: Actor, scope: Scope, ref: SchemaRef) -> TypeDefinition | None:
         return self._executor.read(actor, scope, lambda s: s.evolution.active_schema(scope, ref))
+
+
+    def activation_workflow(self, actor: Actor, scope: Scope, plan: UUID) -> ActivationWorkflow | None:
+        workspace_only(scope)
+        return self._executor.read(actor, scope, lambda s: s.activation.workflow(s, scope, plan))
+
+    def active_schema_origin(self, actor: Actor, scope: Scope, ref: SchemaRef) -> SchemaOrigin | None:
+        return self._executor.read(actor, scope, lambda s: s.evolution.active_schema_origin(scope, ref))

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Protocol
 from uuid import UUID
 
 from zaevis.domain.core import Scope
+from zaevis.domain.evolution import ProposalStatus
 from zaevis.ports.evolution import RegistryBaseline
 
 if TYPE_CHECKING:
@@ -50,9 +51,29 @@ class RunEvent:
     at: datetime
 
 
+class WorkflowState(StrEnum):
+    AWAITING_EXECUTION_APPROVAL = "awaiting_execution_approval"
+    READY_TO_APPLY = "ready_to_apply"
+    APPLIED = "applied"
+    REJECTED = "rejected"
+    DEFERRED = "deferred"
+    STALE = "stale"
+    BLOCKED = "blocked"
+
+
+@dataclass(frozen=True, slots=True)
+class ActivationWorkflow:
+    plan: ActivationPlan
+    proposal_status: ProposalStatus
+    approval: ActivationApproval | None
+    events: tuple[RunEvent, ...]
+    state: WorkflowState
+
+
 class ActivationStore(Protocol):
     def draft(self, session: CommandSession, scope: Scope, proposal: UUID, plan: UUID) -> ActivationPlan: ...
     def get(self, session: CommandSession, scope: Scope, plan: UUID) -> ActivationPlan | None: ...
+    def workflow(self, session: CommandSession, scope: Scope, plan: UUID) -> ActivationWorkflow | None: ...
     def events(self, session: CommandSession, scope: Scope, plan: UUID) -> tuple[RunEvent, ...]: ...
     def prepare(self, session: CommandSession, scope: Scope, proposal: UUID, plan: UUID) -> None: ...
     def approve(self, session: CommandSession, scope: Scope, plan: UUID, digest: str) -> None: ...

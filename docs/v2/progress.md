@@ -196,3 +196,10 @@
 - v11은 불변 실행 계획·승인·이력과 workspace 활성 Schema를 추가한다. zero-conversion 적용과 Registry 포인터 CAS, Receipt·Audit·Outbox를 원자적으로 커밋한다. 모호함, 기존 대상, 무결성 실패는 새 검토가 필요하다. 기존 Registry에서 내장 Schema를 계속 해석하며 활성 사용자 Schema는 workspace별로 확인한다.
 - Linux Python 3.12.14·3.13.5 locked Ruff와 Pyright Strict, pytest 각각 141건, Chromium 통합 1건과 레거시 Node 199건을 통과했다. v1–v10 체크섬 일치, v10 등록 DB 업그레이드, v11 백업 격리 복구를 검증했다. [원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
 - 변환과 비호환 개념 변경, 장기 staging/reclassification, Evolution Center, 실제 LLM/MCP/RAG는 후속 범위다. 독립 검토 전까지 CURRENT를 전진시키지 않는다.
+
+### P2-06 독립 검토 보완
+
+- 기준 구현 `ea5187722a1281a49b13e910f21b9edacd6f1e5d`, 검토 인계 `0aa7d44249006eaea8d71893ac8cd5a9077afe02`. Registry 멤버십과 스키마 조회를 연결했다. 명시적 USER bootstrap은 v10 기준선과 신규 초기화에서 동일하게 해석하고 이후 ADD는 실행 승인 이력을 요구한다.
+- 실행 정책 v2는 저장된 provenance의 조상까지 실제 managed digest 및 모든 관찰 locator를 확인한다. root 8개, 대상 64개, 참조 128개, 파일당 256 KiB·합계 1 MiB로 제한한다. 이전 실행 계획은 새 검토가 필요하다.
+- scoped workflow 읽기에 legacy 제안 상태, 실행 승인과 실행 상태를 함께 제공한다. 기존 결정과 적용 이력을 보존한다. [ADR-0016](adr/0016-atomic-additive-concept-activation.md)
+- Python 3.12.14·3.13.5 locked Ruff, Pyright Strict 및 pytest 각각 155건, Chromium 1건과 Node 199건을 통과했다. v1–v11 checksum 11개 일치. 추가 migration 없이 v10→v11, fresh bootstrap, workspace 격리와 ancestor 증거 실패를 확인했다. [원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)

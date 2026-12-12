@@ -21,6 +21,10 @@ class EventConflict(ValueError):
     """An existing external event identity has different content."""
 
 
+class ProvenanceLimit(ValueError):
+    """A stored version exceeds a caller-specified traversal bound."""
+
+
 class EvidenceRepository(Protocol):
     def ingest_event(self, event: Event) -> Event:
         """Return the canonical event, including on a replay."""
@@ -32,7 +36,7 @@ class EvidenceRepository(Protocol):
     def get_artifact(self, artifact_id: UUID, consumer_scope: Scope) -> Artifact | None: ...
     def append_version(self, version: ArtifactVersion, scope: Scope) -> None: ...
 
-    def get_version(self, version_id: UUID, consumer_scope: Scope) -> ArtifactVersion | None: ...
+    def get_version(self, version_id: UUID, consumer_scope: Scope, *, provenance_limit: int | None = None) -> ArtifactVersion | None: ...
     def validate_source(self, source: SourceRef | SourceTarget, consumer_scope: Scope) -> Scope:
         """Check target existence and scope only. Bytes and claims are reviewed separately."""
         ...

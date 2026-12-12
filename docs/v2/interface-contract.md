@@ -110,3 +110,5 @@ Knowledge 검토 충돌처럼 정본에 확정된 결정은 별도 성공 Receip
 ## P2-06 내부 실행 API
 
 `EvolutionReader.preview_activation`이 저장된 Proposal에서 실제 영향을 계산한다. `EvolutionCommands.prepare_activation`으로 계획을 저장한 뒤 `approve_activation`과 `apply_activation`에 정확한 실행 hash를 각각 전달한다. `EvolutionReader.activation_events`에서 실행 이벤트를, `active_schema`에서 현재 workspace에 적용된 사용자 Schema를 읽는다. 기존 v7–v10 운영 DB는 로컬 `upgrade`로 v11을 적용할 수 있으며 백업 복구본은 계속 격리된다. [ADR-0016](adr/0016-atomic-additive-concept-activation.md)
+
+`EvolutionReader.activation_workflow(actor, scope, plan)`는 workspace READ와 provenance 접근을 확인한 뒤 원래 제안 상태, 실행 승인(사용자·시각·hash), 이벤트 및 유효 상태를 반환한다. P2-07에서는 실행 현황 표시에 이 상태를 사용한다. `active_schema_origin`은 등록 Runtime에서 스키마의 bootstrap 또는 실행 승인 출처를 확인할 수 있다. 정책 v2 이전 실행을 다시 적용하려면 새로운 계획과 승인 절차를 거친다.

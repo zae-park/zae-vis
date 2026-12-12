@@ -16,6 +16,7 @@ from zaevis.infrastructure.managed_files import (
     open_relative,
 )
 from zaevis.ports.command import CommandSession
+from zaevis.ports.evidence import ProvenanceLimit
 from zaevis.ports.extraction import ExtractionRequest, ExtractionSourceError, IssueCode
 
 if TYPE_CHECKING:
@@ -30,6 +31,7 @@ def inspect_source(
     target = SourceTarget.from_ref(source)
     queue = [target]
     seen: set[SourceTarget] = set()
+    budget = 1024
     storage: tuple[str, str] | None = None
     while queue:
         parent = queue.pop()
@@ -38,30 +40,37 @@ def inspect_source(
         seen.add(parent)
         if len(seen) > 256:
             raise ExtractionSourceError(IssueCode.LIMIT_EXCEEDED)
-        owner = session.evidence.validate_source(parent, scope)
-        access = session.access
-        require_source_read(access.principal, access.grants, owner, access.now)
-        if parent.event_id is not None:
-            event = session.evidence.get_event(parent.event_id, scope)
-            if event is None:
-                raise ExtractionSourceError(IssueCode.SOURCE_UNAVAILABLE)
-            if event.redaction is not None:
-                raise ExtractionSourceError(IssueCode.PROTECTED_SOURCE)
-            if parent == target:
-                storage = event.payload_ref, event.payload_hash
-            elif ancestor is not None:
-                ancestor(event.payload_ref, event.payload_hash)
-        else:
-            version = session.evidence.get_version(parent.id, scope)
-            if version is None:
-                raise ExtractionSourceError(IssueCode.SOURCE_UNAVAILABLE)
-            if parent == target:
-                storage = version.storage_ref, version.digest
-            elif ancestor is not None:
-                ancestor(version.storage_ref, version.digest)
-            queue.extend(SourceTarget.from_ref(source) for source in version.provenance)
+        reference, digest, provenance = source_storage(session, scope, parent, provenance_limit=budget)
+        budget -= len(provenance)
+        if parent == target:
+            storage = reference, digest
+        elif ancestor is not None:
+            ancestor(reference, digest)
+        queue.extend(SourceTarget.from_ref(source) for source in provenance)
     assert storage is not None
     return (*storage, session.evidence.current_status(target, scope))
+
+def source_storage(
+    session: CommandSession, scope: Scope, target: SourceTarget, *, provenance_limit: int,
+) -> tuple[str, str, tuple[SourceRef, ...]]:
+    owner = session.evidence.validate_source(target, scope)
+    access = session.access
+    require_source_read(access.principal, access.grants, owner, access.now)
+    if target.event_id is not None:
+        event = session.evidence.get_event(target.event_id, scope)
+        if event is None:
+            raise ExtractionSourceError(IssueCode.SOURCE_UNAVAILABLE)
+        if event.redaction is not None:
+            raise ExtractionSourceError(IssueCode.PROTECTED_SOURCE)
+        return event.payload_ref, event.payload_hash, ()
+    try:
+        version = session.evidence.get_version(target.id, scope, provenance_limit=provenance_limit)
+    except ProvenanceLimit:
+        raise ExtractionSourceError(IssueCode.LIMIT_EXCEEDED) from None
+    if version is None:
+        raise ExtractionSourceError(IssueCode.SOURCE_UNAVAILABLE)
+    return version.storage_ref, version.digest, version.provenance
+
 
 class SQLiteExtractionSource:
     def __init__(self, reader: SQLiteCommandExecutor) -> None:
@@ -89,6 +98,10 @@ class SQLiteExtractionSource:
 
 
 def read_managed_source(root: Path, ref: SourceRef, reference: str, digest: str, max_bytes: int) -> bytes:
+    return verify_observation(ref, verified_managed_bytes(root, reference, digest, max_bytes))
+
+
+def verified_managed_bytes(root: Path, reference: str, digest: str, max_bytes: int) -> bytes:
     if reference != MANAGED_PREFIX + digest:
         raise ExtractionSourceError(IssueCode.UNMANAGED_SOURCE, SourceStatus.ACTIVE)
     try:
@@ -100,6 +113,10 @@ def read_managed_source(root: Path, ref: SourceRef, reference: str, digest: str,
         raise ExtractionSourceError(IssueCode.LIMIT_EXCEEDED, SourceStatus.ACTIVE)
     if sha256(data).hexdigest() != digest:
         raise ExtractionSourceError(IssueCode.INTEGRITY_MISMATCH, SourceStatus.ACTIVE)
+    return data
+
+
+def verify_observation(ref: SourceRef, data: bytes) -> bytes:
     locator = ref.locator
     if locator != "whole":
         match = re.fullmatch(r"bytes:(0|[1-9][0-9]{0,6}):(0|[1-9][0-9]{0,6})", locator)
