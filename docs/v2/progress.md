@@ -203,3 +203,7 @@
 - 실행 정책 v2는 저장된 provenance의 조상까지 실제 managed digest 및 모든 관찰 locator를 확인한다. root 8개, 대상 64개, 참조 128개, 파일당 256 KiB·합계 1 MiB로 제한한다. 이전 실행 계획은 새 검토가 필요하다.
 - scoped workflow 읽기에 legacy 제안 상태, 실행 승인과 실행 상태를 함께 제공한다. 기존 결정과 적용 이력을 보존한다. [ADR-0016](adr/0016-atomic-additive-concept-activation.md)
 - Python 3.12.14·3.13.5 locked Ruff, Pyright Strict 및 pytest 각각 155건, Chromium 1건과 Node 199건을 통과했다. v1–v11 checksum 11개 일치. 추가 migration 없이 v10→v11, fresh bootstrap, workspace 격리와 ancestor 증거 실패를 확인했다. [원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
+
+### P2-06 보완 재검토
+
+- [feb58d7 재검토](../handoff/reviews/P2-06-feb58d7.md)에서 활성화 테스트 16건 통과. macOS Python 3.12와 데스크톱 CI 대기로 BLOCKED. 최종 결과 확인 후 재판정한다.
