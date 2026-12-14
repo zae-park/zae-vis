@@ -207,3 +207,8 @@
 ### P2-06 보완 재검토
 
 - [feb58d7 재검토](../handoff/reviews/P2-06-feb58d7.md)에서 활성화 테스트 16건 통과. macOS Python 3.12와 데스크톱 CI 대기로 BLOCKED. 최종 결과 확인 후 재판정한다.
+
+### P2-06 최종 PASS 및 P2-07 설계
+
+- [보완 검토](../handoff/reviews/P2-06-feb58d7.md)에서 동일 SHA의 Python 2차 및 기존 CI 3차 성공을 확인했다. 실행 전 취소된 macOS 작업만 재시도했다.
+- [P2-07 설계안](adr/0017-manual-review-ui.md)과 [인계](../handoff/CURRENT.md)를 작성했다. 문서 링크와 변경 형식을 검사했다. 화면·API 구현과 해당 테스트는 후속 작업이다.

@@ -75,3 +75,7 @@ uv run --locked python -m zaevis.interfaces.local serve --data-dir "$demo_dir" -
 ### P1-11 브라우저 통합 검증
 
 `backend/`에서 `npm ci --prefix tests/browser`로 고정된 Playwright를 설치하고 `bash tests/browser/check.sh` 뒤에 캡처 출력 디렉터리를 전달한다. 브라우저 설치 및 전체 실행 절차는 [Phase 1 종료 검증](phase1-exit.md)에 있다. 테스트는 같은 로컬 Runtime의 Task 완료 결과, 권한 부족, 연결 해제, 빈 Registry와 지연 응답 순서 역전을 검증한다. CI는 합성 화면만 PNG로 보관한다.
+
+## P2-07 수동 검토 설계
+
+[ADR-0017 설계안](adr/0017-manual-review-ui.md)에 지식 검토와 Evolution Center의 화면·상태·API·수용 기준을 정의했다. 초기 적용 대상은 기존 기록을 변환하지 않는 ADD로 한정한다. 상위 명세의 분리·의미 변경은 후속 범위다.

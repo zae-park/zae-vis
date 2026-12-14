@@ -1,11 +1,12 @@
-# Current handoff: P2-06 correction / Registry consistency and evidence integrity
+# P2-07 · Evolution Center / Manual Review UI
 
-Status: **FAIL — correction authorized after independent review**. Implementation baseline ea5187722a1281a49b13e910f21b9edacd6f1e5d; read [review](reviews/P2-06-ea51877.md), [original task](tasks/P2-06.md), [result](results/P2-06-ea51877.md), AGENTS.md and ADR-0016. Keep P2-06 ID; no P2-07 until review PASS.
+상태 **설계 완료 · 구현 전**. [P2-06 재검토 PASS](reviews/P2-06-feb58d7.md) · [이전 지시](tasks/P2-06-correction.md). 구현 기준은 feb58d7cbb67e2884ea72a24bb87771697683715 및 최신 dev 문서다. 이번 인계는 설계까지이며 구현은 별도 요청 시 시작한다.
 
-## Acceptance
-1. Resolve R1: unify active Registry membership and Knowledge submit/review validation for custom schemas already active in a v10 bootstrap baseline and for fresh bootstrap and ADD. Define explicit bootstrap authority and immutable origin; don't silently enable staged/unapproved schemas. If baseline entries cannot be safely supported, explicitly reject/mark unavailable and provide an approved upgrade path rather than reporting them as active. Preserve immutable snapshot/history and built-in behavior. Test v10→current, fresh bootstrap, same type IDs in two independently authorized workspaces, staged exclusion, valid/invalid payload, restart and backup.
-2. Resolve R2: enforce bounded transitive managed-source integrity for activation using actual provenance (not caller claims). Check ancestor storage digests and specific stored locator/observed hash where applicable; reject external/opaque/unverifiable, protected, inactive, unauthorized, corrupted or over-limit evidence before approve and apply. Dedup/bound chains and total bytes; document conservative policy and distinguish integrity from semantic support. Test valid derived chain and each rejection, tampering/retraction/READ revocation after approval; preserve all history and atomicity.
-3. Resolve R3: clarify PENDING proposal vs separate executable approval and applied status. Preserve legacy records; consistent rejection/defer/stale and status visibility; provide scoped READ of actual execution approval and effective workflow state for P2-07. Tests on pending and legacy approved paths, no legacy-only activation, rejected/deferred/stale, current authorization, replay. No UI yet.
-4. Preserve migration v1–v11 SQL and checksums; if schema changes necessary append v12. Preserve CAS, receipt/audit/outbox rollback, workspace isolation, historical interpretation, safe ADD-only scope. Run locked Ruff, strict Pyright/pytest on Python 3.12/3.13, Chromium and Node; verify exact correction SHA CI (rerun cancelled runner jobs only if needed). Update ADR/contract/progress and record separate result for correction SHA. dev direct push only; no PR, main, data conversion, external LLM/MCP/RAG or actual user data.
+[ADR-0017 설계안](../v2/adr/0017-manual-review-ui.md)의 화면·상태표·HTTP 계약과 합성 시나리오를 수용 기준으로 삼는다. ADR-0014와 ADR-0016의 기존 승인 경계를 유지한다.
 
-Prior CI reruns: [Python](https://github.com/zae-park/zae-vis/actions/runs/47872003892) passed; [legacy](https://github.com/zae-park/zae-vis/actions/runs/47872003761) was in progress at review. This does not substitute for correction CI.
+1. 현재 권한과 범위에 맞는 목록, 상세, 허용 행동을 먼저 제공한다. 지식 검토와 개념 변경 페이지를 분리한다.
+2. 전체 배치 검증과 지식 제안 검토를 연결한다. 충돌·근거·정정 이유와 대상 버전을 확인한다.
+3. 수동 ADD 계획 미리보기, 저장, 실행 승인, 별도 적용을 구현한다. 실제 실행 상태와 원 제안 이력을 구분한다. 오래된 계획, 권한 변경, 중복 요청 및 응답 유실을 검증한다.
+4. 로컬 API 통합, Chromium 접근성과 화면 크기별 합성 시나리오, wheel 리소스, Python 3.12/3.13 및 Node 회귀를 검증한다. 구현 SHA의 두 CI와 별도 결과를 인계 규칙대로 기록한다.
+
+외부 LLM, 의미 변경, 임의 변환, 실제 개인 데이터, main 변경은 제외한다.
