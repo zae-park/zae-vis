@@ -112,3 +112,13 @@ Knowledge 검토 충돌처럼 정본에 확정된 결정은 별도 성공 Receip
 `EvolutionReader.preview_activation`이 저장된 Proposal에서 실제 영향을 계산한다. `EvolutionCommands.prepare_activation`으로 계획을 저장한 뒤 `approve_activation`과 `apply_activation`에 정확한 실행 hash를 각각 전달한다. `EvolutionReader.activation_events`에서 실행 이벤트를, `active_schema`에서 현재 workspace에 적용된 사용자 Schema를 읽는다. 기존 v7–v10 운영 DB는 로컬 `upgrade`로 v11을 적용할 수 있으며 백업 복구본은 계속 격리된다. [ADR-0016](adr/0016-atomic-additive-concept-activation.md)
 
 `EvolutionReader.activation_workflow(actor, scope, plan)`는 workspace READ와 provenance 접근을 확인한 뒤 원래 제안 상태, 실행 승인(사용자·시각·hash), 이벤트 및 유효 상태를 반환한다. P2-07에서는 실행 현황 표시에 이 상태를 사용한다. `active_schema_origin`은 등록 Runtime에서 스키마의 bootstrap 또는 실행 승인 출처를 확인할 수 있다. 정책 v2 이전 실행을 다시 적용하려면 새로운 계획과 승인 절차를 거친다.
+
+## P2-07 수동 검토 HTTP
+
+[ADR-0017](adr/0017-manual-review-ui.md)의 경로 표를 따른다. 구성된 로컬 서버의 OpenAPI에서 요청 모델을 확인할 수 있다. 모든 API 요청에는 현재 로컬 Bearer 인증이 필요하며 변경 요청마다 별도 `Idempotency-Key`를 보낸다. 예시 경로는 `/v2/workspaces/{workspace_id}` 아래에 있다.
+
+- `GET /review/sources`는 선택한 범위에 직접 등록된 유효한 관리 Event와 ArtifactVersion의 전체 관찰 참조와 앞 480바이트 이내의 인용문을 반환한다. 보호·외부·손상·권한 밖 자료를 제외한다. 검토용 목록의 limit은 기본 20, 최대 50이다. 다음 요청은 같은 사용자·범위·목록의 next 값을 after에 전달한다.
+- `POST /review/preview`에는 요청 UUID와 source를 보낸다. 제출에는 같은 입력, 서버가 반환한 digest와 selection을 보낸다. 전체 배치는 서버에서 다시 계산한다. 비교 변경이나 배치 충돌 시 409를 반환한다. 승인 전에 제출한 Proposal과 현재 비교 대상을 다시 읽는다.
+- 개념 변경 경로는 프로젝트 범위를 허용하지 않는다. `GET /evolution/definitions`의 준비된 정의 ref와 현재 revision, 변경 사유, source, 새 UUID를 제출한다. 기존 제안 결정에는 제안 plan_hash를 사용한다. 미리보기와 계획 저장에는 같은 계획 UUID를 사용한다. 실행 승인과 적용은 저장된 계획의 hash를 digest로 전달한다.
+- 계획별 실제 상태는 plans에 보존한다. 목록 대표 상태는 적용됨, 적용 가능, 가장 최근 저장 계획 순으로 정한다. 계획이 없고 기준이 바뀐 미결 제안은 stale이다. 저장된 제안 상태는 변경하지 않는다.
+- 응답 유실 시 동일 범위의 `GET /receipts/{operation}/{key}`를 조회한다. 결과를 확인할 수 없으면 자동 재전송하지 않는다. 권한이나 근거를 잃은 경우 기존 화면의 조작을 중단하고 다시 조회한다.

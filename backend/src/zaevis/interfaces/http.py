@@ -48,7 +48,9 @@ from zaevis.interfaces.http_models import (
     TaskChangeBody,
 )
 from zaevis.interfaces.local_auth import PrincipalDirectory
+from zaevis.interfaces.review import register
 from zaevis.ports.command import CommandSession
+from zaevis.ports.extraction import ExtractionSourceError
 
 _BEARER = HTTPBearer(auto_error=False)
 type _Response = dict[str, object]
@@ -110,7 +112,7 @@ def create_app(
         status: {"model": ErrorResponse} for status in (401, 403, 404, 409, 422, 503)
     })
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
-    for error in (ApiFailure, HTTPException, RequestValidationError, PermissionError, ValueError,
+    for error in (ExtractionSourceError, ApiFailure, HTTPException, RequestValidationError, PermissionError, ValueError,
                   sqlite3.DatabaseError, ValidationError, Exception):
         app.add_exception_handler(error, error_response)
     @app.middleware("http")
@@ -121,7 +123,7 @@ def create_app(
             response = await error_response(request, ApiFailure(500, "INTERNAL_FAILURE"))
         if request.url.path.startswith("/v2/"):
             response.headers["Cache-Control"] = "no-store"
-        if request.url.path.startswith("/architecture/"):
+        if request.url.path.startswith(("/architecture/", "/review/", "/evolution/")):
             response.headers["Content-Security-Policy"] = (
                 "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
             )
@@ -461,6 +463,10 @@ def create_app(
     ) -> ReceiptResponse:
         return ReceiptResponse.from_domain(_required(writer().receipt(actor, key, Scope(workspace_id, project_id, task_id), operation)))
 
+    if executor is not None and registry is not None:
+        register(router, executor, registry, principal)
+    for route in ("review", "evolution"):
+        app.mount("/" + route, StaticFiles(directory=Path(__file__).with_name("review_ui"), html=True), name=route)
     router.include_router(task_router)
     app.include_router(router)
     app.mount("/architecture", StaticFiles(

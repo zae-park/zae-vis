@@ -117,7 +117,7 @@ def _artifact(runtime: Runtime, scope: Scope, source: SourceRef) -> SourceRef:
     return SourceRef("whole", digest, artifact_version_id=version.id)
 
 
-def _setup(runtime: Runtime) -> tuple[Scope, EvolutionCommands, EvolutionReader, EvolutionProposal]:
+def setup_activation(runtime: Runtime) -> tuple[Scope, EvolutionCommands, EvolutionReader, EvolutionProposal]:
     scope = Scope(runtime.scope.workspace_id)
     runtime.grants.append(Grant(runtime.user.id, scope, Action.APPROVE_EVOLUTION))
     write, read = EvolutionCommands(runtime.executor), EvolutionReader(runtime.executor)
@@ -135,7 +135,7 @@ def _setup(runtime: Runtime) -> tuple[Scope, EvolutionCommands, EvolutionReader,
     ("large", IssueCode.LIMIT_EXCEEDED),
 ])
 def test_activation_rejects_unverified_ancestor(runtime: Runtime, kind: str, code: IssueCode) -> None:
-    scope, write, read, draft = _setup(runtime)
+    scope, write, read, draft = setup_activation(runtime)
     root = runtime.event(b"s" * (256 * 1024 + 1) if kind == "large" else b"evidence",
                          scope=scope, protected=kind == "protected", managed=kind != "external")
     if kind == "opaque":
@@ -155,7 +155,7 @@ def test_activation_rejects_unverified_ancestor(runtime: Runtime, kind: str, cod
 
 
 def test_pending_proposal_and_derived_approval_lifecycle(runtime: Runtime) -> None:
-    scope, write, read, draft = _setup(runtime)
+    scope, write, read, draft = setup_activation(runtime)
     user = runtime.user
     root = runtime.event(b"evidence", scope=scope)
     reference = replace(root, locator="bytes:0:2", observed_hash=sha256(b"ev").hexdigest())
@@ -196,7 +196,7 @@ def test_pending_proposal_and_derived_approval_lifecycle(runtime: Runtime) -> No
 def test_execution_approval_preserves_history_without_overriding_legacy_review(
     runtime: Runtime, choice: Choice | None, expected: WorkflowState,
 ) -> None:
-    scope, write, read, draft = _setup(runtime)
+    scope, write, read, draft = setup_activation(runtime)
     user = runtime.user
     root = runtime.event(b"evidence", scope=scope)
     write.submit(user, "submit", draft, (_artifact(runtime, scope, root),))
@@ -240,7 +240,7 @@ def test_same_type_id_is_resolved_in_independently_authorized_workspaces(runtime
 
 
 def test_distinct_managed_bytes_have_an_aggregate_limit(runtime: Runtime) -> None:
-    scope, write, read, draft = _setup(runtime)
+    scope, write, read, draft = setup_activation(runtime)
     references = tuple(runtime.event(bytes([index]) * (256 * 1024), scope=scope) for index in range(5))
     write.submit(runtime.user, "submit", draft, references)
     with pytest.raises(ExtractionSourceError) as error:

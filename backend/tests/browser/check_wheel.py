@@ -1,4 +1,4 @@
-"""Confirm installed packages can serve the bundled Architecture page."""
+"""Confirm installed packages can serve the bundled browser pages."""
 
 import sys
 from pathlib import Path
@@ -13,9 +13,11 @@ def check_wheel(directory: Path) -> None:
         paths = set(wheel.namelist())
     expected = {"index.html", "style.css", "model.js", "explorer.js", "taxonomy.json"}
     missing = {name for name in expected if f"zaevis/interfaces/architecture_ui/{name}" not in paths}
+    missing.update(name for name in ("index.html", "style.css", "review.js")
+                   if f"zaevis/interfaces/review_ui/{name}" not in paths)
     if missing:
-        raise ValueError(f"wheel missing Architecture assets: {sorted(missing)}")
-    print("All five Architecture assets are in the wheel.")
+        raise ValueError(f"wheel missing browser assets: {sorted(missing)}")
+    print("Architecture and review assets are in the wheel.")
 
 
 if __name__ == "__main__":

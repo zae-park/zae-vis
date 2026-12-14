@@ -212,3 +212,9 @@
 
 - [보완 검토](../handoff/reviews/P2-06-feb58d7.md)에서 동일 SHA의 Python 2차 및 기존 CI 3차 성공을 확인했다. 실행 전 취소된 macOS 작업만 재시도했다.
 - [P2-07 설계안](adr/0017-manual-review-ui.md)과 [인계](../handoff/CURRENT.md)를 작성했다. 문서 링크와 변경 형식을 검사했다. 화면·API 구현과 해당 테스트는 후속 작업이다.
+
+### P2-07 수동 검토 구현
+
+- 지식 후보 검토와 개념 변경 화면, 권한별 목록과 상세, 수동 제안 및 계획의 승인·적용 API를 추가했다. 기존 서비스와 승인 트랜잭션을 재사용한다. [HTTP 계약](interface-contract.md) 및 [실행 방법](frontend-spec.md)
+- Python 3.12와 3.13에서 locked Ruff·strict Pyright 통과, pytest 각각 156건 통과와 브라우저 전용 1건 건너뜀. 별도 Chromium 실행은 Architecture와 수동 검토 2건 통과. 360·768·1440px에서 합성 화면을 확인하고 적용 응답 유실 시 영수증으로 복구했다. wheel 정적 파일 검사와 Node 199건 통과.
+- 미리 준비한 정의의 ADD만 지원한다. 원본 수집, 정의 편집, 자동 탐지, 의미 변경, 데이터 변환은 포함하지 않는다. 다음 단계는 동일 구현 SHA의 CI 확인 및 독립 검토다.

@@ -79,3 +79,9 @@ uv run --locked python -m zaevis.interfaces.local serve --data-dir "$demo_dir" -
 ## P2-07 수동 검토 설계
 
 [ADR-0017 설계안](adr/0017-manual-review-ui.md)에 지식 검토와 Evolution Center의 화면·상태·API·수용 기준을 정의했다. 초기 적용 대상은 기존 기록을 변환하지 않는 ADD로 한정한다. 상위 명세의 분리·의미 변경은 후속 범위다.
+
+### P2-07 로컬 실행과 검증
+
+인증 파일과 초기화된 데이터가 있는 환경에서 backend 디렉터리의 `uv run --locked python -m zaevis.interfaces.local serve --data-dir <데이터 디렉터리> --identity-file <인증 파일>`로 실행한다. 기본 포트 8765의 /review/ 또는 /evolution/을 열고 현재 사용자 토큰을 입력한다. 토큰은 메모리에만 유지하며 페이지를 새로 열면 재인증한다.
+
+지식 검토의 원본 탭은 수동 사실 문법에 맞는 전체 관리 원본을 사용한다. 개념 변경의 새 제안 탭은 초기화된 Registry와 미리 준비한 정의가 필요하다. 원본 수집과 정의 편집은 이 화면의 기능이 아니다. 데이터 없이 검증하려면 합성 fixture를 사용하는 `bash tests/browser/check.sh <출력 디렉터리>`를 실행한다. Chromium이 시스템에 설치돼 있으면 CHROMIUM_PATH로 지정한다.

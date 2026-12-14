@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>검토실 · zaevis</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="module" src="review.js"></script>
+  <header>
+    <div class="bar">
+      <strong><i></i>zaevis</strong>
+      <nav>
+        <a href="/review/">지식 검토</a><a href="/evolution/">개념 변경</a
+        ><a href="/architecture/">구조 보기</a>
+      </nav>
+      <button id="logout" hidden>연결 해제</button>
+    </div>
+  </header>
+  <main>
+    <small id="section"></small>
+    <h1></h1>
+    <p id="intro"></p>
+    <form id="login">
+      <h2>로컬 워크스페이스 연결</h2>
+      <label>사용자 토큰<input type="password" required autocomplete="off" id="token" /></label>
+      <button class="primary">연결</button>
+      <p>토큰은 이 페이지의 메모리에만 유지됩니다.</p>
+    </form>
+    <div id="tools" hidden>
+      <label
+        >워크스페이스
+        <select id="space"></select
+      ></label>
+      <label id="projects"
+        >범위
+        <select id="project"></select
+      ></label>
+      <button id="refresh">새로고침</button>
+    </div>
+    <div role="status" id="notice"></div>
+    <div id="desk" hidden>
+      <aside>
+        <div id="modes"></div>
+        <div id="list"></div>
+      </aside>
+      <article tabindex="-1">
+        <button id="back">← 목록으로</button>
+        <div id="detail"></div>
+      </article>
+    </div>
+  </main>
+  <dialog aria-labelledby="question">
+    <h2 id="question"></h2>
+    <p id="summary"></p>
+    <div class="actions">
+      <button id="cancel" autofocus>취소</button><button id="confirm" class="primary">확인</button>
+    </div>
+  </dialog>
+</html>

@@ -50,7 +50,7 @@ def _data(response: httpx.Response, status: int = 200) -> dict[str, object]:
 
 
 @contextmanager
-def _runtime(executor: SQLiteCommandExecutor, identities: LocalIdentities, registry: Registry) -> Generator[str]:
+def serve_runtime(executor: SQLiteCommandExecutor, identities: LocalIdentities, registry: Registry) -> Generator[str]:
     with closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as sock:
         sock.bind(("127.0.0.1", 0))
         sock.listen()
@@ -124,7 +124,7 @@ def test_phase1_runtime_exit_scenario(tmp_path: Path) -> None:
     version = applied.receipts[0].result.result_ref
     assert version is not None
 
-    with _runtime(executor, identities, registry) as url, httpx.Client(base_url=url, trust_env=False) as client:
+    with serve_runtime(executor, identities, registry) as url, httpx.Client(base_url=url, trust_env=False) as client:
         w = f"/v2/workspaces/{workspace}"
         p = f"{w}/projects/{project}"
         t = f"{p}/tasks/{task}"
@@ -228,7 +228,7 @@ def test_phase1_runtime_exit_scenario(tmp_path: Path) -> None:
         assert get(f"{decision_path}&artifact_version_id={version}")["status"] == "depends_on_inactive"
 
     # Restart against the same registered directory before backup.
-    with _runtime(SQLiteCommandExecutor(db, registry, identities.grants), identities, registry) as url:
+    with serve_runtime(SQLiteCommandExecutor(db, registry, identities.grants), identities, registry) as url:
         with httpx.Client(base_url=url, trust_env=False) as client:
             headers = {"Authorization": f"Bearer {tokens[0]}"}
             task_result = _data(client.get(t, headers=headers))

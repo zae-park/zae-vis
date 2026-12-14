@@ -184,13 +184,18 @@ class SQLiteCommandExecutor:
             check_scope_parent(connection, scope)
 
     def read[T](self, actor: Actor, scope: Scope, query: Callable[[CommandSession], T]) -> T:
+        return self.read_index(actor, scope, lambda session, _: query(session))
+
+    def read_index[T](self, actor: Actor, scope: Scope,
+                      query: Callable[[CommandSession, sqlite3.Connection], T]) -> T:
+        """Read local indexes and resolve domain records in one authorized snapshot."""
         self.check_ready()
         url = f"{self._path.as_uri()}?mode=ro"
         with closing(sqlite3.connect(url, uri=True, autocommit=False)) as connection:
             access = WorkAccess(actor, self._grants(connection, actor), utc(self._clock()))
             authorize(actor, access.grants, Action.READ, scope, access.now)
             check_scope_parent(connection, scope)
-            return query(self._session(connection, access))
+            return query(self._session(connection, access), connection)
 
     def inspect_import[T](
         self, actor: Actor, scope: Scope, inspect: Callable[[CommandSession], T],
