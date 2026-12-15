@@ -3,7 +3,7 @@ import os
 import subprocess
 from hashlib import sha256
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -11,7 +11,8 @@ from test_activation_corrections import setup_activation
 from test_extraction import Runtime, manual_facts
 from test_phase1_integration import serve_runtime
 
-from zaevis.domain.core import Action
+from zaevis.domain.core import Action, Scope
+from zaevis.domain.knowledge import Candidate, Proposal, ProposalOperation, TypedContent
 from zaevis.interfaces.local_auth import LocalIdentities
 
 pytest_plugins = ("test_extraction",)
@@ -151,3 +152,58 @@ def test_review_browser(runtime: Runtime) -> None:
             timeout=120,
             env={**os.environ, "REVIEW_URL": url, "REVIEW_TOKEN": token},
         )
+
+
+def submit_fact(runtime: Runtime, value: int) -> UUID:
+    scope = Scope(runtime.user.workspace_id)
+    source = runtime.event(b"synthetic note", scope=scope)
+    content = TypedContent(
+        "semantic.fact", 2, json.dumps({"subject": "room", "predicate": "size", "value": value})
+    )
+    proposal = Proposal(uuid4(), scope, ProposalOperation.CREATE, Candidate(content, (source,)))
+    runtime.commands.submit_knowledge(runtime.user, f"submit-{value}", proposal)
+    return proposal.id
+
+
+@pytest.mark.parametrize("case", ["http", "conflict", "list", "detail", "denied"])
+def test_decision_feedback(runtime: Runtime, case: str) -> None:
+    if case != "http" and not os.getenv("PHASE1_BROWSER_SCREENSHOTS"):
+        pytest.skip("requires Chromium")
+    token = str(uuid4())
+    with (
+        serve_runtime(runtime.executor, identities(runtime, token), runtime.registry) as url,
+        httpx.Client(
+            base_url=f"{url}/v2/workspaces/{runtime.user.workspace_id}/",
+            headers={"Authorization": "Bearer " + token},
+            trust_env=False,
+        ) as client,
+    ):
+
+        def approve(proposal_id: UUID) -> httpx.Response:
+            result = client.post(
+                f"proposals/{proposal_id}/review",
+                json={"choice": "approve"},
+                headers={"Idempotency-Key": str(uuid4())},
+            )
+            return result.raise_for_status()
+
+        approved = approve(submit_fact(runtime, 1)).json()
+        assert approved["outcome"] == "approved" and approved["after_revision"] == 1
+        asset = "knowledge/" + approved["result_ref"]
+        second = submit_fact(runtime, 2)
+        if case == "http":
+            receipt = approve(second).json()
+            assert receipt["outcome"] == "conflict" and receipt["after_revision"] is None
+            record = client.get(f"review/proposals/{second}").json()["view"]["record"]
+            assert record["status"] == "conflict" and record["conflict"]["kind"] == "conflict"
+        else:
+            subprocess.run(
+                ["node", "feedback.cjs"],
+                cwd=Path(__file__).parent / "browser",
+                check=True,
+                timeout=45,
+                env={**os.environ, "REVIEW_URL": url, "REVIEW_TOKEN": token, "CASE": case},
+            )
+        current = client.get(asset).raise_for_status().json()
+        assert current["asset"]["current_revision"] == 1
+        assert json.loads(current["revision"]["candidate"]["content"]["payload_json"])["value"] == 1

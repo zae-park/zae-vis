@@ -16,6 +16,7 @@ const titles = {
   pending: "검토 대기",
   approved: "제안 승인",
   rejected: "거부됨",
+  conflict: "충돌",
   deferred: "보류",
   applied: "적용됨",
   blocked: "적용 차단",
@@ -46,6 +47,10 @@ function note(text = "", error = false) {
   $("notice").className = error ? "error" : "";
   $("notice").textContent = text;
 }
+function forgetResult() {
+  $("receipt").replaceChildren();
+  note();
+}
 function clear() {
   epoch++;
   $("question").textContent = $("summary").textContent = "";
@@ -63,6 +68,7 @@ function run(fn) {
     } catch (err) {
       if (err.name === "AbortError") return;
       if ([401, 403, 404].includes(err.status)) {
+        forgetResult();
         clear();
         list.replaceChildren();
         $("modes").replaceChildren();
@@ -133,7 +139,7 @@ async function api(path, body, key, params = {}) {
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(20000),
     });
-    data = await response.json();
+    data = response.ok ? await response.json() : await response.json().catch(() => ({}));
   } catch {
     if (ticket !== epoch) throw new DOMException("", "AbortError");
     throw new Error("서버에 연결할 수 없습니다. 연결 상태를 확인하세요.");
@@ -158,6 +164,50 @@ async function api(path, body, key, params = {}) {
 }
 const dialog = document.querySelector("dialog");
 $("cancel").onclick = () => dialog.close();
+const conflictReasons = {
+  stale_revision: "검토 중에 기준 버전이 변경됐습니다.",
+  additional_evidence: "같은 사실이 이미 있습니다. 근거 추가 여부를 확인하세요.",
+  conflict: "같은 기간에 기존 값과 다른 값이 제안됐습니다.",
+};
+const conflictAdvice =
+  "정본은 변경되지 않았습니다. 현재 기록과 근거를 비교하고 새 제안으로 재검토하세요.";
+
+function showReceipt(receipt) {
+  const messages = {
+    pending: receipt.operation === "activation.prepare" ? "계획 저장 완료" : "제안 접수 · 검토 대기",
+    approved: receipt.operation === "activation.approve" ? "실행 승인 완료 · 적용 전" : "승인 완료",
+    applied: "적용 완료",
+    rejected: receipt.operation === "evolution.review" ? "기존 유지 결정" : "반려 완료",
+    withdrawn: "철회 완료",
+    deferred: "보류 완료",
+    replayed: "기존 처리 결과 확인",
+    conflict: "충돌 · " + conflictAdvice,
+  };
+  const result = $("receipt");
+  result.className = receipt.outcome === "conflict" ? "error" : "";
+  const message = messages[receipt.outcome] ?? "처리 상태를 확인하세요";
+  result.textContent =
+    message +
+    " · 영수증 " +
+    receipt.id +
+    (receipt.after_revision ? " · 버전 " + receipt.after_revision : "");
+}
+
+// Retry only reads. Each load invalidates earlier responses via epoch.
+async function refreshResult(after) {
+  try {
+    await load("queue");
+    if (after) {
+      await after();
+      $("desk").classList.add("open");
+    }
+  } catch (err) {
+    if (err.name === "AbortError" || [401, 403, 404].includes(err.status)) throw err;
+    note("처리 후 화면을 갱신하지 못했습니다. ", true);
+    $("notice").append(button("조회만 다시 시도", () => refreshResult(after)));
+  }
+}
+
 function confirmWrite(label, summary, path, body, operation, after) {
   const key = uid();
   $("question").textContent = label + "하시겠습니까?";
@@ -165,7 +215,7 @@ function confirmWrite(label, summary, path, body, operation, after) {
   $("confirm").textContent = label;
   $("confirm").onclick = run(async () => {
     dialog.close();
-    note();
+    forgetResult();
     writing = true;
     $("desk").inert = $("tools").inert = true;
     $("logout").disabled = true;
@@ -177,24 +227,16 @@ function confirmWrite(label, summary, path, body, operation, after) {
         if (err.status && err.status < 500) throw err;
         try {
           receipt = await api("receipts/" + operation + "/" + key);
-        } catch {
+        } catch (lookupError) {
+          if ([401, 403].includes(lookupError.status)) throw lookupError;
           throw new Error(
             "결과 미확인 · 새로고침 후 처리 이력을 확인하세요. 자동으로 재시도하지 않습니다. 요청 키 " +
               key,
           );
         }
       }
-      await load("queue");
-      note(
-        label +
-          " 완료 · 영수증 " +
-          receipt.id +
-          (receipt.after_revision ? " · 버전 " + receipt.after_revision : ""),
-      );
-      if (after) {
-        await after(receipt);
-        $("desk").classList.add("open");
-      }
+      showReceipt(receipt);
+      await refreshResult(after);
     } finally {
       writing = false;
       $("desk").inert = $("tools").inert = false;
@@ -204,6 +246,7 @@ function confirmWrite(label, summary, path, body, operation, after) {
   dialog.showModal();
 }
 function disconnect() {
+  forgetResult();
   clear();
   token = "";
   selected = null;
@@ -225,6 +268,7 @@ $("login").onsubmit = run(async (e) => {
   await scopeChanged();
 });
 async function scopeChanged() {
+  forgetResult();
   clear();
   list.replaceChildren();
   $("modes").replaceChildren();
@@ -247,7 +291,10 @@ async function all(path) {
 }
 $("projects").hidden = evolution;
 $("space").onchange = run(scopeChanged);
-$("project").onchange = run(() => load("queue"));
+$("project").onchange = run(() => {
+  forgetResult();
+  return load("queue");
+});
 $("refresh").onclick = run(() => load(mode));
 $("logout").onclick = disconnect;
 $("back").onclick = () => {
@@ -310,7 +357,7 @@ async function load(which, after) {
       (item.concept ? "준비된 정의" : item.ref ? "관리 원본" : "버전 " + item.current_revision);
     const b = button((title || "자료").slice(0, 90), async () => {
       clear();
-      note();
+      forgetResult();
       scroll = window.scrollY;
       selected = b;
       for (const row of list.children) row.classList.toggle("selected", row === b);
@@ -331,7 +378,15 @@ async function load(which, after) {
 async function knowledge(id) {
   const d = await api("review/proposals/" + id);
   const p = d.view.record.proposal;
-  detail.replaceChildren(el("small", nameOf(d.view.record.status)), el("h2", nameOf(p.operation)));
+  const { status, conflict } = d.view.record;
+  detail.replaceChildren(
+    el("small", status === "rejected" ? "반려됨" : nameOf(status)),
+    el("h2", nameOf(p.operation)),
+  );
+  if (status === "conflict") {
+    const reason = conflictReasons[conflict?.kind] ?? "현재 기록과 충돌합니다.";
+    detail.append(card(el("p", reason + " " + conflictAdvice)));
+  }
   if (d.prior)
     detail.append(
       card(el("b", "현재 비교 기준 · 버전 " + p.expected_revision), el("p", human(d.prior.candidate))),

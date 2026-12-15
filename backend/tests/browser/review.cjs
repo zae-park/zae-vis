@@ -13,7 +13,8 @@ const path = require("node:path");
     const confirm = async (text) => {
       await click(text);
       await page.locator("#confirm").click();
-      await page.locator("#notice").filter({ hasText: "영수증" }).waitFor();
+      await page.locator("#receipt").filter({ hasText: "영수증" }).waitFor();
+      await page.locator("#desk:not([inert])").waitFor();
     };
     const login = async (route) => {
       await page.goto(process.env.REVIEW_URL + "/" + route + "/");
@@ -44,6 +45,8 @@ const path = require("node:path");
       assert(await page.locator("#cancel").evaluate((n) => document.activeElement === n));
       await page.keyboard.press("Escape");
       await confirm("승인");
+      assert.match(await page.innerText("#receipt"), /승인 완료.*버전 1/);
+      assert.equal(await page.innerText("#detail small"), "제안 승인");
       await login("evolution");
       await click("새 제안");
       await first();

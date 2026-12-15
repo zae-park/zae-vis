@@ -173,10 +173,12 @@ form p {
   margin-left: 5px;
   max-width: 220px;
 }
+#receipt:not(:empty),
 #notice {
   color: var(--green);
   margin: 14px 0;
 }
+#receipt.error,
 #notice.error {
   color: #9a4127;
 }
