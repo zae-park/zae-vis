@@ -24,6 +24,11 @@ from zaevis.domain.registry import Registry
 from zaevis.infrastructure.command import SQLiteCommandExecutor
 from zaevis.infrastructure.evolution_reader import EvolutionReader
 from zaevis.infrastructure.lifecycle_reader import local_lifecycle
+from zaevis.infrastructure.llm_preview import (
+    ModelPreview,
+    OfflineFixture,
+    preview_model,
+)
 from zaevis.infrastructure.review_index import (
     Row,
     allowed,
@@ -86,7 +91,11 @@ def manual(actor: Actor) -> Actor:
 
 
 def register(
-    router: APIRouter, executor: SQLiteCommandExecutor, registry: Registry, principal: Callable[..., Actor]
+    router: APIRouter,
+    executor: SQLiteCommandExecutor,
+    registry: Registry,
+    principal: Callable[..., Actor],
+    offline_fixture: OfflineFixture | None,
 ) -> None:
     life = local_lifecycle(executor, registry)
     write = EvolutionCommands(executor)
@@ -168,7 +177,31 @@ def register(
     ) -> Row:
         scope = Scope(workspace_id, project_id)
         draft = life.preview(actor, ExtractionRequest(body.id, scope, body.source, (FACT_SCHEMA,)))
-        return {"draft": draft, "digest": canonical_hash(draft)}
+        return {
+            "draft": draft,
+            "digest": canonical_hash(draft),
+            "offline_preview": bool(
+                offline_fixture
+                and offline_fixture.scope == scope
+                and offline_fixture.source == body.source
+                and actor.kind == ActorKind.USER
+            ),
+        }
+
+    @router.post("/review/llm-preview")
+    def llm_preview(
+        workspace_id: UUID,
+        body: Preview,
+        actor: Annotated[Actor, Depends(principal)],
+        project_id: UUID | None = None,
+    ) -> ModelPreview:
+        if (
+            not offline_fixture
+            or offline_fixture.scope != Scope(workspace_id, project_id)
+            or offline_fixture.source != body.source
+        ):
+            raise unavailable()
+        return preview_model(executor, registry, manual(actor), body.id, offline_fixture)
 
     @router.post("/review/submit")
     def submit(

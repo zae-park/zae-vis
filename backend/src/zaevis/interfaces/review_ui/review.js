@@ -137,7 +137,7 @@ async function api(path, body, key, params = {}) {
       method: body ? "POST" : "GET",
       headers,
       body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(path === "review/llm-preview" ? 35000 : 20000),
     });
     data = response.ok ? await response.json() : await response.json().catch(() => ({}));
   } catch {
@@ -454,11 +454,52 @@ async function archive(item) {
       }),
     );
 }
+function modelReview(item, request) {
+  const panel = card(el("b", "오프라인 합성 평가"));
+  const show = button("모델 후보 보기", async () => {
+    clear();
+    $("desk").classList.add("open");
+    const result = await api("review/llm-preview", request);
+    detail.append(
+      el("h2", "모델 후보 · 미확정"),
+      el(
+        "p",
+        "인용 위치가 일치해도 내용의 타당성은 별도 검토가 필요합니다. 모델 후보는 직접 제출할 수 없습니다.",
+      ),
+    );
+    for (const issue of result.extraction.issues) detail.append(el("p", "추출 보류 · " + issue.code));
+    for (const row of result.report.candidates) {
+      const candidate = result.extraction.candidates.find((c) => c.fingerprint === row.fingerprint).value
+        .candidate;
+      const citation = result.citations[row.fingerprint];
+      detail.append(
+        card(
+          el("b", nameOf(row.recommendation)),
+          el("p", human(candidate)),
+          el("blockquote", citation.text),
+          el("small", citation.locator),
+          el("p", "근거 상태 · " + row.support),
+          more("기존 기록과 충돌 비교", row),
+        ),
+      );
+    }
+    detail.append(
+      button("수동 원본 다시 검토", async () => {
+        clear();
+        $("desk").classList.add("open");
+        await preview(item);
+      }),
+    );
+  });
+  panel.append(show);
+  return panel;
+}
 async function preview(item) {
   const request = { id: uid(), source: item.ref };
-  const { draft, digest } = await api("review/preview", request);
+  const { draft, digest, offline_preview } = await api("review/preview", request);
   const rows = draft.report.candidates;
   detail.append(el("h2", "전체 배치 검토"), proof([item]));
+  if (offline_preview) detail.append(modelReview(item, request));
   const blocked = rows.some((r) =>
     r.batch.some((m) => ["conflicting_value", "uncertain_identity_or_equivalence"].includes(m.relation)),
   );

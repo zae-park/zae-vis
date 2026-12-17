@@ -24,6 +24,7 @@ from zaevis.domain.work import ProjectState
 from zaevis.infrastructure.backup import BackupService
 from zaevis.infrastructure.command import SQLiteCommandExecutor, SQLiteOutbox
 from zaevis.infrastructure.legacy_import import LegacyImportService
+from zaevis.infrastructure.llm_preview import OfflineFixture
 from zaevis.infrastructure.managed_files import DATABASE_FILE, managed_path
 from zaevis.infrastructure.schema import JsonSchemaValidator
 from zaevis.infrastructure.settings import initialize_runtime
@@ -50,12 +51,24 @@ def _data(response: httpx.Response, status: int = 200) -> dict[str, object]:
 
 
 @contextmanager
-def serve_runtime(executor: SQLiteCommandExecutor, identities: LocalIdentities, registry: Registry) -> Generator[str]:
+def serve_runtime(
+    executor: SQLiteCommandExecutor,
+    identities: LocalIdentities,
+    registry: Registry,
+    *,
+    offline_fixture: OfflineFixture | None = None,
+) -> Generator[str]:
     with closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as sock:
         sock.bind(("127.0.0.1", 0))
         sock.listen()
         port = sock.getsockname()[1]
-        server = Server(Config(create_app(executor, identities, registry), log_level="warning", access_log=False))
+        server = Server(
+            Config(
+                create_app(executor, identities, registry, offline_fixture=offline_fixture),
+                log_level="warning",
+                access_log=False,
+            )
+        )
         thread = Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
         thread.start()
         try:

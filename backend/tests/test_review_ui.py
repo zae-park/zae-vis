@@ -11,9 +11,12 @@ from test_activation_corrections import setup_activation
 from test_extraction import Runtime, manual_facts
 from test_phase1_integration import serve_runtime
 
+from zaevis.adapters.providers.offline import FakeProvider
 from zaevis.domain.core import Action, Scope
 from zaevis.domain.knowledge import Candidate, Proposal, ProposalOperation, TypedContent
+from zaevis.infrastructure.llm_preview import OfflineFixture
 from zaevis.interfaces.local_auth import LocalIdentities
+from zaevis.ports.llm import ModelResponse
 
 pytest_plugins = ("test_extraction",)
 
@@ -142,9 +145,12 @@ def test_review_http(runtime: Runtime) -> None:
 @pytest.mark.skipif(not os.getenv("PHASE1_BROWSER_SCREENSHOTS"), reason="requires Chromium")
 def test_review_browser(runtime: Runtime) -> None:
     scope, _, _, _ = setup_activation(runtime)
-    runtime.event(manual_facts({"subject": "sample", "predicate": "size", "value": 42}), scope=scope)
+    fact: dict[str, object] = {"subject":"sample","predicate":"size","value":42}
+    source = runtime.event(manual_facts(fact),scope=scope)
+    output = {"version":1,"candidates":[{**fact,"quote":json.dumps(fact)}],"abstain":None}
+    fixture = OfflineFixture(scope,source,FakeProvider(ModelResponse(json.dumps(output).encode())))
     token = str(uuid4())
-    with serve_runtime(runtime.executor, identities(runtime, token), runtime.registry) as url:
+    with serve_runtime(runtime.executor, identities(runtime, token), runtime.registry, offline_fixture=fixture) as url:
         subprocess.run(
             ["node", "review.cjs"],
             cwd=Path(__file__).parent / "browser",

@@ -32,6 +32,7 @@ from zaevis.domain.knowledge import EpistemicState, ReviewChoice
 from zaevis.domain.registry import Registry
 from zaevis.domain.work import DecisionRef
 from zaevis.infrastructure.command import SQLiteCommandExecutor
+from zaevis.infrastructure.llm_preview import OfflineFixture
 from zaevis.interfaces.http_errors import ApiFailure, error_response, unavailable
 from zaevis.interfaces.http_models import (
     AcceptBody,
@@ -107,6 +108,7 @@ def create_app(
     executor: SQLiteCommandExecutor | None = None,
     identities: PrincipalDirectory | None = None,
     registry: Registry | None = None,
+    *, offline_fixture: OfflineFixture | None = None,
 ) -> FastAPI:
     app = FastAPI(title="zae-vis v2", version="0.2.0", responses={
         status: {"model": ErrorResponse} for status in (401, 403, 404, 409, 422, 503)
@@ -464,7 +466,7 @@ def create_app(
         return ReceiptResponse.from_domain(_required(writer().receipt(actor, key, Scope(workspace_id, project_id, task_id), operation)))
 
     if executor is not None and registry is not None:
-        register(router, executor, registry, principal)
+        register(router, executor, registry, principal, offline_fixture)
     for route in ("review", "evolution"):
         app.mount("/" + route, StaticFiles(directory=Path(__file__).with_name("review_ui"), html=True), name=route)
     router.include_router(task_router)

@@ -122,3 +122,11 @@ Knowledge 검토 충돌처럼 정본에 확정된 결정은 별도 성공 Receip
 - 개념 변경 경로는 프로젝트 범위를 허용하지 않는다. `GET /evolution/definitions`의 준비된 정의 ref와 현재 revision, 변경 사유, source, 새 UUID를 제출한다. 기존 제안 결정에는 제안 plan_hash를 사용한다. 미리보기와 계획 저장에는 같은 계획 UUID를 사용한다. 실행 승인과 적용은 저장된 계획의 hash를 digest로 전달한다.
 - 계획별 실제 상태는 plans에 보존한다. 목록 대표 상태는 적용됨, 적용 가능, 가장 최근 저장 계획 순으로 정한다. 계획이 없고 기준이 바뀐 미결 제안은 stale이다. 저장된 제안 상태는 변경하지 않는다.
 - 응답 유실 시 동일 범위의 `GET /receipts/{operation}/{key}`를 조회한다. 결과를 확인할 수 없으면 자동 재전송하지 않는다. 권한이나 근거를 잃은 경우 기존 화면의 조작을 중단하고 다시 조회한다.
+
+### P2-08 오프라인 모델 미리보기
+
+서버의 `create_app(..., offline_fixture=...)`에 합성 자료용 `OfflineFixture`를 주입한 경우에만 사용한다. 기본값은 비활성이다. 원본 전체와 범위가 일치하는 USER에게 수동 미리보기의 `offline_preview`가 참으로 반환된다. 이 표시는 권한을 부여하지 않는다.
+
+`POST /v2/workspaces/{workspace_id}/review/llm-preview`는 기존 미리보기와 같은 인증, 선택적 `project_id`, 본문 `id`와 `source`를 사용한다. 서버가 READ와 원본 효력을 재검사한다. 클라이언트는 모델, 목적지, 프롬프트를 지정할 수 없다.
+
+응답의 `extraction`과 `report`에는 미확정 후보 및 검증 결과가 담긴다. `citations`는 후보 fingerprint별 원문 인용, UTF-8 바이트 범위와 해시를 담는다. `duplicates`는 제거한 반복 수다. `versions`와 `digest`는 결과 비교용이다. 모델 후보는 제출할 수 없다. 사용자가 수동 미리보기를 다시 열고 전체 배치를 확인해야 기존 제출과 승인 절차로 이어진다. [세부 설계](adr/0018-llm-extraction-evaluation.md)
