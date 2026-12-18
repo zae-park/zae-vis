@@ -296,3 +296,5 @@
 - P3-02 · [로컬 신원 서비스](adr/0020-agent-identity.md)와 합성 검증 10건을 추가했다. Linux Python 3.12·3.13 각각 locked Ruff·Pyright·pytest 272건, Chromium 별도 8건, wheel, Node 199건 통과. POSIX만 발급하며 Windows는 ACL 확인 전 거부한다. 제품 연결은 미구현이다. 동일 SHA CI와 독립 검수 대기.
 
 - [P3-02 구현 8d0d436 인계](../handoff/results/P3-02-8d0d436.md) · 동일 SHA 두 CI 13개 성공. 독립 검수 대기.
+
+- [P3-02 독립 검수 FAIL](../handoff/reviews/P3-02-8d0d436.md) · 기존 신원 테스트 10건과 CI 성공. 별도 8건 중 3건에서 인증 이후 호출자 오류가 신원 거부로 바뀌었다. 오류 처리 범위 보완 및 재검수 대기.
