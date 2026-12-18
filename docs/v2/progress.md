@@ -254,3 +254,9 @@
 
 - [1fd2021 재검수](../handoff/reviews/P2-08-1fd2021.md)에서 Chromium 포함 190건과 추가 반례 12건이 통과했다. 동일 SHA의 두 CI 성공을 확인했다.
 - [P2-09 검토안](phase2-exit-design.md)에 승인 경계, 실패·재시도·격리 복원 절차와 I01–I12 검증 계획을 정리했다. P2-09 구현이나 종료 검증은 실행하지 않았다.
+
+### P2-09 통합 구현 · 종합 검토 대기
+
+- [통합 테스트](../../backend/tests/test_phase2_integration.py)에서 HTTP 검토·정정, 별도 ADD 승인, 실패 롤백과 재시도, 재기동 및 격리 복원을 연결했다. 다른 workspace와 철회·권한 회수, 정정 경쟁도 검증했다.
+- 복원본은 명령 실행기 차단을 유지하고 읽기 전용으로 대조했다. 운영 API와 스키마는 변경하지 않았다.
+- 로컬 Python 3.12·3.13 각각 locked Ruff·Pyright와 Chromium 포함 pytest 193건 통과. wheel 검사, 별도 Chromium 8건 및 서버 199건 통과. 구현 SHA에 대한 원격 CI 및 I01–I12 범위는 인계 시 기록한다. Phase 2 종료와 다음 Phase 진입은 결정하지 않았다.
