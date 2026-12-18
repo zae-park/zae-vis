@@ -5,6 +5,8 @@
       "properties": {
         "artifact_version_id": {
           "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
           "title": "Artifact Version Id",
           "type": "string"
         },
@@ -26,6 +28,8 @@
       "properties": {
         "event_id": {
           "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
           "title": "Event Id",
           "type": "string"
         },
@@ -65,9 +69,13 @@
               "type": "string"
             },
             {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
               "type": "integer"
             },
             {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
               "type": "number"
             },
             {
@@ -97,6 +105,8 @@
           "anyOf": [
             {
               "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
               "type": "string"
             },
             {
@@ -113,6 +123,8 @@
         },
         "workspace_id": {
           "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
           "title": "Workspace Id",
           "type": "string"
         }
@@ -130,6 +142,8 @@
       "properties": {
         "asset_id": {
           "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
           "title": "Asset Id",
           "type": "string"
         },
@@ -142,6 +156,8 @@
           "anyOf": [
             {
               "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
               "type": "string"
             },
             {
@@ -172,6 +188,8 @@
         },
         "workspace_id": {
           "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
           "title": "Workspace Id",
           "type": "string"
         }
@@ -197,6 +215,8 @@
           "anyOf": [
             {
               "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
               "type": "string"
             },
             {
@@ -218,6 +238,8 @@
         },
         "workspace_id": {
           "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
           "title": "Workspace Id",
           "type": "string"
         }
@@ -241,6 +263,8 @@
         },
         "project_id": {
           "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
           "title": "Project Id",
           "type": "string"
         },
@@ -260,6 +284,8 @@
         },
         "task_id": {
           "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
           "title": "Task Id",
           "type": "string"
         },
@@ -270,6 +296,8 @@
         },
         "workspace_id": {
           "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
           "title": "Workspace Id",
           "type": "string"
         }
@@ -291,6 +319,8 @@
           "anyOf": [
             {
               "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
               "type": "string"
             },
             {
@@ -316,6 +346,8 @@
           "anyOf": [
             {
               "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
               "type": "string"
             },
             {
@@ -332,6 +364,8 @@
         },
         "workspace_id": {
           "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
           "title": "Workspace Id",
           "type": "string"
         }
@@ -359,6 +393,8 @@
           "anyOf": [
             {
               "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
               "type": "string"
             },
             {
@@ -370,6 +406,8 @@
         },
         "proposal_id": {
           "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
           "title": "Proposal Id",
           "type": "string"
         },
@@ -396,6 +434,8 @@
         },
         "workspace_id": {
           "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
           "title": "Workspace Id",
           "type": "string"
         }

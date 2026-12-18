@@ -288,3 +288,5 @@
 ### P3-01 독립 검수 FAIL
 
 - [06b89b6 검수](../handoff/reviews/P3-01-06b89b6.md)에서 기존 235건과 두 CI 성공을 확인했다. 별도 18건 중 8건이 Python 3.12와 3.13에서 동일하게 실패했다. 숫자 손실, JSON 왕복 후 제안 해시 충돌과 UUID 형식 차이를 보완한 뒤 재검수한다.
+
+- P3-01 보완 · 첫 파싱에서 숫자 손실을 거부하고 정수형 사실을 정규화했다. UUID 문법과 협상 입력을 제한했다. Linux Python 3.12·3.13 각각 locked Ruff·Pyright 및 262건, Chromium 별도 8건, wheel과 Node 199건 통과. 구현 SHA의 CI 및 재검수 대기.

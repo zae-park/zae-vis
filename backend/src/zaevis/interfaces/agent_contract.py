@@ -1,10 +1,20 @@
 """Common agent request grammar. No credentials, transport or execution."""
 
 import json
+import re
+from decimal import Decimal, DecimalException
 from typing import Annotated, Literal, cast, get_args
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    TypeAdapter,
+    WithJsonSchema,
+    field_validator,
+)
 
 from zaevis.domain.core import Scope
 from zaevis.domain.evidence import SourceRef
@@ -20,13 +30,31 @@ Text = Annotated[str, Field(max_length=4096, pattern=r"\S")]
 Digest = Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
 
 
+_UUID_PATTERN = r"^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+
+
+def _uuid(value: object) -> UUID:
+    if not isinstance(value, str) or not re.fullmatch(_UUID_PATTERN, value):
+        raise ValueError
+    return UUID(value)
+
+
+AgentID = Annotated[
+    UUID,
+    BeforeValidator(_uuid),
+    WithJsonSchema({"type": "string", "format": "uuid", "pattern": _UUID_PATTERN, "maxLength": 36}),
+]
+
+
 class ContractError(ValueError):
     def __init__(self, code: Literal["INVALID_REQUEST", "UNSUPPORTED_VERSION"]) -> None:
         self.code = code
         super().__init__(code)
 
 
-def negotiate(offered: tuple[str, ...]) -> str:
+def negotiate(offered: object) -> str:
+    if type(offered) is not tuple or not all(type(item) is str for item in cast(tuple[object, ...], offered)):
+        raise ContractError("INVALID_REQUEST")
     for version in SUPPORTED_VERSIONS:
         if version in offered:
             return version
@@ -39,11 +67,11 @@ class _Model(BaseModel):
 
 class _Envelope(_Model):
     version: Version
-    workspace_id: UUID
+    workspace_id: AgentID
 
 
 class _Request(_Envelope):
-    project_id: UUID | None = None
+    project_id: AgentID | None = None
 
 
 class GetCapabilities(_Request):
@@ -52,20 +80,20 @@ class GetCapabilities(_Request):
 
 class ListKnowledge(_Request):
     operation: Literal["list_knowledge"]
-    after: UUID | None = None
+    after: AgentID | None = None
     limit: int = Field(default=25, ge=1, le=100)
 
 
 class GetKnowledge(_Request):
     operation: Literal["get_knowledge"]
-    asset_id: UUID
+    asset_id: AgentID
     revision: Revision | None = None
 
 
 class GetTask(_Envelope):
     operation: Literal["get_task"]
-    project_id: UUID
-    task_id: UUID
+    project_id: AgentID
+    task_id: AgentID
     revision: Revision | None = None
 
 
@@ -75,7 +103,7 @@ class GetReceipt(_Request):
 
 
 class EventSource(_Model):
-    event_id: UUID
+    event_id: AgentID
     observed_hash: Digest
 
     def reference(self) -> SourceRef:
@@ -83,7 +111,7 @@ class EventSource(_Model):
 
 
 class ArtifactSource(_Model):
-    artifact_version_id: UUID
+    artifact_version_id: AgentID
     observed_hash: Digest
 
     def reference(self) -> SourceRef:
@@ -93,13 +121,25 @@ class ArtifactSource(_Model):
 class Fact(_Model):
     subject: Text
     predicate: Text
-    value: Text | int | float | bool
+    value: (
+        Text
+        | Annotated[int, Field(ge=-MAX_INTEGER, le=MAX_INTEGER)]
+        | Annotated[float, Field(ge=-MAX_INTEGER, le=MAX_INTEGER)]
+        | bool
+    )
+
+    @field_validator("value")
+    @classmethod
+    def canonical_value(cls, value: str | float | bool) -> str | int | float | bool:
+        if isinstance(value, float) and value.is_integer():
+            return int(value)
+        return value
 
 
 class ProposeKnowledge(_Request):
     operation: Literal["propose_knowledge"]
     request_key: Key
-    proposal_id: UUID
+    proposal_id: AgentID
     fact: Fact
     source: EventSource | ArtifactSource
 
@@ -146,12 +186,25 @@ def _integer(token: str) -> int:
     return value
 
 
+def _decimal(token: str) -> float:
+    # Compare before binary64 rounding can merge distinct wire values.
+    exact = Decimal(token)
+    if exact.copy_abs() > MAX_INTEGER:
+        raise ValueError
+    value = float(exact)
+    if Decimal(str(value)) != exact:
+        raise ValueError
+    return value
+
+
 def parse_request(data: bytes) -> Request:
     """Validate the original wire bytes before any transport can collapse duplicate fields."""
     if len(data) > MAX_BYTES:
         raise ContractError("INVALID_REQUEST")
     try:
-        body: object = json.loads(data.decode("utf-8"), object_pairs_hook=_unique, parse_int=_integer)
+        body: object = json.loads(
+            data.decode("utf-8"), object_pairs_hook=_unique, parse_int=_integer, parse_float=_decimal
+        )
         if not isinstance(body, dict):
             raise ContractError("INVALID_REQUEST")
         version = cast(dict[str, object], body).get("version")
@@ -163,7 +216,7 @@ def parse_request(data: bytes) -> Request:
         return _REQUEST.validate_json(normalized)
     except ContractError:
         raise
-    except (ValueError, RecursionError):
+    except (ValueError, DecimalException, RecursionError):
         pass
     raise ContractError("INVALID_REQUEST")
 
