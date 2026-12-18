@@ -259,4 +259,4 @@
 
 - [통합 테스트](../../backend/tests/test_phase2_integration.py)에서 HTTP 검토·정정, 별도 ADD 승인, 실패 롤백과 재시도, 재기동 및 격리 복원을 연결했다. 다른 workspace와 철회·권한 회수, 정정 경쟁도 검증했다.
 - 복원본은 명령 실행기 차단을 유지하고 읽기 전용으로 대조했다. 운영 API와 스키마는 변경하지 않았다.
-- 로컬 Python 3.12·3.13 각각 locked Ruff·Pyright와 Chromium 포함 pytest 193건 통과. wheel 검사, 별도 Chromium 8건 및 서버 199건 통과. 구현 SHA에 대한 원격 CI 및 I01–I12 범위는 인계 시 기록한다. Phase 2 종료와 다음 Phase 진입은 결정하지 않았다.
+- 로컬 Python 3.12·3.13 각각 locked Ruff·Pyright와 Chromium 포함 pytest 193건 통과. wheel 검사, 별도 Chromium 8건 및 서버 199건 통과. 구현 2e9ad20의 [원격 CI 13개 작업 성공](../handoff/results/P2-09-2e9ad20.md)과 [I01–I12 검증 범위](phase2-exit.md)를 기록했다. Phase 2 종료와 다음 Phase 진입은 결정하지 않았다.
