@@ -292,3 +292,5 @@
 - P3-01 보완 · 첫 파싱에서 숫자 손실을 거부하고 정수형 사실을 정규화했다. UUID 문법과 협상 입력을 제한했다. Linux Python 3.12·3.13 각각 locked Ruff·Pyright 및 262건, Chromium 별도 8건, wheel과 Node 199건 통과. 구현 SHA의 CI 및 재검수 대기.
 
 - [P3-01 재검수 PASS](../handoff/reviews/P3-01-0c170b8.md). 별도 31건과 두 CI 성공. [P3-02 설계](adr/0020-agent-identity.md) 및 [구현 지시](../handoff/CURRENT.md)를 등록했다. 신원 서비스는 구현 대기다.
+
+- P3-02 · [로컬 신원 서비스](adr/0020-agent-identity.md)와 합성 검증 10건을 추가했다. Linux Python 3.12·3.13 각각 locked Ruff·Pyright·pytest 272건, Chromium 별도 8건, wheel, Node 199건 통과. POSIX만 발급하며 Windows는 ACL 확인 전 거부한다. 제품 연결은 미구현이다. 동일 SHA CI와 독립 검수 대기.

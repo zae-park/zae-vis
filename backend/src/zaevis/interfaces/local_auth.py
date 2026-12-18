@@ -72,6 +72,9 @@ class LocalIdentities:
         return tuple(Grant(entry.actor_id, Scope(entry.workspace_id, grant.project_id, grant.task_id),
                            grant.action, grant.expires_at, grant.revoked_at) for grant in entry.grants)
 
+    def conflicts(self, actor_id: UUID, digest: str) -> bool:
+        return any(entry.actor_id == actor_id or entry.token_sha256 == digest for entry in self._load())
+
     def check_ready(self) -> None:
         self._load()
 
