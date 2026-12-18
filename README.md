@@ -2,6 +2,10 @@
 
 작업 기록을 모아 **개인 지식 베이스**로 쓰는 로컬 앱입니다.
 
+## v0.2.0 구성
+
+macOS와 Windows 설치 파일에는 데스크톱 앱과 Node 서버가 들어 있습니다. Phase 2의 지식 검토와 Concept 활성화는 별도 Python 백엔드에서 실행합니다. Python 3.12 또는 3.13의 새 가상 환경에서 릴리스의 wheel을 내려받아 `python -m pip install zaevis_core-0.2.0-py3-none-any.whl`로 설치합니다. [로컬 실행 안내](docs/v2/interface-contract.md)의 명령에서 `uv run --locked python`을 `python`으로 바꾸고 빈 전용 데이터 디렉터리를 사용하세요. 외부 모델 전송은 비활성 상태입니다.
+
 ## 화면
 
 검색, 메모리, 리포트, 연결. 넓은 창은 왼쪽 사이드바입니다.

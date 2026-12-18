@@ -273,3 +273,8 @@
 ### P2-09 보완 재검수 PASS
 
 - [개발 결과](../handoff/results/P2-09-dad58fe.md)와 [재검수](../handoff/reviews/P2-09-dad58fe.md)를 기록했다. 별도 대조에서 기준 5건 실패·2건 통과, 구현 7건 통과. 동일 구현 SHA의 두 CI가 성공했다. 제한 사항을 명시한 Phase 2 종료를 권고하며 단계 전환은 결정 대기다.
+
+### Phase 2 종료 및 v0.2.0 준비
+
+- 사용자 승인에 따라 [합성·로컬 범위에서 종료](phase2-exit.md)했다. [Phase 3 설계 초안](phase3-design.md)을 기록했다.
+- 데스크톱 설치 파일과 별도로 Python wheel을 릴리스에 포함한다. 0.2.0 locked 동기화, wheel 빌드 및 브라우저 자산 검사를 통과했다. 배포 검증은 main의 CI와 릴리스 자산을 기준으로 한다.
