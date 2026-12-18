@@ -1,4 +1,4 @@
-# Phase 2 통합 검증 · 종합 검토 대기
+# Phase 2 통합 검증 · [종합 검수 FAIL](../handoff/reviews/P2-09-2e9ad20.md)
 
 [P2-09 구현 2e9ad20cf37498e25c0bc943bbd8eca620d6440a](https://github.com/zae-park/zae-vis/commit/2e9ad20cf37498e25c0bc943bbd8eca620d6440a)의 개발 검증 기록이다. [개발 인계](../handoff/results/P2-09-2e9ad20.md)에 명령과 플랫폼별 제약을 기록했다.
 
