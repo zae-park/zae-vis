@@ -40,3 +40,7 @@ Linux 로컬 Python 3.12·3.13 각각 193건, 별도 Chromium 8건과 서버 199
 ## 종료 결정
 
 I06·I10·I12의 잔여 범위와 I11의 ADD 제한을 후속 과제로 수용하고 사용자 승인에 따라 합성·로컬 범위에서 Phase 2를 종료했다. 운영 인증·Grant 관리, Purge, Restore Epoch와 외부 모델 전송 승인은 미해결 상태다. 운영 배포와 다음 Phase 구현은 이 기록으로 승인되지 않는다.
+
+## 블로그 편집 인계
+
+[Phase 2 블로그 인계 이슈 #10](https://github.com/zae-park/zae-park.github.io/issues/10)에 공개 근거, 합성 사례와 도식 사양을 등록했다. 근거는 Phase 2 종료 커밋 `1a6c8e28fd6bf32081135b13598612890a2c2338`에 고정했다. 본문 작성이나 게시를 의미하지 않는다.
