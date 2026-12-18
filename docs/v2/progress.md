@@ -284,3 +284,7 @@
 - [12개 단위 기획서](phase3-design.md)와 [공통 요청](adr/0019-agent-contract.md), [신원](adr/0020-agent-identity.md), [권한](adr/0021-agent-grants.md) 결정을 기록했다. 인증·권한 구현은 P3-02와 P3-03에 남아 있다.
 - v1.0 요청 여섯 종류, 엄격한 파서와 버전 선택, [JSON Schema](../../backend/tests/fixtures/agent-v1.0.schema.json) 및 기존 제안 변환을 추가했다. 실행 경로와 기존 HTTP·DB는 변경하지 않았다.
 - 신규 31건 포함 Python 3.12·3.13 각각 locked Ruff·Pyright와 pytest 235건 통과. 서버 199건, 별도 Chromium 8건 및 wheel 검사도 통과했다. 원격 CI는 구현 SHA별 인계에서 기록한다. 지원 제품과 실제 연동은 아직 검증하지 않았다.
+
+### P3-01 독립 검수 FAIL
+
+- [06b89b6 검수](../handoff/reviews/P3-01-06b89b6.md)에서 기존 235건과 두 CI 성공을 확인했다. 별도 18건 중 8건이 Python 3.12와 3.13에서 동일하게 실패했다. 숫자 손실, JSON 왕복 후 제안 해시 충돌과 UUID 형식 차이를 보완한 뒤 재검수한다.
