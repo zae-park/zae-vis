@@ -130,3 +130,7 @@ Knowledge 검토 충돌처럼 정본에 확정된 결정은 별도 성공 Receip
 `POST /v2/workspaces/{workspace_id}/review/llm-preview`는 기존 미리보기와 같은 인증, 선택적 `project_id`, 본문 `id`와 `source`를 사용한다. 서버가 READ와 원본 효력을 재검사한다. 클라이언트는 모델, 목적지, 프롬프트를 지정할 수 없다.
 
 응답의 `extraction`과 `report`에는 미확정 후보 및 검증 결과가 담긴다. `citations`는 후보 fingerprint별 원문 인용, UTF-8 바이트 범위와 해시를 담는다. `duplicates`는 제거한 반복 수다. `versions`와 `digest`는 결과 비교용이다. 모델 후보는 제출할 수 없다. 사용자가 수동 미리보기를 다시 열고 전체 배치를 확인해야 기존 제출과 승인 절차로 이어진다. [세부 설계](adr/0018-llm-extraction-evaluation.md)
+
+## Phase 3 에이전트 공통 요청
+
+[ADR-0019](adr/0019-agent-contract.md)의 여섯 연산이 에이전트 v1.0 요청 기준이다. 문서 첫머리의 Phase 0 후보 목록은 설계 이력이다. 기존 HTTP 경로는 유지한다.
