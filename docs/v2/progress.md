@@ -269,3 +269,7 @@
 
 - 새 승인·반려·작성자 철회에 범위와 계보 READ 검사를 적용했다. [I01·I06](phase2-exit.md)과 서비스·HTTP 회귀 11건을 갱신했다. 수정 전 7건 실패, 수정 후 11건 통과.
 - 로컬 locked Python 3.12·3.13에서 각각 Ruff·Pyright 및 Chromium 포함 pytest 204건 통과. wheel 검사, 별도 Chromium 8건과 서버 199건 통과. 원격 CI는 구현 SHA별 인계 결과에 기록한다.
+
+### P2-09 보완 재검수 PASS
+
+- [개발 결과](../handoff/results/P2-09-dad58fe.md)와 [재검수](../handoff/reviews/P2-09-dad58fe.md)를 기록했다. 별도 대조에서 기준 5건 실패·2건 통과, 구현 7건 통과. 동일 구현 SHA의 두 CI가 성공했다. 제한 사항을 명시한 Phase 2 종료를 권고하며 단계 전환은 결정 대기다.
