@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Architecture Explorer · zae-vis</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./explorer.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#workspace">본문으로 건너뛰기</a>
+    <aside class="rail">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">◈</span
+        ><span>zae-vis<small>Knowledge Workspace</small></span>
+      </div>
+      <nav aria-label="탐색기 보기">
+        <p class="rail-title">EXPLORER</p>
+        <div id="modes"></div>
+      </nav>
+      <div class="rail-bottom">
+        <span class="connection-dot"></span
+        ><span id="connection-label">합성 예시</span
+        ><button type="button" id="connect-open">연결 설정</button>
+      </div>
+    </aside>
+    <main id="workspace">
+      <header class="hero">
+        <div class="hero-kicker">
+          <span class="mark" aria-hidden="true">◇</span> 지식과 작업의 구조
+        </div>
+        <h1>Architecture Explorer</h1>
+        <p>원본에서 검증된 지식으로, 진행 중인 작업에서 다음 에이전트로.</p>
+        <button class="soft top-connect" type="button" id="top-connect">
+          API 연결
+        </button>
+      </header>
+      <section class="explorer" aria-labelledby="section-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="section-title"></h2>
+            <p id="section-desc"></p>
+          </div>
+          <div class="search">
+            <label class="sr" for="search">노드 검색</label
+            ><span aria-hidden="true">⌕</span
+            ><input id="search" type="search" placeholder="노드 검색" />
+            <div id="search-results" hidden></div>
+          </div>
+        </div>
+        <div class="explore-grid" id="explore-grid">
+          <section class="canvas-frame" aria-label="아키텍처 다이어그램">
+            <div class="canvas-toolbar">
+              <div class="trail">
+                <button
+                  class="icon-button"
+                  id="back"
+                  type="button"
+                  aria-label="이전 탐색 위치"
+                >
+                  ←
+                </button>
+                <nav id="breadcrumbs" aria-label="탐색 경로"></nav>
+              </div>
+              <div class="canvas-actions">
+                <button id="zoom" type="button" title="물리 확대">＋</button
+                ><button id="fit" type="button">맞춤</button
+                ><button id="reset" type="button">초기화</button>
+              </div>
+            </div>
+            <div class="canvas-scroll" id="canvas-scroll">
+              <div id="canvas"></div>
+            </div>
+            <div class="canvas-footer">
+              <p id="legend"></p>
+              <button
+                type="button"
+                class="soft"
+                id="inspector-open"
+                aria-controls="inspector"
+                aria-expanded="true"
+              >
+                Inspector
+              </button>
+            </div>
+          </section>
+          <aside
+            id="inspector"
+            class="inspector"
+            aria-labelledby="inspector-title"
+          >
+            <div class="inspector-header">
+              <h3 id="inspector-title">Inspector</h3>
+              <button
+                class="icon-button"
+                id="inspector-close"
+                type="button"
+                aria-label="Inspector 닫기"
+              >
+                ×
+              </button>
+            </div>
+            <div id="inspector-body"></div>
+            <details class="live-controls">
+              <summary>정본 조회</summary>
+              <form id="lookup">
+                <label
+                  >Entity<select name="resource">
+                    <option value="workspace">Workspace</option>
+                    <option value="project">Project</option>
+                    <option value="knowledge">
+                      Knowledge Asset / Revision
+                    </option>
+                    <option value="task">Task</option>
+                    <option value="checkpoint">Checkpoint</option>
+                    <option value="event">Event</option>
+                    <option value="artifact">Artifact Version</option>
+                  </select></label
+                >
+                <label
+                  >Workspace ID<input
+                    name="workspace"
+                    autocomplete="off"
+                    required
+                /></label>
+                <label data-field="project"
+                  >Project ID<input
+                    name="project"
+                    autocomplete="off"
+                    list="project-options"
+                  /><datalist id="project-options"></datalist
+                  ><button id="load-projects" class="soft" type="button">
+                    접근 가능한 프로젝트
+                  </button></label
+                >
+                <label data-field="task"
+                  >Task ID<input name="task" autocomplete="off"
+                /></label>
+                <label data-field="id"
+                  >Resource ID<input name="id" autocomplete="off"
+                /></label>
+                <label data-field="revision"
+                  >Revision (선택)<input name="revision" type="number" min="1"
+                /></label>
+                <button class="primary" type="submit">조회</button>
+              </form>
+              <div id="live-result" aria-live="polite"></div>
+            </details>
+          </aside>
+        </div>
+      </section>
+      <section class="taxonomy" aria-labelledby="taxonomy-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="taxonomy-title">지식 분류</h2>
+            <p>여섯 가지 View로 지식과 작업 상태를 구분합니다.</p>
+          </div>
+          <span class="chip" id="registry-status" aria-live="polite"
+            >합성 Registry</span
+          >
+        </div>
+        <div id="taxonomy-grid"></div>
+      </section>
+    </main>
+    <dialog id="connect-dialog" aria-labelledby="connect-title">
+      <form id="connect-form">
+        <h2 id="connect-title">로컬 API 연결</h2>
+        <p>이 탭에서만 사용하는 로컬 Bearer 자격을 입력합니다.</p>
+        <label
+          >Bearer 자격<input
+            name="token"
+            type="password"
+            autocomplete="off"
+            required
+        /></label>
+        <div class="dialog-actions">
+          <button class="soft" id="disconnect" type="button">연결 해제</button
+          ><button class="soft" id="connect-cancel" type="button">닫기</button
+          ><button class="primary" type="submit">연결</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

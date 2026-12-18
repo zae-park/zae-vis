@@ -27,3 +27,15 @@
 
 ## PoC 통과 기준
 합성 asset 생성 → 새 대화/다른 에이전트 조회 → 변경 제안 → task checkpoint → 인계 → 결과 조회. 읽기/쓰기 각 권한 거절 사례를 별도 시험하고 호출이 명시적인지 자동인지 기록한다. 공식 지원 여부와 실측 결과가 다르면 둘 다 기록한다. 현재는 GitHub의 명시적 경로만 검증되었으며 실제 zae-vis 연동과 두 에이전트 인계는 미완료.
+
+## P1-09 로컬 REST
+
+Python FastAPI `/v2`에서 로컬 Bearer Principal 기반 Scope 조회, Event/Proposal/Task/Checkpoint/Handoff 명령 및 Receipt 조회를 검증했다. Taxonomy는 여섯 View와 versioned Type/Schema를 제공한다. Event 및 Artifact Version의 관리 콘텐츠는 별도 로컬 Manual Package에서 명시적 선택으로 교환한다. 실제 ChatGPT 앱·Custom MCP, 자동 호출, LLM/RAG 및 외부 공개 연결은 이 검증에 포함하지 않는다. [인터페이스 명세](interface-contract.md).
+
+## P1-10 Architecture Explorer
+
+로컬 브라우저에서 합성 모드와 인증된 Registry/Inspector를 구현했다. Scope READ가 있는 Workspace 및 Project 탐색과 ID로 한정한 정본 조회를 제공한다. Browser 기반 UI를 검증했다. Flutter 앱의 v2 연동, 네이티브 플랫폼 렌더링, 외부 MCP·자동 Context·백그라운드 처리 기능은 이 MVP의 지원 범위 밖이다. [실행 및 Demo](frontend-spec.md#실행-및-합성-demo).
+
+## P1-11 통합 실측
+
+등록된 한 로컬 Runtime에서 관리 Event·Artifact, USER의 지식 검토, 두 합성 Actor의 Task 인계와 완료, Chromium Inspector의 완료 상태 조회, 백업과 격리 복구를 실측했다. 인증된 실제 외부 Agent 클라이언트와 MCP 호출은 예정 범위다. [Phase 1 종료 검증](phase1-exit.md)

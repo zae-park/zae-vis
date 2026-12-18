@@ -1,0 +1,91 @@
+{
+  "revision": 1,
+  "views": [
+    {
+      "id": "semantic",
+      "label": "Semantic",
+      "sources": ["asset"]
+    },
+    {
+      "id": "episodic",
+      "label": "Episodic",
+      "sources": ["asset"]
+    },
+    {
+      "id": "procedural",
+      "label": "Procedural",
+      "sources": ["asset"]
+    },
+    {
+      "id": "project",
+      "label": "Project",
+      "sources": ["asset"]
+    },
+    {
+      "id": "knowledge_base",
+      "label": "Knowledge Base",
+      "sources": ["artifact", "asset"]
+    },
+    {
+      "id": "working",
+      "label": "Working",
+      "sources": ["task_state"]
+    }
+  ],
+  "types": [
+    {
+      "type_id": "semantic.fact",
+      "schema_version": 1,
+      "label": "Fact",
+      "facets": ["semantic"],
+      "schema_json": "{\"type\": \"object\", \"properties\": {\"subject\": {\"type\": \"string\"}, \"predicate\": {\"type\": \"string\"}, \"value\": {\"type\": \"string\"}}, \"required\": [\"subject\", \"predicate\", \"value\"], \"additionalProperties\": false}",
+      "lifecycle_policy": "review_required",
+      "scope": null
+    },
+    {
+      "type_id": "episodic.experience",
+      "schema_version": 1,
+      "label": "Experience",
+      "facets": ["episodic"],
+      "schema_json": "{\"type\": \"object\", \"properties\": {\"summary\": {\"type\": \"string\"}, \"occurred_from\": {\"type\": \"string\"}, \"outcome\": {\"type\": \"string\"}}, \"required\": [\"summary\", \"occurred_from\", \"outcome\"], \"additionalProperties\": false}",
+      "lifecycle_policy": "review_required",
+      "scope": null
+    },
+    {
+      "type_id": "procedural.instruction",
+      "schema_version": 1,
+      "label": "Instruction",
+      "facets": ["procedural"],
+      "schema_json": "{\"type\": \"object\", \"properties\": {\"instruction\": {\"type\": \"string\"}, \"applicability\": {\"type\": \"string\"}, \"priority\": {\"type\": \"integer\"}}, \"required\": [\"instruction\", \"applicability\", \"priority\"], \"additionalProperties\": false}",
+      "lifecycle_policy": "review_required",
+      "scope": null
+    },
+    {
+      "type_id": "project.decision",
+      "schema_version": 1,
+      "label": "Decision",
+      "facets": ["project"],
+      "schema_json": "{\"type\": \"object\", \"properties\": {\"topic\": {\"type\": \"string\"}, \"decision\": {\"type\": \"string\"}, \"rationale\": {\"type\": \"string\"}, \"decision_status\": {\"type\": \"string\"}}, \"required\": [\"topic\", \"decision\", \"rationale\", \"decision_status\"], \"additionalProperties\": false}",
+      "lifecycle_policy": "review_required",
+      "scope": null
+    },
+    {
+      "type_id": "reference.document",
+      "schema_version": 1,
+      "label": "Document",
+      "facets": ["knowledge_base"],
+      "schema_json": "{\"type\": \"object\", \"properties\": {\"artifact_version_id\": {\"type\": \"string\"}, \"title\": {\"type\": \"string\"}}, \"required\": [\"artifact_version_id\", \"title\"], \"additionalProperties\": false}",
+      "lifecycle_policy": "review_required",
+      "scope": null
+    },
+    {
+      "type_id": "semantic.fact",
+      "schema_version": 2,
+      "label": "Fact",
+      "facets": ["semantic"],
+      "schema_json": "{\"type\": \"object\", \"properties\": {\"subject\": {\"type\": \"string\"}, \"predicate\": {\"type\": \"string\"}, \"value\": {\"type\": [\"string\", \"number\", \"boolean\"]}, \"unit\": {\"type\": \"string\", \"minLength\": 1}, \"qualifiers\": {\"type\": \"object\"}}, \"required\": [\"subject\", \"predicate\", \"value\"], \"additionalProperties\": false}",
+      "lifecycle_policy": "review_required",
+      "scope": null
+    }
+  ]
+}

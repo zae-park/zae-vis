@@ -1,6 +1,6 @@
 # 개발 상태 및 의사결정
 
-2026-11-29 | Phase 0 설계 종료 / Phase 1 준비 | 기준 커밋 522c9305afd26e16b9fafe48eef1e5a8a9e125fa
+2026-11-29 | Phase 1 진행 중 | 기준 커밋 522c9305afd26e16b9fafe48eef1e5a8a9e125fa
 
 ## 확정 방향
 - D001: 지식 및 작업 상태 자산화, 자동관리, 에이전트 간 공유 및 인계가 제품 목표.
@@ -58,3 +58,223 @@
 - D009 사용자 확정: 의미 변화는 AI 제안 + 이해하기 쉬운 자연어 질문 + 사용자 승인, 별도 Evolution Center. Concept Evolution 상세 계약 반영.
 - 이전 dev 53881e6e push CI 46179271606 success 확인. Python 3.13.5 격리 환경 합성 spike pytest 3/3 통과. 신규 CI 미확인.
 - Phase 0 설계 종료. 직접 MCP, 실제 legacy migration, UI PoC, Python production CI 등 미실측 항목은 phase0-exit.md 및 Phase 1 backlog로 이관. 다음 행동 P1-01 Python skeleton 및 CI. main 변경/신규 PR 없음.
+
+## Phase 1 시작 (2026-11-30)
+- Phase 0는 main merge c56dbf0 완료. dev 단위 push 유지.
+- P1-01: Python 패키지/계층 skeleton, 별도 data path, health endpoint, boundary tests, Python 3.12/3.13 × 3 OS CI 추가. 레거시 CI/코드/데이터 유지.
+- 신규 테스트 실행 및 CI 결과 미확인. uv.lock은 CI artifact 생성 후 검토/커밋해야 하므로 P1-01 검증 대기. 다음 P1-02 core/registry.
+
+## P1-02 core/registry 첫 구현 (2026-11-30)
+- P1-01 Python CI run 46283640769: 6개 OS/Python 조합 success. 레거시 CI 46283640651 Windows Node test 실패, 나머지 서버/app/desktop 성공. 원인 미확인. uv.lock 미커밋.
+- UUID, scope containment, actor/grant 기본 거절 및 사용자 전용 evolution 승인 primitive. 코드 관리형 versioned registry 및 JSON Schema adapter, 6개 view/5개 초기 asset type (Working은 상태 view). unknown version/외부 schema ref 거절. 승인 plan hash/revision mismatch는 stale; 승인 자체는 registry 변경하지 않음.
+- 신규 코드 CI 대기. 관계/정책/view metadata 상세 registry, concept definition, 부모 scope DB 검증, 인증 principal, durable proposal/decision, migration 실행은 미구현. P1-02 부분 구현으로 기록. 다음: CI/lockfile 확인 및 registry 상세 보완 후 P1-03.
+
+## P1-01 잠긴 Python 개발 환경 (2026-11-30)
+
+- dev 9e9cabe에서 [Python CI 46284543766](https://github.com/zae-park/zae-vis/actions/runs/46284543766) 실패, [레거시 CI 46284543959](https://github.com/zae-park/zae-vis/actions/runs/46284543959) 성공 확인. 로컬에서 Ruff import 정렬 3건과 예외 타입 1건, Pyright strict의 jsonschema 타입 경계 2건을 재현하고 수정했다.
+- `backend/uv.lock`을 추가하고 CI에 `--locked`를 적용했다. Linux Python 3.12.14 및 3.13.5에서 Ruff, Pyright, pytest 10건 통과. 로컬 HTTP `/health` 응답 확인. 수정 후 Windows/macOS 원격 CI 미검증.
+
+## P1-02 Registry 및 Concept Evolution 기반 (2026-11-30)
+
+- 여섯 View의 표시·원천 메타데이터, 검토 필수 Lifecycle Policy, 타입과 scope를 검증하는 Relationship 카탈로그를 추가했다. Type은 Schema/Policy/View 참조를 검증하고 Working은 상태 view로 유지한다.
+- 불변 ConceptDefinition과 versioned type/concept 참조, draft 제출, 영향 분석 및 stale 판정, 사용자 Decision을 추가했다. Hash는 proposal ID, scope, 변경 종류, revision, 대상, 증거, 영향 및 plan을 묶는다. 비호환 변경은 새 ID를 요구한다. 승인 결과는 registry를 변경하지 않는다(I01/I03/I09/I11의 primitive 범위).
+- Linux Python 3.12 및 3.13 pytest 14건 통과, Ruff 및 Pyright strict 통과. 미구현 경계는 인증 principal 연동, 부모 scope 존재 검사, durable proposal/decision 저장, 대상 snapshot 검증과 staged activation 서비스, I12의 migration 통합 검증이다. 다음 P1-03에서 SQLite의 트랜잭션 및 migration 기반을 구축한다.
+
+## P1-03 SQLite Repository 및 Migration 기반 (2026-11-30)
+
+- SQLite workspace 저장소, revision CAS, project 부모 외래 키, 버전·SQL checksum·UTC 시각을 포함한 원장을 추가했다. 설계는 [ADR-0005](adr/0005-sqlite-migration-ledger.md)에 기록했다.
+- 합성 v1 fixture의 업그레이드와 재실행, checksum 및 미래 버전 거절, 기존 비-v2 DB 보존, 실패 시 DDL·데이터·원장 rollback, SQLite 스냅샷 backup/restore 및 stale revision 거절을 검증했다. 실제 사용자 파일을 테스트에 사용하지 않았다.
+- Linux Python 3.12.14와 3.13.5에서 각각 pytest 19건 통과. Ruff 및 Pyright strict 통과. 변경 전 원격 Python CI 실패 이후 [P1-01 수정 CI](https://github.com/zae-park/zae-vis/actions/runs/46287924868), [P1-02 CI](https://github.com/zae-park/zae-vis/actions/runs/46288181791)가 성공했다. P1-03 원격 실행은 push 후 확인한다.
+- 다음 P1-04 event/source/artifact 정본 저장. 다중 프로세스 부하, 실제 legacy import, artifact 파일 포함 운영 복구, durable Concept Evolution 및 승인 후 staged activation은 미검증이다.
+
+## P1-04 Event / SourceRef / Artifact (2026-11-30)
+
+- 기준 `98f4ce6`의 Python 6개 환경 및 기존 Node/Flutter CI 통과는 사용자 확인. 마이그레이션 문장에 SQLite authorizer를 적용해 transaction/savepoint 제어, ATTACH/DETACH, PRAGMA를 막고 DDL과 원장이 함께 롤백되는 회귀 테스트를 추가했다. v1/v2 SQL은 유지하고 증거 저장용 v3만 추가했다.
+- 불변 Event, SourceRef, Artifact, ArtifactVersion과 저장소 계약·SQLite 구현을 추가했다. workspace별 동일 source/external ID와 hash의 replay는 최초 레코드를 반환하고 다른 hash는 충돌한다. 버전과 provenance는 같은 트랜잭션에서 저장한다. 외래 키, 출처의 단일 대상 제약, scope 검사, 변경·삭제·교체 방어를 테스트했다.
+- 구조적 scope 포함 검사와 DB 부모 확인을 분리했다. workspace/project scope를 지원하며 task scope는 P1-06 저장소가 생길 때까지 거절한다. Application은 인증된 Actor와 DB Grant를 전달해야 한다.
+- Concept Plan Hash 검토 결과와 영구 저장의 불변 snapshot 키 및 동일 키·상이한 내용 거절 조건을 [Concept Evolution 계약](concept-evolution.md)에 기록했다. 영구 Concept/Schema 저장소와 승인 후 실행은 후속 작업이다. [데이터 보호 계획](data-safety.md)에 파일 공개와 DB 커밋 순서, 실패 및 orphan 정리 정책을 추가했다. 관리 파일 writer·정리·파일 포함 복구는 미구현이다.
+- Linux Python 3.12.14 및 3.13.5에서 locked Ruff, Pyright Strict, pytest 각 31건 통과. 합성 DB만 사용했다. 새 원격 CI는 push 후 확인. 다음 P1-05 knowledge asset/revision/proposal에서 출처 검사 계약을 재사용한다.
+
+## P1-05 Knowledge Asset / Revision / Proposal (2026-11-30)
+
+- 기준 `9054a83`의 Python 3.12/3.13 × 3 OS CI 성공은 사용자 확인. v1–v3 SQL을 보존하고 v4를 추가했다. stable asset ID, immutable revision·후보·출처, 사용자 결정 및 상태, validity, 신뢰도·confidence·검증 상태를 저장한다. 승인과 새 revision, 현재 포인터 CAS를 함께 커밋하고 archive는 이력을 보존한다.
+- 기존 Registry에서 Semantic v1을 유지하고 숫자·Boolean·문자열 및 선택 unit/qualifiers를 지원하는 v2를 추가했다. 알 수 없는 타입·버전과 잘못된 payload는 거절한다. 결정론적 비교는 scope와 유효기간을 구별하고, 기존 사실에 대한 근거 추가와 상충하는 값을 별도 결과로 기록한다.
+- Reference Validity, Content Integrity, Evidence Support, User Review를 분리했다. 승인만으로 추론을 verified로 승격하지 않는다. Event replay, correction, redaction, purge 및 별도 유지보수 경계를 [데이터 보호 계획](data-safety.md)에 기록했다.
+- Linux Python 3.12.14 및 3.13.5에서 locked Ruff, Pyright Strict, pytest 각 36건 통과. 합성 v3 원장·Event 보존, 불변성, 출처 권한, stale 승인, archive, 승인 시 강제 실패 rollback을 검증했다. 이 커밋의 원격 CI는 push 후 확인한다.
+- 후속 범위는 파일 콘텐츠 무결성 검증, 의미적 동치/자동 병합, purge 도구, 인증 및 DB Grant 조회 연동이다. 다음 P1-06 Project / Task / Checkpoint / Handoff에서 실제 task 부모 검증을 연결한다.
+
+## P1-06 Project / Task / Checkpoint / Handoff (2026-11-30)
+
+- 기준 `10c0e78`의 Python 3.12/3.13 × Linux/macOS/Windows 및 기존 Node/Flutter/Desktop CI는 사용자 확인. 기존 v1–v4 SQL 및 Schema 버전을 보존하고 단일 sqlite3 원장에 v5/v6을 추가했다. v5는 별도 immutable 정책/충돌 테이블을 사용해 마이그레이션 authorizer와 기존 테이블을 유지했다.
+- P1-05 보완으로 Semantic 정체성 변경을 거절하고, 최신 기록과 Valid Time 조회를 분리했다. 미래 시작·종료 경계 및 과거 유효 Revision의 충돌을 검증했다. 출처 제거는 명시적 정정/철회 사유와 승인이 필요하며 이전 출처는 보존한다. 충돌에 종류·Asset/Revision·Proposal·유효기간을 기록한다. 과거 Transaction Time 조회와 Fact Identity 인덱스는 후속 검토다.
+- Project State, 현재 Task 포인터와 불변 Revision, 실제 Revision을 가리키는 Checkpoint, Lease/Fencing, Handoff의 저장 계약을 추가했다. Task Scope는 복합 부모 키로 검증한다. 기존 Evidence/Knowledge를 Task에서 상위 scope 참조 및 읽기에 사용할 수 있다. Task 자체 scope에서의 Evidence/Knowledge 쓰기는 미구현이다. 새 인계 상태와 owner·lease·revision·fence·checkpoint는 한 트랜잭션에서 커밋된다. [ADR-0006](adr/0006-task-revision-handoff.md).
+- Linux Python 3.12.14 및 3.13.5에서 locked Ruff, Pyright Strict, pytest 각 46건 통과. 합성 DB만 사용했다. 순차 재수락과 별개로 Barrier로 시작을 맞춘 두 스레드·두 SQLite 연결에서 동일 Offer 재수락과 서로 다른 Offer의 수락 경쟁을 검증했다. 인계 상태 쓰기 직전 강제 실패에서 Task/Revision/Checkpoint/Offer 전체 롤백도 검증했다.
+- 만료 후 명시적 재획득, 실사용 인증·DB Grant 연동, 실제 에이전트 연결·MCP·Context 조립·Git 공간 이전은 미구현이다. 다음은 P1-07 공통 Command Receipt / Audit / Outbox이며 이번 커밋의 원격 CI는 push 후 별도 확인한다.
+
+## P1-07 Command Receipt / Audit / Outbox (2026-11-30)
+
+- 기준 `514eec4`의 [Python v2 CI](https://github.com/zae-park/zae-vis/actions/runs/46293005986)와 [레거시 CI](https://github.com/zae-park/zae-vis/actions/runs/46293006016) 성공은 사용자 확인. P1-06 통과. v1–v6 SQL과 6개 기존 checksum을 보존하고 `sqlite3` 단일 원장에 v7을 추가했다.
+- 공통 Application 경계에 Workspace 생성/이름 변경, Event ingest, Artifact 생성/버전 추가, Knowledge Proposal 제출/검토/철회, Project 및 Task 생성/변경, Checkpoint, Handoff 생성/수락/종료를 연결했다. 바인딩한 Repository는 같은 연결을 사용하며 현재 Grant와 시각은 writer 잠금 이후 평가한다. 범위별 요청 hash로 순차·동시 retry를 복구한다.
+- 성공 Receipt·Audit·Outbox는 정본과 함께 기록한다. 승인의 명시적 거절/충돌 등 확정 결과와 롤백 예외를 구분한다. 감사·이벤트 본문은 append-only 메타데이터로 보존한다. 로컬 Outbox claim/lease/ACK/retry는 별도 전달 상태와 토큰을 사용한다. Handoff는 새 키로 이미 수락된 Offer를 재수락하면 거절한다. [ADR-0007](adr/0007-command-transaction.md).
+- Linux Python 3.12 및 3.13에서 locked Ruff, Pyright Strict, pytest 56건씩 통과. 합성 v6 DB에서 기준 checksum·기존 Event/Task/Checkpoint를 보존했다. 두 스레드와 독립 연결로 Event 명령·Handoff 명령·Outbox claim 경합을 각각 실행했다. Knowledge/Handoff 정본 변경 뒤 Audit/Outbox 실패를 주입해 전체 롤백을 확인했다. 재연결을 통한 응답 손실 복구, Grant 회수 후 비공개 처리, 불변성, 민감 본문 제외도 검증했다.
+- 기존 저수준 Repository는 내부 fixture와 유지보수에 사용할 수 있으며 명령 이력을 생성하지 않는다. HTTP/MCP 어댑터, 실제 인증과 DB Grant 스키마, 실패 Audit/보존 운영, 외부 Outbox 소비자, Concept Evolution 실행, 만료 Lease 회수는 후속 범위다. 과거 Valid Time 조회는 역사적 출처를 반환하며 출처 철회의 현재 유효성 투영은 후속 정책으로 둔다.
+- 다음 P1-08은 기존 SQLite snapshot과 v7 정본·이력·전달 상태를 포함하는 파일 manifest 복구를 검증할 수 있다. Import dry run과 실제 importer는 이번 단계에서 구현하지 않았다. 최신 원격 CI는 push 후 확인한다.
+
+## P1-08 Backup / Restore / Legacy Import (2026-11-30)
+
+- 기준 `b21f955`의 [Python v2 CI](https://github.com/zae-park/zae-vis/actions/runs/46327302015)와 [레거시 CI](https://github.com/zae-park/zae-vis/actions/runs/46327302012) 성공은 사용자 확인. P1-07 통과. 기존 v1–v7 SQL·checksum을 보존하고 마이그레이션을 추가하지 않았다.
+- SQLite Backup API로 v7 전체 정본·불변 이력·Receipt/Audit/Outbox/Delivery를 스냅샷에 포함한다. Manifest v1에 schema/ledger·DB/파일 상대 경로·크기·SHA-256·외부/미확인 상태를 기록한다. 격리 복구 디렉터리에서 런타임 명령과 Outbox 초기화를 차단한다. [ADR-0008](adr/0008-backup-restore-import.md).
+- 선택적 Dry Run은 Sources, Inbox, Processed, 월별 Log, Projects, Summaries 및 지원 오디오 원본을 진단한다. Apply는 dataset에 설정한 Workspace, 사용자 Grant 및 Plan Hash, 원본 digest를 검증한 뒤 파일별 공통 명령으로 Event/Artifact를 보존한다. 두 스레드의 동시 Apply, 순차 replay, 변경된 identity 충돌, 오래된 계획 거절, 파일/DB 장애 후 같은 키 재개를 검증했다. 원본·정본의 Dry Run 비변경성을 확인했다. Knowledge나 Task 상태는 자동 생성하지 않는다. Artifact provenance는 실제 원본 scope의 READ Grant를 검증한다.
+- Linux Python 3.12.14와 3.13.5에서 locked Ruff, Pyright Strict, pytest 각 81건 통과. 합성 v7 백업의 기존 데이터 및 ACK/미확인 상태 보존, WAL writer와 동시 스냅샷, 손상·누락·경로 이탈·symlink 거절, 파일 공개 및 DB 실패 주입과 원본 보존을 검증했다. 이 커밋의 원격 CI는 push 후 확인한다.
+- 미구현 범위는 복구 활성화 및 Restore Epoch 적용, 암호화·서명·원격 백업, orphan 자동 정리, 의미 매핑과 실제 사용자 데이터 이전이다. P1-09는 공통 명령과 scope 검증을 재사용해 API / Manual Package를 구현할 수 있다. 전체 운영자 백업은 API 또는 MCP에 노출하지 않는다.
+
+## P1-09 최소 HTTP API / Manual Package (2026-11-30)
+
+- 기준 `535c807`의 [Python CI](https://github.com/zae-park/zae-vis/actions/runs/46331019846)와 [레거시 CI](https://github.com/zae-park/zae-vis/actions/runs/46331019836) 성공은 사용자 확인. P1-08 통과. 기존 v1–v7 SQL·checksum을 보존했으며 새 마이그레이션은 없다.
+- FastAPI `/v2`, OpenAPI, 로컬 Bearer Principal·현재 Grant 및 공통 CommandService 연결을 추가했다. Health/Readiness/Capabilities, Taxonomy, Workspace/Project, Event, Artifact/Version, Knowledge/Proposal, Task, Checkpoint, Handoff, Receipt를 제공한다. 실제 목록과 오류·실행 계약은 [인터페이스 명세](interface-contract.md)에 있다.
+- 운영 등록과 v7 명시 채택을 분리했다. 미등록 DB, backup/restore role, 불완전 snapshot 및 등록 불일치 경로에서 실행을 막는다. Legacy Import는 전체 계획 키를 먼저 예약하고 다른 프로젝트 충돌은 데이터를 드러내지 않고 보고한다. 관리 참조는 경로·파일 존재·실제 digest를 검증한다.
+- 로컬 Manual Package v1은 선택 관리 Event와 Artifact Version을 unsigned manifest로 검사·전달한다. 대상 scope의 명시 승인, hash, 권한, 파일을 확인하고 하나의 공통 정본 트랜잭션으로 반영한다. 권한, 수신 측 승인·작업 상태는 package에서 복원하지 않는다. [ADR-0009](adr/0009-local-api-manual-package.md).
+- Linux Python 3.12.14 및 3.13.5에서 locked Ruff, Pyright Strict, pytest 96개를 검증했다. 실제 localhost의 초기화·서버·readiness·무인증 차단을 합성 설정으로 스모크 테스트했다. scope 격리, 신원/승인 위조, stale revision/fence, lease, API와 Package 장애 롤백, 손상과 경로 검증, 반복 적용 및 권한 없는 export 거절을 포함한다. 최신 원격 CI는 push 후 확인한다.
+- 미구현 범위는 전체 인증/DB Grant 관리, 실제 운영 복구 전환·Restore Epoch, Package 서명 및 Knowledge/Task round-trip, MCP·인터넷 공개·LLM/RAG다. P1-10 UI는 Taxonomy Registry와 권한이 적용된 Inspector 조회 계약을 사용할 수 있다.
+
+## P1-10 Architecture UI MVP (2026-11-30)
+
+- 기준 `945131e`의 [Python CI](https://github.com/zae-park/zae-vis/actions/runs/46340534048)와 [레거시 CI](https://github.com/zae-park/zae-vis/actions/runs/46340534017) 성공은 사용자 확인. P1-09 통과. v1–v7 SQL·checksum과 레거시 앱 소스는 보존했다.
+- Flutter 우선안을 검토했다. CI 고정 Flutter 3.47.9의 엔진 Dart 다운로드가 환경의 네트워크 정책에서 403으로 거절되어 로컬 `flutter analyze`, `flutter test`, `flutter build web`은 시작 단계에서 차단됐다. 실제 화면을 검증할 수 있는 독립 브라우저 MVP를 FastAPI 동일 출처에 배치했다. [ADR-0010](adr/0010-architecture-explorer.md).
+- 여섯 Registry View 카드, L0–L3 semantic zoom, 다섯 모드와 의미별 범례, 검색·강조·breadcrumb·Back·Fit·Reset·deep link, 모델 및 인증된 정본 Inspector를 추가했다. Workspace 및 Workspace READ 기반 Project 목록만 탐색에 연결했다. 다른 목록과 Flutter 제품 통합은 후속이다. 합성 Demo는 빈 v2 경로에서 명시적으로 생성한다.
+- Manual Package v1은 Redaction 표시 Event 및 이를 직접 참조하는 Artifact Version을 제외한다. READ Grant와 같은 출처 제약을 유지했다.
+- Linux Python 3.12.14와 3.13.5의 locked Ruff, Pyright Strict, pytest 각 98개 및 기존 Node 테스트 199개 통과. 웹 자산 포함 Python wheel을 확인했다. Chromium에서 1440×980, 820×1040, 390×844, 네 단계·다섯 모드, 키보드·deep link, long Type, 빈 Registry/연결 실패, 실제 인증 및 Scope 차단을 검증했다. 합성 화면 캡처는 현재 작업의 공유 출력에 보관했다. 네이티브 및 Safari/Firefox 렌더링은 미검증이다. 새 커밋 CI는 push 후 확인한다.
+- P1-11에서 전체 Phase 1 불변식과 운영 제약을 통합 검증한다. 이번 작업에서는 착수하지 않았다.
+
+## P1-11 Phase 1 통합 검증
+
+- 기준 `3fae316`의 Python v2와 레거시 CI는 사용자 확인으로 통과했다. P1-10의 동일 출처 Web Explorer와 ADR-0010을 유지했다.
+- 합성 사용자와 두 합성 Actor로 같은 loopback Runtime에서 Legacy Import, 지식 승인과 출처 조회, Task Lease·Checkpoint·Handoff, 중복 명령과 충돌, Inspector, 백업과 격리 복구를 검증했다. Inspector의 늦은 응답이 새 선택을 덮는 문제를 수정하고 `/v2/` 응답에 `Cache-Control: no-store`를 적용했다.
+- Linux Python 3.12.14 및 3.13.5에서 locked Ruff, Pyright Strict 및 pytest 각 99건, 기존 Node 199건, wheel 내 웹 자산 검사와 Chromium 통합 시나리오를 통과했다. 합성 화면 9장과 원격 검증은 [Phase 1 종료 검증](phase1-exit.md)에 연결한다.
+- v1–v7 SQL과 체크섬을 보존했다. 원격 Python/Architecture 및 레거시 CI 통과로 로컬 Phase 1 Exit Gate는 PASS다. 불변식 부분 충족 항목, 미검증 플랫폼, Phase 2 선행 작업 및 장기 운영 제약은 [종료 검증](phase1-exit.md)에 기록했다.
+
+## P2-01 출처 정정·철회 및 현재 효력 (2026-12-03)
+
+- Phase 1 기준 `2dab07428ca588cc7e395da88dd6967ecadb419f`에서 Phase 2를 시작했다. P2-01~09의 의존성, 재사용할 기존 구현, 수용 기준을 확정했다. [Phase 2 백로그](phase2-backlog.md)
+- v8은 원본 소유 Scope의 USER가 READ 및 `manage_evidence` Grant로 결정한 정정·철회를 추가한다. 불변 원본과 Revision을 보존하고 현재 효력은 원본 ID 및 명시적인 Artifact provenance를 따라 평가한다. Proposal 제출과 승인에 재검증을 추가했다. 효력 결정은 Receipt/Audit/Outbox와 같은 트랜잭션으로 기록한다. [ADR-0011](adr/0011-evidence-current-validity.md)
+- 지식 API는 기록된 검토와 현재 효력을 구분한다. Valid Time fallback에서도 현재 효력을 확인하며, 일부 무효로 인해 이전 검토를 자동 승계하지 않는다. 현재 유효한 참조는 독립적으로 표시한다. v7 운영 DB는 명시적 로컬 `upgrade`로 전환한다. v1–v7 SQL·checksum을 유지하며 v7/v8 백업을 격리 복구할 수 있다.
+- Linux Python 3.12.14/3.13.5 locked Ruff, Pyright Strict, pytest 각 104건 및 레거시 Node 199건이 통과했다. localhost와 Chromium 회귀, 서버 재시작·복구 이력 보존, 두 동시 HTTP 쓰기, outbox 강제 실패 롤백 및 재시도를 확인했다. [dev 원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
+- 예약·소급·철회 취소, 기존 배포 사본 회수, provenance 없는 복제본, 개인정보 Purge 및 과거 Transaction Time 재현은 후속 범위다. 다음 단계는 P2-02의 provider 독립 추출 포트와 합성 adapter다.
+
+## P2-02 Knowledge Extraction Port (2026-12-04)
+
+- P2-01 기준 `617e19c8fb89a44d0b923d739775907d0e3861b9`에서 provider 독립 추출 포트 v1과 내부 읽기 서비스를 구현했다. 기존 Candidate, Registry, SourceRef를 재사용하며 추출 방식·버전, 불확실성, 구조화된 abstention과 안정적인 후보 fingerprint를 반환한다. [ADR-0012](adr/0012-knowledge-extraction-port.md)
+- 수동 어댑터 v1은 명시적 UTF-8 사실 레코드에서 `semantic.fact` Schema v2의 기본 필드를 추출한다. 그 외 타입·버전은 미지원이다. 관리 파일의 전체 digest와 locator 범위 관찰 hash를 검증하고, 호출 전후에 현재 READ와 출처 효력을 재확인한다. 원격 파일 다운로드, 정본 저장, 명령 실행 및 승인 상태 변경은 없다.
+- Linux Python 3.12.14·3.13.5에서 locked Ruff, Pyright Strict, pytest 각각 119건 통과. 추출 재현, 후보 순서·fingerprint, 원본 손상, 범위 위반, 파생 철회, 권한 회수·취소 경쟁, 실패·재시도, Proposal 재검증 및 추출 무쓰기 테스트를 합성 자료로 실행했다. Chromium 통합과 레거시 Node 199건도 통과했다. v1–v8 SQL, 체크섬과 의존성 lock을 보존했다. [dev 원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
+- 취소는 협력적이다. 나중에 Proposal로 사용할 때에는 기존 쓰기 권한 및 현재 근거 재검증을 거친다. 다음 P2-03은 후보 의미 검증과 충돌 사유를 다룬다. Lifecycle, LLM/MCP/RAG, Concept 활성화는 후속 범위다.
+
+## P2-03 Knowledge Validation / Conflict Detection (2026-12-05)
+
+- P2-02 기준 `155ab1f803e78a143662159c4d3d4b0d700c6798`에서 읽기 전용 검증 정책 v1을 구현했다. 기존 fingerprint, 관리 파일 로더, Registry, Fact Identity, compare_facts, SQLite Valid Time fallback을 재사용한다. 요청·후보·출처 결합을 재검증하며 원본의 명시적 사실과 일치, 불일치, 판단 불가, 근거 부족을 구분한다. [ADR-0013](adr/0013-knowledge-validation.md)
+- 정본과 배치 비교를 따로 기록한다. 중복, 근거 추가, 상충 값, 기간 및 조건 차이를 분리하고 단위·조건 의미가 불확실하면 검토에 남긴다. 정본 관측은 선택 Revision, 현재 포인터, 기간 및 출처 상태를 포함한다. 이전 보고서와 달라진 경우 재검토를 표시하며 현재 볼 수 없는 정본을 공개하지 않는다.
+- Linux Python 3.12.14·3.13.5에서 locked Ruff, Pyright Strict, pytest 각각 124건을 통과했다. fingerprint·locator·hash 위조, 전이 철회, READ 회수, 정본 포인터 변경, 무쓰기, 순서 독립성을 합성 데이터로 검증했다. Chromium 통합과 레거시 Node 199건을 통과했다. v1–v8 SQL·체크섬과 의존성 lock을 보존했다. [dev 원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
+- 근거 판단은 명시적 수동 레코드의 claim에 한정되며 사용자 검토·verified 상태나 자동 적용을 제공하지 않는다. P2-04에서 권고를 기존 Proposal/Review 흐름에 연결하고 쓰기 시점에 Revision·출처를 재검증한다.
+
+## P2-04 Knowledge Lifecycle (2026-12-05)
+
+- 기준 `470fffa53701e16c5c3e8bda377d37a69d0878cb`에서 내부 Knowledge Lifecycle 및 검토 읽기 모델을 구현했다. 입력과 비교 대상의 Scope·READ·현재 효력을 보고서 반환 전 한 읽기 스냅샷에서 확인한다. 발췌 또는 변경된 Draft·보고서로 배치 충돌과 차단을 우회할 수 없다. [ADR-0014](adr/0014-knowledge-lifecycle.md)
+- 기존 Proposal/Review, CAS, Command Receipt/Audit/Outbox를 재사용한다. 신규·근거 추가·명시적 정정·보관 및 반려/철회를 연결하고 원본·비교·배치·정책을 제출과 승인 시 다시 확인한다. v9의 불변 결합 레코드는 정책과 후보·배치·비교·Proposal digest만 추가한다. 미제출 보고서는 재계산하며 제출된 Proposal과 검토·처리 이력은 재기동 이후 보존된다.
+- Linux Python 3.12·3.13에서 locked Ruff, Pyright Strict, pytest 각각 131건 통과. READ 회수 경쟁, 위조/분할 배치, 동시 생성 승인, Revision 변경, 원자적 롤백, 재시작, v7·v8 백업 복구 및 v9 전환을 합성 데이터로 확인했다. Chromium 통합 및 레거시 Node 199건 통과. 기존 v1–v8 SQL·체크섬과 의존성 lock을 보존했다. [dev 원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
+- 전체 Evolution Center UI와 원격 추출 API, 자동 승인·병합, 실제 LLM/MCP/RAG, Concept Evolution 실행은 후속 범위다. 다음 작업은 P2-05의 불변 Concept/Schema snapshot과 영구 저장소다.
+
+## P2-05 Durable Concept Evolution Repository (2026-12-07)
+
+- 기준 구현 `5256b06f1a398f04afbf76c7260ef971550f453a`와 handoff 문서 기준 `ad16f3848743bea4d583a80fb57f029eb34d1aa2`에서 작업했다. v10에 불변 Schema와 Concept revision, 명시적으로 초기화하는 workspace Registry, Proposal/Decision 및 planned Run을 추가했다. 승인이나 Run 계획 기록은 활성 포인터와 런타임 Registry를 변경하지 않는다. [ADR-0015](adr/0015-durable-concept-evolution.md)
+- 실제 전후 정의·스키마·관계와 provenance를 검증해 plan hash v2를 서버에서 계산한다. 기존 순수 승인 primitive의 hash 계약은 유지했다. 현재 Grant·Scope, 검토와 멱등 요청을 기존 Command/Receipt/Audit/Outbox에 연결했다.
+- P2-04 후속 점검에서 관리 non-whole 설명형 locator의 전체 digest 확인을 추가했다. 명시 provenance로 연결된 Artifact가 원본 사실 배치를 좁혀 제출하는 경로를 차단하고 정상 수동 입력을 회귀 테스트했다.
+- Linux Python 3.12.14·3.13.5 각각 locked Ruff, Pyright Strict, pytest 138건 통과. 실제 Chromium 통합 1건과 레거시 Node 199건 통과. v1–v9 SQL·체크섬, v9 등록 Runtime 업그레이드 및 v10 백업·격리 복구를 확인했다. [dev 원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
+- 활성화 CAS, 실제 Migration Run 처리·재분류, impact 실측, HTTP·UI 및 외부 어댑터는 후속 범위다. 독립 리뷰는 handoff 결과에서 정확한 구현 SHA를 기준으로 진행한다.
+
+## P2-06 Concept Evolution Service / Atomic Activation (2026-12-08 KST)
+
+- 기준 구현 `b4c7818daeafb54eb8daacf484ae11d067ad3195`와 P2-06 인계에서 착수했다. 신규 사용자 정의 타입의 ADD만 실행한다. 현재 저장소의 영향 대상, 스냅샷, 원본, 정책 및 Registry revision을 계획에 결합하고 기존 v2 승인과 별도로 실행 승인을 기록한다. [ADR-0016](adr/0016-atomic-additive-concept-activation.md)
+- v11은 불변 실행 계획·승인·이력과 workspace 활성 Schema를 추가한다. zero-conversion 적용과 Registry 포인터 CAS, Receipt·Audit·Outbox를 원자적으로 커밋한다. 모호함, 기존 대상, 무결성 실패는 새 검토가 필요하다. 기존 Registry에서 내장 Schema를 계속 해석하며 활성 사용자 Schema는 workspace별로 확인한다.
+- Linux Python 3.12.14·3.13.5 locked Ruff와 Pyright Strict, pytest 각각 141건, Chromium 통합 1건과 레거시 Node 199건을 통과했다. v1–v10 체크섬 일치, v10 등록 DB 업그레이드, v11 백업 격리 복구를 검증했다. [원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
+- 변환과 비호환 개념 변경, 장기 staging/reclassification, Evolution Center, 실제 LLM/MCP/RAG는 후속 범위다. 독립 검토 전까지 CURRENT를 전진시키지 않는다.
+
+### P2-06 독립 검토 보완
+
+- 기준 구현 `ea5187722a1281a49b13e910f21b9edacd6f1e5d`, 검토 인계 `0aa7d44249006eaea8d71893ac8cd5a9077afe02`. Registry 멤버십과 스키마 조회를 연결했다. 명시적 USER bootstrap은 v10 기준선과 신규 초기화에서 동일하게 해석하고 이후 ADD는 실행 승인 이력을 요구한다.
+- 실행 정책 v2는 저장된 provenance의 조상까지 실제 managed digest 및 모든 관찰 locator를 확인한다. root 8개, 대상 64개, 참조 128개, 파일당 256 KiB·합계 1 MiB로 제한한다. 이전 실행 계획은 새 검토가 필요하다.
+- scoped workflow 읽기에 legacy 제안 상태, 실행 승인과 실행 상태를 함께 제공한다. 기존 결정과 적용 이력을 보존한다. [ADR-0016](adr/0016-atomic-additive-concept-activation.md)
+- Python 3.12.14·3.13.5 locked Ruff, Pyright Strict 및 pytest 각각 155건, Chromium 1건과 Node 199건을 통과했다. v1–v11 checksum 11개 일치. 추가 migration 없이 v10→v11, fresh bootstrap, workspace 격리와 ancestor 증거 실패를 확인했다. [원격 CI](https://github.com/zae-park/zae-vis/actions?query=branch%3Adev)
+
+### P2-06 보완 재검토
+
+- [feb58d7 재검토](../handoff/reviews/P2-06-feb58d7.md)에서 활성화 테스트 16건 통과. macOS Python 3.12와 데스크톱 CI 대기로 BLOCKED. 최종 결과 확인 후 재판정한다.
+
+### P2-06 최종 PASS 및 P2-07 설계
+
+- [보완 검토](../handoff/reviews/P2-06-feb58d7.md)에서 동일 SHA의 Python 2차 및 기존 CI 3차 성공을 확인했다. 실행 전 취소된 macOS 작업만 재시도했다.
+- [P2-07 설계안](adr/0017-manual-review-ui.md)과 [인계](../handoff/CURRENT.md)를 작성했다. 문서 링크와 변경 형식을 검사했다. 화면·API 구현과 해당 테스트는 후속 작업이다.
+
+### P2-07 수동 검토 구현
+
+- 지식 후보 검토와 개념 변경 화면, 권한별 목록과 상세, 수동 제안 및 계획의 승인·적용 API를 추가했다. 기존 서비스와 승인 트랜잭션을 재사용한다. [HTTP 계약](interface-contract.md) 및 [실행 방법](frontend-spec.md)
+- Python 3.12와 3.13에서 locked Ruff·strict Pyright 통과, pytest 각각 156건 통과와 브라우저 전용 1건 건너뜀. 별도 Chromium 실행은 Architecture와 수동 검토 2건 통과. 360·768·1440px에서 합성 화면을 확인하고 적용 응답 유실 시 영수증으로 복구했다. wheel 정적 파일 검사와 Node 199건 통과.
+- 미리 준비한 정의의 ADD만 지원한다. 원본 수집, 정의 편집, 자동 탐지, 의미 변경, 데이터 변환은 포함하지 않는다. 다음 단계는 동일 구현 SHA의 CI 확인 및 독립 검토다.
+
+### P2-07 독립 검토 · FAIL
+
+- [검토 기록](../handoff/reviews/P2-07-7b9c42e.md)에서 기존 테스트 2건과 CI 성공을 확인했다. 충돌 승인 오표시와 후속 조회 실패 시 처리 결과 유실을 재현했다. 두 건 보완 및 회귀 검증 전까지 P2-08 전환을 보류한다.
+
+### P2-07 R1·R2 보완 구현
+
+- [검토 기준](../handoff/CURRENT.md)에 따라 기존 지시를 보존하고 영수증의 실제 처리 결과와 화면 갱신 오류를 분리했다. 충돌 시 정본 미변경과 사유를 표시한다. 조회 재시도는 읽기만 수행하고 범위 전환과 권한 상실 시 결과를 지운다. 서버 계약과 권한은 유지했다.
+- 수정 전 Chromium 회귀 4건에서 오표시와 영수증 유실을 재현했다. 수정 후 합성 브라우저 검증을 켠 Python 3.12·3.13 전체 pytest 각 162건, Ruff·strict Pyright, Node 199건, wheel, 별도 브라우저 검사 7건이 통과했다.
+- 구현 SHA의 CI와 재검수 자료는 별도 개발 결과에 기록한다. P2-08은 시작하지 않는다.
+
+### P2-07 독립 검수 종료 및 P2-08 설계 등록
+
+- [보완 독립 검수 PASS](../handoff/reviews/P2-07-ff02409.md)를 확인했다. [P2-08 설계](adr/0018-llm-extraction-evaluation.md)와 [작업 순서](../handoff/CURRENT.md)를 등록했다. 첫 단위는 제공자 계약과 Fake다.
+- 문서 내부 링크와 JSON 예시, 변경 형식을 검사했다. 구현, 실제 모델 평가, 애플리케이션 테스트는 이번 문서 작업에 포함하지 않았다. 자연어 후보 직접 승격과 외부 호출은 별도 판단이 필요하다.
+
+### P2-08 오프라인 추출 구현 · 독립 검수 대기
+
+- a–b에서 불변 제공자 계약과 Fake, 엄격한 구조 검증 및 인용 대조를 구현했다. c에서 사용자 전용 미리보기와 기존 검증을 연결했다. 모델 후보는 미확정이며 제출은 수동 원본을 다시 확인한 뒤에만 가능하다.
+- d–f에서 [합성 평가 24건과 재현 방법](../../backend/tests/fixtures/llm/README.md), 권한 회수·철회 및 실패 회귀, 메모리 기반 호환 코덱 비교를 추가했다. 외부 제공자와 실제 사용자 자료는 사용하지 않았다.
+- 로컬 locked Python 3.12와 3.13에서 Ruff와 Pyright 통과, pytest 각 181건 통과. wheel 정적 자산 검사, 별도 Chromium 8건, 서버 199건 통과. 원격 CI는 구현 SHA별 개발 인계에 기록한다. 독립 검수 전 P2-09는 시작하지 않는다.
+
+### P2-08 독립 검수 FAIL
+
+- [bc2b855 검수](../handoff/reviews/P2-08-bc2b855.md)에서 원격 CI 성공과 로컬 Chromium 포함 181건 통과를 확인했다. 추가 반례에서 위조 인용의 보류 오채점과 호환 응답 index 타입 오류를 재현했다. 두 항목 보완 후 재검수한다.
+
+### P2-08 보완 구현 · 독립 재검수 대기
+
+- [R1·R2](../handoff/reviews/P2-08-bc2b855.md)를 보완했다. 평가기는 두 제공자의 명시적 보류만 채점하며 인용 검증으로 폐기된 예측이 있으면 평가를 중단한다. 호환 코덱은 정수 0만 index로 허용한다.
+- 추가 회귀 9건 중 수정 전 6건 실패, 수정 후 9건 통과. Python 3.12와 3.13 각각 locked Ruff·Pyright 통과, Chromium 포함 pytest 각 190건 통과. wheel 자산 검사, 별도 Chromium 8건과 서버 199건도 통과했다.
+- 공개 미리보기와 권한·수동 승인 경계를 유지했다. 원격 CI는 구현 SHA별 결과에 기록한다. 독립 재검수 전 P2-09는 보류한다.
+
+### P2-08 보완 재검수 PASS 및 P2-09 설계 검토
+
+- [1fd2021 재검수](../handoff/reviews/P2-08-1fd2021.md)에서 Chromium 포함 190건과 추가 반례 12건이 통과했다. 동일 SHA의 두 CI 성공을 확인했다.
+- [P2-09 검토안](phase2-exit-design.md)에 승인 경계, 실패·재시도·격리 복원 절차와 I01–I12 검증 계획을 정리했다. P2-09 구현이나 종료 검증은 실행하지 않았다.
+
+### P2-09 통합 구현 · 종합 검토 대기
+
+- [통합 테스트](../../backend/tests/test_phase2_integration.py)에서 HTTP 검토·정정, 별도 ADD 승인, 실패 롤백과 재시도, 재기동 및 격리 복원을 연결했다. 다른 workspace와 철회·권한 회수, 정정 경쟁도 검증했다.
+- 복원본은 명령 실행기 차단을 유지하고 읽기 전용으로 대조했다. 운영 API와 스키마는 변경하지 않았다.
+- 로컬 Python 3.12·3.13 각각 locked Ruff·Pyright와 Chromium 포함 pytest 193건 통과. wheel 검사, 별도 Chromium 8건 및 서버 199건 통과. 구현 2e9ad20의 [원격 CI 13개 작업 성공](../handoff/results/P2-09-2e9ad20.md)과 [I01–I12 검증 범위](phase2-exit.md)를 기록했다. Phase 2 종료와 다음 Phase 진입은 결정하지 않았다.
+
+### P2-09 종합 검수 FAIL · 보완 대기
+
+- [종합 평가](../handoff/reviews/P2-09-2e9ad20.md)에서 Chromium 포함 193건 통과와 구현 SHA의 CI 성공을 확인했다. 별도 HTTP 대조에서 READ 회수 후 반려·작성자 철회가 기록됐고 승인 요청으로 제안 존재 여부가 구분됐다. 두 항목 보완 후 재검수한다.
+
+### P2-09 권한 회수 보완 · 재검수 대기
+
+- 새 승인·반려·작성자 철회에 범위와 계보 READ 검사를 적용했다. [I01·I06](phase2-exit.md)과 서비스·HTTP 회귀 11건을 갱신했다. 수정 전 7건 실패, 수정 후 11건 통과.
+- 로컬 locked Python 3.12·3.13에서 각각 Ruff·Pyright 및 Chromium 포함 pytest 204건 통과. wheel 검사, 별도 Chromium 8건과 서버 199건 통과. 원격 CI는 구현 SHA별 인계 결과에 기록한다.
+
+### P2-09 보완 재검수 PASS
+
+- [개발 결과](../handoff/results/P2-09-dad58fe.md)와 [재검수](../handoff/reviews/P2-09-dad58fe.md)를 기록했다. 별도 대조에서 기준 5건 실패·2건 통과, 구현 7건 통과. 동일 구현 SHA의 두 CI가 성공했다. 제한 사항을 명시한 Phase 2 종료를 권고하며 단계 전환은 결정 대기다.
+
+### Phase 2 종료 및 v0.2.0 준비
+
+- 사용자 승인에 따라 [합성·로컬 범위에서 종료](phase2-exit.md)했다. [Phase 3 설계 초안](phase3-design.md)을 기록했다.
+- 데스크톱 설치 파일과 별도로 Python wheel을 릴리스에 포함한다. 0.2.0 locked 동기화, wheel 빌드 및 브라우저 자산 검사를 통과했다. 배포 검증은 main의 CI와 릴리스 자산을 기준으로 한다.

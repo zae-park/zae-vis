@@ -183,6 +183,21 @@ jobs:
           pattern: installer-*
           path: dist
           merge-multiple: true
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - name: Build and verify the separate local Python backend
+        working-directory: source/backend
+        env:
+          VERSION: ${{ needs.release-needed.outputs.version }}
+        run: |
+          uv build --wheel --out-dir "$GITHUB_WORKSPACE/dist"
+          uv run --locked python tests/browser/check_wheel.py "$GITHUB_WORKSPACE/dist"
+          test -f "$GITHUB_WORKSPACE/dist/zaevis_core-${VERSION}-py3-none-any.whl"
       - name: drop previous release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -197,7 +212,13 @@ jobs:
           target_commitish: ${{ github.sha }}
           body: |
             version: ${{ needs.release-needed.outputs.version }}+${{ needs.release-needed.outputs.build }}
+
+            macOS와 Windows 설치 파일은 기존 데스크톱 앱과 Node 서버를 제공합니다.
+            Phase 2 지식 검토와 Concept 활성화는 별도 zaevis_core wheel에서 지원합니다.
+            Python 3.12 또는 3.13과 전용 데이터 디렉터리를 사용하세요. 외부 모델은 비활성 상태입니다.
+            [로컬 실행 안내](https://github.com/${{ github.repository }}/blob/${{ github.sha }}/docs/v2/interface-contract.md)
           files: |
+            dist/*.whl
             dist/*.dmg
             dist/*.exe
           fail_on_unmatched_files: true

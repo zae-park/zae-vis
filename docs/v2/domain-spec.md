@@ -110,3 +110,46 @@ Knowledge Lifecycle과 별도로 [Schema & Domain Evolution](adr/0002-schema-evo
 
 ## 11. 개념 진화 및 승인
 [Concept Evolution 상세 계약](concept-evolution.md)을 추가 도메인 기준으로 적용한다. ConceptDefinition, EvolutionProposal, EvolutionDecision, MigrationRun을 별도 관리하고, type/schema/relationship/policy/view registry는 논리적 책임으로 분리한다. I11: 의미 변경은 유효한 사용자 승인 및 plan/revision 검증 없이 활성화 금지. I12: 불명확한 재분류 및 미검증 migration은 현재 정본을 덮어쓰지 않는다.
+
+## P1-05 지식 검토 및 출처 계약
+
+| 단계 | 의미 |
+|---|---|
+| Reference Validity | 대상 종류·ID·존재 및 scope를 확인한다. Knowledge 제출·승인에는 인증된 actor의 대상 READ Grant도 필요하다. |
+| Content Integrity | 원본 바이트 또는 locator가 가리키는 바이트를 읽어 digest를 확인한다. 메타데이터만으로 추정하지 않으며 관리 파일 writer와 함께 후속 구현한다. |
+| Evidence Support | 해석한 근거가 해당 주장을 뒷받침하는지 확인한다. 신뢰도와 추출 confidence는 참고 값이다. |
+| User Review | 인증된 사용자가 Proposal을 승인하거나 거절한다. 별도로 근거의 뒷받침을 명시적으로 확인한 승인만 revision을 `verified`로 표시한다. 이 확인은 원본 바이트의 자동 무결성 검사를 대신하지 않는다. |
+
+제출 시 후보와 출처를 고정한다. 승인 시 출처와 Registry를 재검증하고, 사용자 결정·새 revision·CAS를 같은 트랜잭션에 기록한다. stale 또는 겹치는 기존 사실은 conflict 결정으로 남긴다. 승인자는 현재 revision에 대한 정정을 승인할 수 있고, 동일 사실에 근거를 추가할 때는 기존 asset을 대상으로 보존할 출처와 새 출처를 함께 제출한다. archive는 현재 포인터와 이력을 보존하면서 현재 조회에서 제외한다. 시점 조회에는 반개구간 `[valid_from, valid_until)`을 적용하고 과거 revision은 번호로 읽을 수 있다. 인증 및 조회 Grant 검사는 Application에서 처리한다.
+
+Semantic v1은 문자열 값으로 유지한다. v2는 문자열·숫자·Boolean과 선택 `unit`, `qualifiers`를 받는다. 비교 키는 정확한 scope·subject·predicate·qualifiers다. 유효기간이 겹칠 때만 값과 단위를 비교한다. 숫자와 Boolean은 별개 값이다. 단위 환산, 표현 동치 판단, 자동 병합은 후속 단계다. Knowledge의 stable type ID는 유지하고 스키마 버전은 각 revision에서 지정한다. View facet은 등록된 TypeDefinition에서 파생한다. Working은 task/checkpoint 상태 view로 유지한다.
+
+## P1-05 보완 규칙
+
+Semantic Fact의 정체성은 정확한 scope, subject, predicate 및 정규화한 qualifiers로 구성한다. 값·단위·출처는 revision마다 바꿀 수 있다. JSON 표현 차이와 빈 qualifiers는 같은 정체성으로 처리한다. subject나 predicate 철자 변경처럼 해당 키가 바뀌는 정정은 새 Asset을 제안하고 기존 Asset의 archive를 별도로 검토한다. 동일 Asset ID를 다른 키로 재할당하지 않는다.
+
+`get_latest`는 기록 순서의 마지막 승인 Revision을 반환한다. Transaction Time은 정본에 기록된 순서와 검토 시각을 뜻하며 Revision 번호가 동일 Asset의 기록 순서를 결정한다. `get_current(at)`는 현재 알려진 Revision 중 Valid Time의 반개구간에 해당하는 가장 높은 Revision을 반환한다. 미래 Revision의 시작 전과 유한 기간의 종료 후에는 해당 시점의 이전 유효 Revision이 조회될 수 있다. Archive는 현재 조회 전체에서 제외한다. 과거 시스템이 당시 알고 있던 상태를 재현하는 Transaction Time 질의, archive 시점 질의, 범용 bitemporal DB는 후속 범위다.
+
+기본 변경 정책은 직전 기록의 모든 출처를 보존한다. 출처 정정 또는 철회는 명시적인 정책과 사유, 사용자 승인으로 새 Revision에 반영한다. 기존 Revision과 근거는 보존되며 개인정보 삭제는 별도 Purge 절차를 따른다. 충돌 기록에는 종류, 기존 Asset ID 및 Revision, Proposal ID, 기존·후보 유효기간이 포함된다. 기존 레코드 비교는 동일 scope 내 순차 탐색을 사용한다. 데이터와 성능을 측정한 뒤 Fact Identity 인덱스를 검토한다.
+
+## P1-06 작업 상태 저장
+
+[ADR-0006](adr/0006-task-revision-handoff.md)에 Project State, Task Revision, Checkpoint 및 Lease/Fence에 의한 인계 저장 계약을 기록했다. Working Memory는 해당 상태를 읽으며 별도 Knowledge Asset을 생성하지 않는다.
+
+## P1-07 Command Receipt, Audit, Outbox
+
+타입이 있는 명령의 정본 변경과 Receipt·Audit·Outbox를 단일 SQLite 트랜잭션에 기록한다. Receipt는 재응답할 ID와 revision을 보관하고, Audit는 Actor·Scope·Operation·결과와 시각을 기록하며, Outbox는 안정적인 Event ID, schema version, aggregate와 필요한 결과 참조를 소비자에게 전달한다. 세 부수 기록에는 원본 또는 본문을 포함하지 않는다. 전달 시도와 임대는 변경 가능한 별도 상태다. 기존 Event provider replay는 새 키로 재호출할 때 확정 결과를 기록하되 새 도메인 이벤트를 생성하지 않는다. [ADR-0007](adr/0007-command-transaction.md).
+
+## P1-08 Snapshot과 Import 원본 경계
+
+관리 파일 참조는 digest로 해석하고 snapshot에 조회된 관리 객체만 백업한다. 외부 참조의 의미 및 가용성은 별도 상태로 표현한다. 복구는 운영 전환과 분리하며 회귀한 revision, lease, receipt, delivery 상태를 과거 시점 그대로 검증한다. 선택적 legacy import는 원본 Event 및 Artifact로 보존하고 공통 명령의 파일별 트랜잭션과 두 계층의 중복 방지(요청 키, stable 원본 identity)를 사용한다. Markdown의 프로젝트 링크와 src는 자동 승인 및 Task 계산의 근거로 사용하지 않는다. Artifact Version의 provenance 작성에는 실제 원본 scope의 READ Grant가 필요하다. [ADR-0008](adr/0008-backup-restore-import.md).
+
+## P1-09 조회와 전달의 신뢰 경계
+
+HTTP Principal은 로컬 Bearer를 신뢰 가능한 운영 설정으로 해석한다. Scope와 Grant를 검증한 뒤 같은 명령 계약과 읽기 경계를 사용한다. 관리 파일의 저장 모델은 byte digest를 검증해야 하며, opaque reference는 저장소 접근 자격이 아니다. Manual Package v1은 선택한 Event 및 Artifact Version의 제한된 원본 교환 형식이다. 수신 Scope, 명시 승인, manifest와 digest 확인 및 공통 명령 실행을 통해서만 정본에 반영한다. 역사적 Actor 정보는 인가의 입력이 아니다. [ADR-0009](adr/0009-local-api-manual-package.md).
+
+## P2-01 원본의 역사와 현재 근거 효력
+
+Event 및 Artifact Version의 존재, locator·hash의 관찰, 근거의 현재 이용 가능성, 사용자의 주장 검토를 구분한다. `SourceDecision`은 원본의 정확한 ID와 USER, 기록 시각, 선택적 대체 ID를 보존한다. 원본 또는 provenance가 철회·정정된 경우 신규 Proposal의 근거로 사용할 수 없으며 승인 시 다시 검사한다. 정상 참조는 함께 사용된 다른 출처의 철회와 관계없이 자체 상태를 유지한다.
+
+최신 지식 조회와 `valid_at`은 먼저 Validity Period로 Revision을 선택한 후 현재 근거를 확인한다. 확인 당시의 상태와 현재 상태를 별도로 반환한다. 일부 근거가 무효가 되면 남은 자료만으로 확인을 자동 승계하지 않는다. 확인했던 Revision은 불변으로 보존하며 허용된 범위에서 역사적으로 조회할 수 있다. [ADR-0011](adr/0011-evidence-current-validity.md)

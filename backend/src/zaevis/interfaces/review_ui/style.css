@@ -1,0 +1,283 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  font:
+    16px/1.65 system-ui,
+    sans-serif;
+  color: #192f32;
+  background: #f4f6f4;
+  --green: #126350;
+  --line: #dae3df;
+}
+body {
+  margin: 0;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+header {
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+main,
+.bar {
+  max-width: 1160px;
+  margin: auto;
+  padding: 0 4%;
+}
+.bar,
+nav,
+.actions,
+#tools,
+#modes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.bar {
+  min-height: 76px;
+  gap: 36px;
+}
+strong {
+  font-size: 23px;
+  letter-spacing: -1px;
+}
+i {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 5px solid var(--green);
+  border-radius: 60% 0;
+  margin-right: 7px;
+}
+nav a {
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 600;
+  color: #566865;
+  padding: 8px;
+}
+nav a[aria-current],
+.selected {
+  background: #e4f2ec;
+  color: var(--green);
+  border-radius: 8px;
+}
+#logout {
+  margin-left: auto;
+}
+main {
+  padding-block: 44px;
+}
+small {
+  font-weight: bold;
+  letter-spacing: 2px;
+  color: var(--green);
+}
+h1,
+h2,
+h3 {
+  letter-spacing: -0.04em;
+  line-height: 1.4;
+  margin: 6px 0 14px;
+}
+h1 {
+  font-size: clamp(28px, 4vw, 39px);
+}
+h2 {
+  font-size: 23px;
+}
+h3 {
+  font-size: 17px;
+  margin-top: 24px;
+}
+p {
+  color: #536563;
+  white-space: pre-wrap;
+  margin: 6px 0 18px;
+}
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #bdccc6;
+  border-radius: 8px;
+  background: white;
+  padding: 8px 12px;
+  max-width: 100%;
+  min-width: 0;
+}
+button,
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+button {
+  font-size: 14px;
+  min-height: 42px;
+}
+button:hover {
+  border-color: var(--green);
+}
+.primary {
+  background: var(--green);
+  color: white;
+  border-color: var(--green);
+}
+:focus-visible {
+  outline: 3px solid #ba702b;
+  outline-offset: 3px;
+}
+label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  max-width: 100%;
+}
+input:not([type="checkbox"]),
+textarea,
+article select {
+  width: 100%;
+  display: block;
+  margin: 6px 0 15px;
+}
+form,
+aside,
+article,
+dialog {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  min-width: 0;
+  padding: 26px;
+}
+form,
+dialog {
+  width: min(100%, 480px);
+}
+form {
+  margin: 30px auto;
+  box-shadow: 0 12px 40px #15333309;
+}
+form p {
+  font-size: 14px;
+  margin: 12px 0 0;
+}
+#tools {
+  margin-top: 26px;
+}
+#tools select {
+  margin-left: 5px;
+  max-width: 220px;
+}
+#receipt:not(:empty),
+#notice {
+  color: var(--green);
+  margin: 14px 0;
+}
+#receipt.error,
+#notice.error {
+  color: #9a4127;
+}
+#desk {
+  display: grid;
+  grid-template-columns: minmax(240px, 34%) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+aside {
+  padding: 14px;
+}
+article {
+  min-height: 320px;
+}
+#modes {
+  margin: 0 0 12px;
+  gap: 6px;
+}
+#modes button {
+  border: none;
+  padding: 6px 10px;
+}
+#list > button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 15px 12px;
+}
+#list > button:hover {
+  background: #eff6f2;
+}
+#list span {
+  display: block;
+  font-size: 13px;
+  color: var(--green);
+  margin-bottom: 5px;
+}
+details,
+.card {
+  margin: 14px 0;
+  border-radius: 10px;
+  background: #f3f6f4;
+  padding: 15px;
+}
+.card .card {
+  background: white;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.actions {
+  margin-top: 18px;
+}
+dialog::backdrop {
+  background: #10292b70;
+}
+dialog {
+  width: min(92%, 440px);
+}
+#back,
+[hidden] {
+  display: none !important;
+}
+@media (max-width: 720px) {
+  .bar {
+    gap: 8px;
+    padding-block: 12px;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+  }
+  main {
+    padding-block: 24px;
+  }
+  #desk {
+    display: block;
+  }
+  article {
+    display: none;
+    padding: 18px;
+  }
+  .open article {
+    display: block;
+  }
+  .open aside {
+    display: none;
+  }
+  #back {
+    display: inline-block !important;
+    margin-bottom: 14px;
+  }
+  #tools select {
+    max-width: 180px;
+  }
+}
