@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from time import sleep
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from zaevis.ports.extraction import CheckCancellation
 from zaevis.ports.llm import MAX_OUTPUT, ModelRequest, ModelResponse
@@ -51,7 +51,7 @@ class _Message(BaseModel):
 class _Choice(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     finish_reason: Literal["stop"]
-    index: Literal[0]
+    index: int = Field(strict=True, ge=0, le=0)
     message: _Message
 
 

@@ -10,6 +10,7 @@ import pytest
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 from test_extraction import Runtime
 
+from zaevis.adapters.llm_extraction import Output
 from zaevis.adapters.providers.offline import (
     CompatibleProvider,
     FakeProvider,
@@ -74,6 +75,12 @@ def evaluate(
         issues = [i.code.value for i in result.extraction.issues]
         if any(code not in ("no_evidence", "ambiguous") for code in issues):
             raise ValueError("failed case " + case.id)
+        # Public previews also use AMBIGUOUS for discarded predictions. Only
+        # an explicit abstention in the supplied response is scoreable.
+        if issues:
+            output = Output.model_validate_json(raw)
+            if output.candidates or issues != [output.abstain]:
+                raise ValueError("failed case " + case.id)
         if bool(case.expected) == bool(case.abstain):
             raise ValueError("invalid reference")
         if len(result.citations) != len(result.extraction.candidates) or any(
@@ -162,3 +169,20 @@ def test_gold(runtime: Runtime, tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="failed case"):
         evaluate(runtime, cases, {**responses, cases[0].id: {"bad": 1}}, False)
     assert ratio(0, 0) is None
+
+
+@pytest.mark.parametrize("compatible", [False, True], ids=["fake", "memory"])
+@pytest.mark.parametrize("quote", ["좌석 12개", "내일"], ids=["missing", "repeated"])
+def test_rejected_quote_is_not_abstention(runtime: Runtime, compatible: bool, quote: str) -> None:
+    cases = TypeAdapter(list[Case]).validate_json((DATA / "gold.json").read_bytes())
+    responses = TypeAdapter(dict[str, object]).validate_json((DATA / "fixed-a.json").read_bytes())
+    case = next(c for c in cases if c.id == "agent-3")
+    case.text = "내일 또는 내일 이후"
+    assert evaluate(runtime, cases, responses, compatible)["correct"] == 6
+    responses[case.id] = {
+        "version": 1,
+        "candidates": [{"subject": "room", "predicate": "seats", "value": 12, "quote": quote}],
+        "abstain": None,
+    }
+    with pytest.raises(ValueError, match="failed case agent-3"):
+        evaluate(runtime, cases, responses, compatible)

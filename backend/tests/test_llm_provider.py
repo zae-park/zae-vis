@@ -186,3 +186,21 @@ def test_model_has_no_ambient_capabilities() -> None:
     ):
         assert provider.complete(request, lambda: None) == response(FACT)
     assert TEXT not in repr(request)
+
+
+@pytest.mark.parametrize("index", [0, False, 0.0, "0", 1])
+def test_choice_index(runtime: Runtime, index: object) -> None:
+    expected = response(FACT)
+    message = {"role": "assistant", "content": expected.body.decode()}
+    wire = json.dumps({"choices": [{"index": index, "finish_reason": "stop", "message": message}]})
+    provider = CompatibleProvider(MemoryTransport(wire.encode()))
+    fixture = OfflineFixture(runtime.scope, runtime.event(TEXT.encode()), provider)
+    preview = preview_model(runtime.executor, runtime.registry, runtime.user, uuid4(), fixture)
+    if type(index) is int and index == 0:
+        assert provider.complete(ModelRequest(TEXT), lambda: None) == expected
+        assert len(preview.extraction.candidates) == len(preview.citations) == 1
+    else:
+        assert not preview.extraction.candidates and not preview.citations and not preview.report.candidates
+        assert [issue.code for issue in preview.extraction.issues] == [IssueCode.ADAPTER_FAILURE]
+        with pytest.raises(ValueError):
+            provider.complete(ModelRequest(TEXT), lambda: None)
