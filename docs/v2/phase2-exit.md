@@ -1,8 +1,12 @@
-# Phase 2 통합 검증 · [종합 검수 FAIL](../handoff/reviews/P2-09-2e9ad20.md)
+# Phase 2 통합 검증 · 보완 재검수 대기
 
 [P2-09 구현 2e9ad20cf37498e25c0bc943bbd8eca620d6440a](https://github.com/zae-park/zae-vis/commit/2e9ad20cf37498e25c0bc943bbd8eca620d6440a)의 개발 검증 기록이다. [개발 인계](../handoff/results/P2-09-2e9ad20.md)에 명령과 플랫폼별 제약을 기록했다.
 
 Linux 로컬 Python 3.12·3.13 각각 193건, 별도 Chromium 8건과 서버 199건이 통과했다. 별도 검사는 전체 테스트와 중복된다. [python-v2](https://github.com/zae-park/zae-vis/actions/runs/50232034613)와 [ci](https://github.com/zae-park/zae-vis/actions/runs/50232034615)의 13개 작업이 성공했다. 배포 관련 3개는 건너뛰었다. Windows·macOS의 Chromium 검증은 포함하지 않는다.
+
+## 권한 회수 보완
+
+[첫 종합 검수](../handoff/reviews/P2-09-2e9ad20.md)의 R1·R2를 보완했다. [권한 회귀](../../backend/tests/test_review_access.py)에서 새 결정과 영수증 재전송을 구분한다. 기존 193건은 최초 구현의 실행 수다.
 
 ## 검증 경로
 
@@ -16,12 +20,12 @@ Linux 로컬 Python 3.12·3.13 각각 193건, 별도 Chromium 8건과 서버 199
 
 | 항목 | 검증 근거 | 관찰 및 한계 |
 |---|---|---|
-| I01 범위 | A, B, test_policy_before_call | 별도 workspace USER가 지식과 계획을 조회할 수 없었다. 미인가 원본은 모델에 전달되지 않았다. |
+| I01 범위 | A, B, test_policy_before_call, test_hidden_decision | 별도 workspace USER가 지식과 계획을 조회할 수 없었다. 미인가 원본은 모델에 전달되지 않았다. 새 결정에서 접근 불가와 부재는 같은 범위 권한 아래 동일한 공개 오류를 반환했다. |
 | I02 불변성 | A, test_knowledge_atomicity_metadata_and_immutable_history | 정정과 재기동 후 첫 Revision 및 검토 정보가 같았다. 격리 복원한 DB 전체 논리 내용과 원본 A·B 해시도 일치했다. |
 | I03 오래된 쓰기 | C, test_review_http, test_additive_activation_requires_fresh_approval_and_atomic_cas | 정정 경쟁 결과는 승인 한 건과 충돌 한 건이었다. 활성화 경쟁에서도 한 번만 적용됐고 이전 Registry 계획은 거부됐다. |
 | I04 원자성 | A, test_command_atomicity_and_actor_read_policy | 활성화 Outbox 기록 직전 오류를 주입했다. 포인터·실행·Receipt·Audit·Outbox를 포함한 전체 DB가 실패 전과 일치했다. |
 | I05 멱등성 | A, test_serial_replay_recovery_hash_and_scope_isolation | 실패한 키로 재시도한 뒤 같은 명령을 재전송해 동일 Receipt를 받았다. 추가 쓰기가 없었고 변경된 요청은 충돌했다. |
-| I06 회수 · 부분 | B, test_change_during_call, test_llm_browser | READ 회수 후 재조회가 차단됐다. 호출 중 철회와 범위 전환 후 지연 응답도 확인했다. 이미 전달된 사본의 회수·Purge·모든 캐시 무효화는 미검증이다. |
+| I06 회수 · 부분 | B, test_change_during_call, test_llm_browser, test_hidden_decision, test_inactive_source_is_still_readable | READ 회수 후 재조회와 새 승인·반려·작성자 철회가 차단됐다. 상위 출처와 대상 Revision의 근거 접근도 확인했다. 출처만 철회된 경우에는 반려와 작성자 철회를 허용한다. 호출 중 철회와 범위 전환 후 지연 응답도 확인했다. 이미 전달된 사본의 회수·Purge·모든 캐시 무효화는 미검증이다. |
 | I07 Task 직접 조회 | test_phase1_runtime_exit_scenario | 검색 없이 재기동 후 현재 Task와 이력을 읽는 기존 통합 회귀를 유지했다. |
 | I08 승격 방지 | A, B, test_latest_and_valid_time_with_structured_conflict | 미리보기는 쓰지 않았다. 자연어 후보는 보류됐고 철회 후 승인 실패 및 반려 뒤 정본이 없었다. 현재 값과 유효 시점 조회를 대조했다. |
 | I09 문서 지시 | B, test_model_has_no_ambient_capabilities, test_gold | 제한 AGENT의 승인이 거부됐다. 문서 지시가 포함된 합성 입력과 도구 접근 제한을 오프라인에서 검사했다. 실제 모델 내성은 측정하지 않았다. |

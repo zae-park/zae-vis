@@ -39,11 +39,7 @@ def _view(session: CommandSession, scope: Scope, proposal_id: UUID) -> ProposalV
         return None
     proposal = record.proposal
     try:
-        statuses = (tuple(inspect_source(session, scope, source)[2] for source in proposal.candidate.sources)
-                    if proposal.candidate is not None else ())
-        if (proposal.target_id is not None and proposal.expected_revision is not None
-                and _revision(session, scope, proposal.target_id, proposal.expected_revision) is None):
-            return None
+        statuses = session.lifecycle.review_sources(session, proposal)
     except (PermissionError, ExtractionSourceError, ValueError):
         return None
     conflict = record.conflict

@@ -15,7 +15,7 @@ from zaevis.adapters.manual_extraction import (
 from zaevis.application.extraction import candidate_fingerprint
 from zaevis.application.validation import POLICY_VERSION, canonical_matches, classify
 from zaevis.domain.command import canonical_hash
-from zaevis.domain.core import Action, Scope, authorize
+from zaevis.domain.core import Action, ReferenceUnavailable, Scope, authorize
 from zaevis.domain.evidence import SourceInactive, SourceStatus
 from zaevis.domain.knowledge import (
     Proposal,
@@ -36,6 +36,7 @@ from zaevis.ports.extraction import (
     ExtractedCandidate,
     ExtractionInput,
     ExtractionRequest,
+    ExtractionSourceError,
     Uncertainty,
 )
 from zaevis.ports.lifecycle import LifecycleBinding, LifecycleConflict
@@ -46,6 +47,25 @@ class SQLiteLifecycleStore:
     def __init__(self, connection: sqlite3.Connection, root: Path) -> None:
         self._connection = connection
         self._root = root
+
+    def review_sources(self, session: CommandSession, proposal: Proposal) -> tuple[SourceStatus, ...]:
+        """Require visible provenance without requiring active evidence for rejection or withdrawal."""
+        scope = proposal.scope
+        try:
+            sources = proposal.candidate.sources if proposal.candidate is not None else ()
+            statuses = tuple(inspect_source(session, scope, source)[2] for source in sources)
+            if proposal.target_id is not None and proposal.expected_revision is not None:
+                asset = session.knowledge.get_asset(proposal.target_id, scope)
+                if asset is None or asset.scope != scope:
+                    raise ReferenceUnavailable("target unavailable")
+                revision = session.knowledge.get_revision(asset.id, proposal.expected_revision, scope)
+                if revision is None:
+                    raise ReferenceUnavailable("revision unavailable")
+                for source in revision.candidate.sources:
+                    inspect_source(session, scope, source)
+            return statuses
+        except (PermissionError, ExtractionSourceError, ValueError):
+            raise ReferenceUnavailable("proposal unavailable") from None
 
     def binding(self, proposal_id: UUID) -> LifecycleBinding | None:
         row = cast(tuple[int, str, str, str, str] | None, self._connection.execute("""

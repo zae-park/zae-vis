@@ -13,8 +13,10 @@ from zaevis.domain.command import (
     canonical_hash,
 )
 from zaevis.domain.core import (
+    Action,
     Actor,
     Scope,
+    authorize,
     new_id,
     require_source_read,
 )
@@ -107,7 +109,11 @@ class CommandService:
     ) -> Receipt:
         def mutate(session: CommandSession) -> CommandResult:
             access = session.access
+            # Only new decisions reach this point. Receipt replay has its own grant policy.
+            authorize(access.principal, access.grants, Action.READ, scope, access.now)
             pending = session.knowledge.get_proposal(proposal_id, scope)
+            if pending is not None:
+                session.lifecycle.review_sources(session, pending.proposal)
             if choice == ReviewChoice.APPROVE and pending is not None and pending.status == ProposalStatus.PENDING:
                 session.lifecycle.check(session, pending.proposal, session.lifecycle.binding(proposal_id))
             record = session.knowledge.decide(
