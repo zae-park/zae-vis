@@ -278,3 +278,9 @@
 
 - 사용자 승인에 따라 [합성·로컬 범위에서 종료](phase2-exit.md)했다. [Phase 3 설계 초안](phase3-design.md)을 기록했다.
 - 데스크톱 설치 파일과 별도로 Python wheel을 릴리스에 포함한다. 0.2.0 locked 동기화, wheel 빌드 및 브라우저 자산 검사를 통과했다. 배포 검증은 main의 CI와 릴리스 자산을 기준으로 한다.
+
+### Phase 3 기획 확정 및 P3-01 구현 · 독립 검수 대기
+
+- [12개 단위 기획서](phase3-design.md)와 [공통 요청](adr/0019-agent-contract.md), [신원](adr/0020-agent-identity.md), [권한](adr/0021-agent-grants.md) 결정을 기록했다. 인증·권한 구현은 P3-02와 P3-03에 남아 있다.
+- v1.0 요청 여섯 종류, 엄격한 파서와 버전 선택, [JSON Schema](../../backend/tests/fixtures/agent-v1.0.schema.json) 및 기존 제안 변환을 추가했다. 실행 경로와 기존 HTTP·DB는 변경하지 않았다.
+- 신규 31건 포함 Python 3.12·3.13 각각 locked Ruff·Pyright와 pytest 235건 통과. 서버 199건, 별도 Chromium 8건 및 wheel 검사도 통과했다. 원격 CI는 구현 SHA별 인계에서 기록한다. 지원 제품과 실제 연동은 아직 검증하지 않았다.
