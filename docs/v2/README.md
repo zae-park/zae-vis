@@ -48,3 +48,5 @@
 - [Concept Evolution Service 및 승인 계약](concept-evolution.md)
 - [ADR-0004 Python 백엔드 확정](adr/0004-python-backend.md) (ADR-0003 백엔드 선택 대체)
 - [Phase 0 종료 기록](phase0-exit.md)
+
+- [Phase 3 로컬 접근과 종료 검증](phase3-exit.md)
