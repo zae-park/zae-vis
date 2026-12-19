@@ -9,6 +9,7 @@ from typing import cast
 from uuid import UUID
 
 import pytest
+from test_agent_access import Client
 
 from zaevis.application.commands import CommandService
 from zaevis.domain.command import Outcome
@@ -32,6 +33,8 @@ from zaevis.infrastructure.schema import JsonSchemaValidator
 from zaevis.infrastructure.settings import DIRECTORY_ROLE, initialize_runtime
 from zaevis.infrastructure.sqlite import migrate, transaction
 from zaevis.ports.workspace import Workspace
+
+pytest_plugins = ("test_agent_access",)
 
 _NOW = datetime(2026, 11, 30, tzinfo=UTC)
 
@@ -239,3 +242,48 @@ def test_inactive_evidence_cannot_be_transferred_as_fresh_evidence(tmp_path: Pat
     decision = commands.change_source(source.user, "retire-version", source.scope, SourceDisposition(version))
     assert decision.result.target_id == source.version
     assert not (tmp_path / "package").exists()
+
+
+def test_hidden_grandparent_cannot_be_classified(tmp_path: Path) -> None:
+    source = _system(tmp_path.resolve() / "source")
+    project = Scope(source.scope.workspace_id, new_id())
+    commands = CommandService(source.executor)
+    commands.create_project(source.user, "project", ProjectState(project, "Synthetic"))
+    ref = SourceRef("whole", "a" * 64, event_id=source.source_event)
+    for index in range(2):
+        artifact = Artifact(new_id(), project)
+        commands.create_artifact(source.user, f"create-{index}", artifact)
+        version = ArtifactVersion(new_id(), artifact.id, "a" * 64, "text/plain", "external", (ref,))
+        commands.append_artifact(source.user, f"append-{index}", project, version)
+        ref = SourceRef("whole", version.digest, artifact_version_id=version.id)
+    limited = Actor(new_id(), project.workspace_id, ActorKind.USER)
+    source.grants[limited.id] = (Grant(limited.id, project, Action.READ),)
+    assert ref.artifact_version_id
+    with pytest.raises(PermissionError):
+        source.package.export(limited, project, tmp_path / "denied", versions=(ref.artifact_version_id,))
+    assert not (tmp_path / "denied").exists()
+
+
+def test_agent_proposes_only_after_user_import(client: Client) -> None:
+    runtime = client.runtime
+    source = _system(runtime.root.parent / (str(new_id()) + "-source"))
+    directory = runtime.root.parent / str(new_id())
+    manifest = source.package.export(source.user, source.scope, directory, events=(source.source_event,))
+    package = ManualPackageService(runtime.root, runtime.executor)
+    assert package.inspect(directory) == manifest
+    runtime.grants.append(Grant(runtime.user.id, runtime.scope, Action.IMPORT_PACKAGE))
+    dry = package.dry_run(runtime.user, runtime.scope, directory)
+    client.allow(client.read, client.propose)
+    before = client.state()
+    with pytest.raises(PermissionError):
+        package.apply(client.profile.actor, runtime.scope, directory, "deny", dry.plan_hash)
+    assert client.state() == before
+    receipt = package.apply(runtime.user, runtime.scope, directory, "apply", dry.plan_hash)
+    assert package.apply(runtime.user, runtime.scope, directory, "apply", dry.plan_hash) == receipt
+    with transaction(client.api.path) as db:
+        row = db.execute("SELECT id, payload_hash FROM event WHERE event_kind='note'").fetchone()
+        assert row and not db.execute("SELECT * FROM knowledge_proposal").fetchall()
+    client.submit(SourceRef("whole", row[1], event_id=UUID(row[0])), new_id())
+    with transaction(client.api.path) as db:
+        assert db.execute("SELECT count(*) FROM knowledge_proposal").fetchone() == (1,)
+        assert not db.execute("SELECT * FROM knowledge_decision").fetchall()

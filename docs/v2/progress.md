@@ -332,3 +332,5 @@
 - P3-08A 4afc065 CI · Flutter 99건 통과, 1건 실패. 상세 로그 접근 제한으로 원인 미확정. 설정 위젯 검사에 스크롤과 구독 모드 저장 요청 검증을 추가했다.
 
 - [P3-08A 검수 PASS](../handoff/reviews/P3-08A-977307a.md). P3-09 설계를 인계 지시서에 등록했다.
+
+- P3-09 · 패키지 내보내기에서 중첩 원본 READ와 보호 상태를 검사한다. USER 승인 반입과 AGENT 제안을 독립 검증했다. Linux Python 3.12·3.13 각각 locked Ruff·Pyright·pytest 293건 통과. CI와 독립 검수 대기.
