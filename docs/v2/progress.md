@@ -310,3 +310,5 @@
 - P3-04 · [공개 결과 및 오류](adr/0022-agent-results.md)를 구현했다. Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 284건 성공. 전송 미연결. 동일 SHA CI와 독립 검수 대기.
 
 - [P3-04 검수 PASS](../handoff/reviews/P3-04-4ea192f.md). P3-05 설계를 인계 지시서에 등록했다.
+
+- P3-05 · 명시적 로컬 HTTP 경로 및 Uvicorn 통합 검증. Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 286건 통과. 클라이언트는 아직 미연결이며 CI와 검수 대기.

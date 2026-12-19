@@ -33,6 +33,8 @@ from zaevis.domain.registry import Registry
 from zaevis.domain.work import DecisionRef
 from zaevis.infrastructure.command import SQLiteCommandExecutor
 from zaevis.infrastructure.llm_preview import OfflineFixture
+from zaevis.interfaces.agent_access import AgentAccess
+from zaevis.interfaces.agent_http import install as install_agent
 from zaevis.interfaces.http_errors import ApiFailure, error_response, unavailable
 from zaevis.interfaces.http_models import (
     AcceptBody,
@@ -109,6 +111,7 @@ def create_app(
     identities: PrincipalDirectory | None = None,
     registry: Registry | None = None,
     *, offline_fixture: OfflineFixture | None = None,
+    agent_access: AgentAccess | None = None,
 ) -> FastAPI:
     app = FastAPI(title="zae-vis v2", version="0.2.0", responses={
         status: {"model": ErrorResponse} for status in (401, 403, 404, 409, 422, 503)
@@ -132,6 +135,9 @@ def create_app(
             response.headers["Referrer-Policy"] = "no-referrer"
             response.headers["X-Content-Type-Options"] = "nosniff"
         return response
+
+    if agent_access is not None:
+        install_agent(app, agent_access)
 
     commands = CommandService(executor) if executor is not None else None
 
