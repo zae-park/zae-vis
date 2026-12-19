@@ -336,3 +336,5 @@
 - P3-09 · 패키지 내보내기에서 중첩 원본 READ와 보호 상태를 검사한다. USER 승인 반입과 AGENT 제안을 독립 검증했다. Linux Python 3.12·3.13 각각 locked Ruff·Pyright·pytest 293건 통과. CI와 독립 검수 대기.
 
 - [P3-09 검수 PASS](../handoff/reviews/P3-09-febe0ad.md). P3-10 설계를 인계 지시서에 등록했다.
+
+- P3-10 · 관리 USER 전용 연결 관리와 범위 변경 시 출력 폐기 구현. Linux Python 3.12·3.13 각각 locked Ruff·Pyright·Chromium 포함 295건 및 wheel 검사 성공. CI 및 독립 검수 대기.

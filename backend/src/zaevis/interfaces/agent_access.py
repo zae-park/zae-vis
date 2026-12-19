@@ -106,7 +106,7 @@ class AgentAccess:
         *,
         clock: Clock = lambda: datetime.now(UTC),
     ) -> None:
-        self.path = path
+        self.path = path.absolute()
         self.registry = registry
         self.identities = identities
         self.clock = clock

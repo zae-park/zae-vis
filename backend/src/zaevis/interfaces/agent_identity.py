@@ -117,6 +117,21 @@ class AgentIdentities:
         check(row["generation"] > 0 and (active or row["state"] == "REVOKED"))
         return Profile(profile, actor, row["generation"], active), row["digest"]
 
+    @property
+    def management_enabled(self) -> bool:
+        return bool(self._managers)
+
+    def connections(self, user: Secret, workspace: UUID) -> list[tuple[Profile, tuple[Grant, ...]]]:
+        with self._transaction() as db:
+            self._manage(db, workspace, user)
+            profiles = [
+                self._get(db, workspace, UUID(row[0]))[0]
+                for row in db.execute(
+                    "SELECT profile FROM profiles WHERE workspace=? ORDER BY rowid DESC", (workspace.hex,)
+                )
+            ]
+            return [(p, self._grants(db, p) if p.active else ()) for p in profiles]
+
     def inspect(self, user: Secret, workspace: UUID, profile: UUID) -> Profile:
         with self._transaction() as db:
             self._manage(db, workspace, user)

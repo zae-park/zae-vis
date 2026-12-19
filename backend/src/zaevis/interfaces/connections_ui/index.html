@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>연결 관리 · zae-vis</title><link rel="stylesheet" href="style.css"><script defer src="connections.js"></script></head>
+<body><main>
+<header><strong>zae-vis</strong><span>로컬 작업공간</span></header>
+<h1>에이전트 연결</h1>
+<p>관리자 계정으로 연결해 프로필별 접근 범위와 만료 시간을 확인하세요.</p>
+<form id="login" autocomplete="off">
+<label>작업공간 ID<input id="workspace" required spellcheck="false"></label>
+<label>관리자 인증 키<input id="token" type="password" required autocomplete="off"></label>
+<button>연결</button><button type="button" class="secondary" id="clear">연결 끊기</button>
+</form>
+<p role="status" id="status"></p>
+<section id="desk" hidden>
+<div class="heading"><h2>프로필</h2><button id="add">새 프로필 발급</button></div>
+<p>새 프로필에는 권한이 없습니다. 키는 로컬 비밀 저장소에만 기록됩니다.</p>
+<div id="cards"></div>
+</section>
+<template id="card"><article>
+<div class="heading"><code></code><strong></strong></div><ul></ul>
+<details><summary>권한 및 키 관리</summary>
+<p>적용하면 기존 권한 전체를 아래 범위로 교체합니다. 프로젝트를 비우면 작업공간 전체에 적용됩니다.</p>
+<div class="fields"><label>프로젝트 ID<input class="project" placeholder="작업공간 전체"></label>
+<label>만료 시각 (현지 시간)<input type="datetime-local" class="expires"></label></div>
+<div class="actions"><label><input type="checkbox" value="read"> 조회</label><label><input type="checkbox" value="propose"> 제안</label>
+<button class="apply">권한 적용</button><button class="secondary remove">권한 회수</button>
+<button class="secondary rotate">키 교체</button><button class="danger revoke">연결 폐기</button></div>
+</details></article></template>
+</main></body></html>

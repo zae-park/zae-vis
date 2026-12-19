@@ -35,6 +35,7 @@ from zaevis.infrastructure.command import SQLiteCommandExecutor
 from zaevis.infrastructure.llm_preview import OfflineFixture
 from zaevis.interfaces.agent_access import AgentAccess
 from zaevis.interfaces.agent_http import install as install_agent
+from zaevis.interfaces.connections import install_management
 from zaevis.interfaces.http_errors import ApiFailure, error_response, unavailable
 from zaevis.interfaces.http_models import (
     AcceptBody,
@@ -128,7 +129,7 @@ def create_app(
             response = await error_response(request, ApiFailure(500, "INTERNAL_FAILURE"))
         if request.url.path.startswith("/v2/"):
             response.headers["Cache-Control"] = "no-store"
-        if request.url.path.startswith(("/architecture/", "/review/", "/evolution/")):
+        if request.url.path.startswith(("/connections/", "/architecture/", "/review/", "/evolution/")):
             response.headers["Content-Security-Policy"] = (
                 "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
             )
@@ -138,6 +139,7 @@ def create_app(
 
     if agent_access is not None:
         install_agent(app, agent_access)
+        install_management(app, agent_access)
 
     commands = CommandService(executor) if executor is not None else None
 
