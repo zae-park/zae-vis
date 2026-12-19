@@ -23,3 +23,9 @@ P3-04 채택. [요청](0019-agent-contract.md)과 같은 version을 사용한다
 설치된 zaevis-agent --profile PATH는 표준 입력에서 한 건을 EOF까지 읽는다. 프로필은 운영자가 비공개 디렉터리에 소유자 전용 일반 파일로 준비한다. 필수 JSON 필드는 profile_id(UUID), generation(양의 정수), secrets(클라이언트 전용 디렉터리의 절대 경로)다. 선택 필드 port는 기본 8765, timeout은 기본 10초(소켓 작업당 최대 120초 설정)다. 키 교체 후 새 세대를 지정한다. 평문 키를 프로필에 적지 않는다.
 
 127.0.0.1로만 직접 전송한다. stdout은 JSON 한 줄이며 stderr는 실패 코드만 출력한다. 종료 코드는 성공 0, 입력·프로필 2, 인증·대상 비공개 3, 멱등성 충돌 4, 기타 전송·서버 오류 5다. 프로필 오류는 INVALID_PROFILE, 잘못된 응답은 INVALID_RESPONSE다. 프록시·리디렉션·자동 재시도는 사용하지 않는다. 시간 초과는 서버 작업 취소를 뜻하지 않는다.
+
+## P3-07 MCP
+
+zaevis-mcp --profile PATH는 CLI와 같은 설정을 쓴다. stdio에서 한 줄당 JSON-RPC 메시지 하나(개행 포함 최대 512 KiB), 동시 실행 8건까지다. initialize에서 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05 중 지원하는 요청 버전을 반환하고 미지원 버전에는 첫 버전을 제안한다. notifications/initialized 후 tools/list와 tools/call을 받는다.
+
+도구 zaevis_request의 유일한 인수 request_json은 v1 원문 문자열이다. 응답 content의 text에 JSON 한 건을 제공하며 서비스 오류에는 isError를 표시한다. notifications/cancelled는 해당 요청의 후속 출력을 폐기한다. 진행 중인 HTTP 작업은 소켓 시간 제한까지 슬롯을 점유할 수 있다. 취소나 EOF가 이미 실행된 명령을 되돌리지 않는다. 서버는 EOF에 종료한다. 특정 제품 지원은 별도 검증한다.

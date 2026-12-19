@@ -318,3 +318,5 @@
 - P3-06 · 프로필 기반 CLI와 실제 subprocess 테스트 구현. Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 288건 및 wheel 검증 성공. Windows 발급 제한 유지. CI와 검수 대기.
 
 - [P3-06 검수 PASS](../handoff/reviews/P3-06-f40b81b.md). P3-07 설계를 인계 지시서에 등록했다.
+
+- P3-07 · MCP stdio 어댑터와 취소·종료 테스트. Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 290건 및 wheel 통과. 제품별 검증과 CI·검수 대기.

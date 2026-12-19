@@ -10,6 +10,7 @@ dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1", "pydantic>=2.10,<3", "j
 
 [project.scripts]
 zaevis-agent = "zaevis.interfaces.agent_cli:main"
+zaevis-mcp = "zaevis.interfaces.agent_mcp:main"
 
 [dependency-groups]
 dev = [
