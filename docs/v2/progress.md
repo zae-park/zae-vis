@@ -324,3 +324,5 @@
 - [P3-07 검수 PASS](../handoff/reviews/P3-07-682552a.md). P3-08 설계를 인계 지시서에 등록했다.
 
 - P3-08 · 지원 연산·경로·제품별 근거·현재 권한을 분리했다. Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 291건 성공. 제품 목록은 실측 전까지 비워 둔다. CI 및 검수 대기.
+
+- [P3-08 검수 PASS](../handoff/reviews/P3-08-298c9a4.md). P3-08A 설계를 인계 지시서에 등록했다.
