@@ -17,3 +17,9 @@ P3-04 채택. [요청](0019-agent-contract.md)과 같은 version을 사용한다
 ## P3-05 HTTP
 
 기존 local serve에 --agent-registry와 --agent-secrets 두 전용 디렉터리를 지정하면 POST /v2/agent를 등록한다. 기본은 비활성이다. loopback에서 application/json과 Authorization Bearer, X-Zaevis-Profile UUID를 요구한다. 쿼리·중복 인증·압축은 거부한다. 관리 USER 설정은 전송에서 받지 않는다. 입력은 65536바이트, 목록은 100개, 출력은 1 MiB까지다. 초과는 413과 INVALID_REQUEST 또는 RESPONSE_TOO_LARGE다. 400은 계약 오류, 401은 신원 거부, 404는 대상 비공개, 409는 충돌, 503은 일시 실패, 500은 내부 오류다.
+
+## P3-06 CLI
+
+설치된 zaevis-agent --profile PATH는 표준 입력에서 한 건을 EOF까지 읽는다. 프로필은 운영자가 비공개 디렉터리에 소유자 전용 일반 파일로 준비한다. 필수 JSON 필드는 profile_id(UUID), generation(양의 정수), secrets(클라이언트 전용 디렉터리의 절대 경로)다. 선택 필드 port는 기본 8765, timeout은 기본 10초(소켓 작업당 최대 120초 설정)다. 키 교체 후 새 세대를 지정한다. 평문 키를 프로필에 적지 않는다.
+
+127.0.0.1로만 직접 전송한다. stdout은 JSON 한 줄이며 stderr는 실패 코드만 출력한다. 종료 코드는 성공 0, 입력·프로필 2, 인증·대상 비공개 3, 멱등성 충돌 4, 기타 전송·서버 오류 5다. 프로필 오류는 INVALID_PROFILE, 잘못된 응답은 INVALID_RESPONSE다. 프록시·리디렉션·자동 재시도는 사용하지 않는다. 시간 초과는 서버 작업 취소를 뜻하지 않는다.

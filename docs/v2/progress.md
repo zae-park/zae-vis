@@ -314,3 +314,5 @@
 - P3-05 · 명시적 로컬 HTTP 경로 및 Uvicorn 통합 검증. Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 286건 통과. 클라이언트는 아직 미연결이며 CI와 검수 대기.
 
 - [P3-05 검수 PASS](../handoff/reviews/P3-05-b19fd82.md). P3-06 설계를 인계 지시서에 등록했다.
+
+- P3-06 · 프로필 기반 CLI와 실제 subprocess 테스트 구현. Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 288건 및 wheel 검증 성공. Windows 발급 제한 유지. CI와 검수 대기.
