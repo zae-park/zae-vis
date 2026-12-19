@@ -1,7 +1,7 @@
-# P3-08A
+# P3-09
 
-기준 1ae9ae29a48aea0b32f22de8816077f23b3c3ef8 및 이후 검수·설계 문서. [P3-08 PASS](reviews/P3-08-298c9a4.md). [Phase 3](../v2/phase3-design.md)를 따른다.
+기준 68cfb2ead9b51324b3ca50fcd618747037aba20f 및 이후 검수·설계 문서. [P3-08A PASS](reviews/P3-08A-977307a.md). [Phase 3](../v2/phase3-design.md)를 따른다.
 
-추가 요청에 따라 데스크톱 설정에서 계정 로그인 기반 로컬 CLI 모드를 명시적으로 선택하도록 한다. ChatGPT 로그인 Codex와 Claude 구독 로그인만 상태 명령으로 확인한다. 키·세션 원문을 저장하지 않고 불명확한 상태는 거부한다. 질문·정리·리포트의 OpenRouter 자동 대체와 질문 라우터를 막는다. 독립 설정인 검색 재정렬과 외부 서비스의 실제 과금 정책은 구분한다. 기본 모드 호환성과 합성 CLI 테스트 및 앱 CI를 확인한다. 통과하면 P3-09로 복귀한다.
+기존 ManualPackageService와 명시적 USER 승인 해시를 재사용한다. 선택한 자료의 상위 계보 전체에 대한 READ·활성·보호 상태를 확인한다. 합성 DB에서 변조·중복 반입·숨은 조상과 USER 반입 후 독립 AGENT 제안을 검증한다. v1에 패키지 명령이나 파일 경로를 추가하지 않는다.
 
 locked Python 3.12·3.13 전체와 해당 SHA의 두 CI 확인 후 [인계](README.md)하고 독립 검수한다.
