@@ -300,3 +300,5 @@
 - [P3-02 독립 검수 FAIL](../handoff/reviews/P3-02-8d0d436.md) · 기존 신원 테스트 10건과 CI 성공. 별도 8건 중 3건에서 인증 이후 호출자 오류가 신원 거부로 바뀌었다. 오류 처리 범위 보완 및 재검수 대기.
 
 - P3-02 R1 · 읽기 전용 등록부 잠금 해제 후 호출자 오류를 보존한다. Python 3.12·3.13 각각 locked Ruff·Pyright·pytest 277건 성공. 동일 SHA CI와 재검수 대기.
+
+- [P3-02 재검수 PASS](../handoff/reviews/P3-02-3763b63.md). [P3-03 권한 설계](adr/0021-agent-grants.md) 확정.
