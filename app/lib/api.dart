@@ -431,8 +431,9 @@ class WorklogApi {
   // ── weekly digest ────────────────────────────────────────────────────────
   Future<DigestStatus> digest() async => DigestStatus.fromJson(await _get('/digest'));
 
-  Future<DigestStatus> updateDigest({String? agent, String? model, bool? weekly, bool? daily, bool? review, List<String>? order, List<String>? skip}) async => DigestStatus.fromJson(
+  Future<DigestStatus> updateDigest({bool? subscriptionOnly, String? agent, String? model, bool? weekly, bool? daily, bool? review, List<String>? order, List<String>? skip}) async => DigestStatus.fromJson(
         await _send('PUT', '/digest', {
+          if (subscriptionOnly != null) 'subscriptionOnly': subscriptionOnly,
           if (agent != null) 'agent': agent,
           if (model != null) 'model': model,
           if (weekly != null) 'weekly': weekly,

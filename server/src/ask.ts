@@ -20,7 +20,7 @@ import { spawn } from "node:child_process";
 import { spawnBin } from "./spawnbin.ts";
 import { delimiter } from "node:path";
 import type { SearchBackend, SearchHit } from "./autorag.ts";
-import { DEFAULT_OPENROUTER_MODEL, noAgentReason, searchDirs, type AgentId, type AgentInfo, type DigestSetting } from "./digest.ts";
+import { DEFAULT_OPENROUTER_MODEL, noAgentReason, requireAccount, searchDirs, type AgentId, type AgentInfo, type DigestSetting } from "./digest.ts";
 import { getKey as openrouterKey } from "./rerank.ts";
 import { candidateFiles, candidateLines, foundFile, listWorklogFiles, type Candidate, type CatalogFile, type FoundFile } from "./files.ts";
 import { routeLine, type ChatIntent, type Judge } from "./route.ts";
@@ -395,7 +395,7 @@ export class AskRunner {
   async ask(q: string, opts: {
     search: SearchBackend;
     agent: AgentInfo | null;
-    setting: Pick<DigestSetting, "model"> & { agent?: DigestSetting["agent"] };
+    setting: Pick<DigestSetting, "model" | "order" | "skip"> & { agent?: DigestSetting["agent"] };
     worklogDir: string;
     topK?: number;
     conversationId?: string;
@@ -417,7 +417,7 @@ export class AskRunner {
     const started = Date.now();
     const existing = opts.conversationId ? this.store.get(opts.conversationId) : null;
     const mode = opts.setting.agent;
-    const chain = !opts.agent ? [] : mode === "auto" && opts.agents ? fallbackCandidates({ agent: "auto" }, opts.agents) : [opts.agent];
+    const chain = !opts.agent ? [] : mode === "auto" && opts.agents ? fallbackCandidates({ ...opts.setting, agent: "auto" }, opts.agents) : [opts.agent];
     const rail = !opts.agent ? [] : mode && opts.agents ? plannedRail({ agent: mode }, opts.agents) : plannedRail({ agent: opts.agent.id }, [opts.agent]);
     this.running = { q: question, startedAt: new Date(started).toISOString(), agent: chain[0]?.id ?? "claude", conversationId: existing?.id ?? null, rail };
     const abort = new AbortController();
@@ -553,6 +553,7 @@ export type GenerateOpts = { exec?: Exec; fetchImpl?: typeof fetch; env?: NodeJS
  */
 export async function generateText(agent: AgentInfo, rawPrompt: string, model: string, cwd: string, opts: GenerateOpts = {}): Promise<string> {
   // Excerpts can come from external datasources (Obsidian, Slack …) that AutoRAG reads directly, unmasked.
+  await requireAccount(agent, opts.env);
   const prompt = redact(rawPrompt);
   if (agent.id === "openrouter") {
     const key = openrouterKey();

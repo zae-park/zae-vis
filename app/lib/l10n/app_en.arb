@@ -499,6 +499,8 @@
   "settingsDigestStarted": "Digest started. It collects what is new first, then writes log lines (a few minutes).",
   "settingsAgentAuto": "Auto (next service on quota)",
   "settingsQuotaSkipped": "skipped {names} (quota)",
+  "settingsSubscriptionOnly": "Use only CLIs signed in with a subscription account",
+  "settingsSubscriptionHint": "Sign in to Codex CLI with ChatGPT or Claude Code with a Claude account. Installing the app alone does not connect it. Questions, digests and reports will not switch to OpenRouter. Search reranking is separate. Check limits and extra charges with your provider.",
   "settingsAgentOrder": "Agent order",
   "settingsAgentOrderHint": "Reads inbox transcripts, session notes and the daily collected sources, then writes log lines, project status and monthly summaries. Blocks are tried left to right; when one hits its quota, the next takes over. Drag to reorder.",
   "settingsOpenRouterModel": "OpenRouter model",

@@ -964,6 +964,7 @@ class DigestRun {
 /// GET /api/digest: detected agents, the setting, what would run, and the last run.
 class DigestStatus {
   const DigestStatus({
+    this.subscriptionOnly = false,
     required this.running,
     required this.agent,
     required this.model,
@@ -984,6 +985,7 @@ class DigestStatus {
   factory DigestStatus.fromJson(Json j) {
     final s = j['setting'] is Json ? j['setting'] as Json : const <String, dynamic>{};
     return DigestStatus(
+      subscriptionOnly: s['subscriptionOnly'] == true,
       running: j['running'] == true,
       runningAgent: _strOrNull(j['agent']),
       agent: _str(s['agent']).isEmpty ? 'auto' : _str(s['agent']),
@@ -1002,6 +1004,7 @@ class DigestStatus {
     );
   }
 
+  final bool subscriptionOnly;
   final bool running;
   final String? runningAgent;
 

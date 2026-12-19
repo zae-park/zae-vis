@@ -54,7 +54,7 @@ export type AppOptions = {
   /** Weekly digest: agents found on this machine and the run itself. */
   digest?: {
     status(): Promise<Record<string, unknown>>;
-    update(patch: { agent?: string; model?: string; weekly?: boolean; daily?: boolean; review?: boolean; order?: string[]; skip?: string[] }): Promise<Record<string, unknown>>;
+    update(patch: { subscriptionOnly?: boolean; agent?: string; model?: string; weekly?: boolean; daily?: boolean; review?: boolean; order?: string[]; skip?: string[] }): Promise<Record<string, unknown>>;
     /** Starts a run in the background (`daily`: collect, then the days since the last digest → log lines; `weekly`: the project look back). `started: false` with a reason when nothing can run. */
     run(scope?: "daily" | "weekly", how?: DigestStart): Promise<DigestStarted>;
     /** Review flow: proposals a run left for the user to approve. */
@@ -951,9 +951,10 @@ export function createApp(opts: AppOptions): Server {
         case "PUT /digest": {
           if (!opts.digest) return notFound(res);
           const b = await readJson(req);
-          const patch: { agent?: string; model?: string; weekly?: boolean; daily?: boolean; review?: boolean; order?: string[]; skip?: string[] } = {};
+          const patch: { subscriptionOnly?: boolean; agent?: string; model?: string; weekly?: boolean; daily?: boolean; review?: boolean; order?: string[]; skip?: string[] } = {};
           if (typeof b.agent === "string") patch.agent = b.agent;
           if (typeof b.model === "string") patch.model = b.model.trim();
+          if (typeof b.subscriptionOnly === "boolean") patch.subscriptionOnly = b.subscriptionOnly;
           if (typeof b.weekly === "boolean") patch.weekly = b.weekly;
           if (typeof b.daily === "boolean") patch.daily = b.daily;
           if (typeof b.review === "boolean") patch.review = b.review;

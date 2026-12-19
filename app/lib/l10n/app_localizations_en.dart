@@ -1916,6 +1916,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAgentOrder => 'Agent order';
 
   @override
+  String get settingsSubscriptionOnly => 'Use only CLIs signed in with a subscription account';
+
+  @override
+  String get settingsSubscriptionHint => 'Sign in to Codex CLI with ChatGPT or Claude Code with a Claude account. Installing the app alone does not connect it. Questions, digests and reports will not switch to OpenRouter. Search reranking is separate. Check limits and extra charges with your provider.';
+
+  @override
   String get settingsAgentOrderHint =>
       'Reads inbox transcripts, session notes and the daily collected sources, then writes log lines, project status and monthly summaries. Blocks are tried left to right; when one hits its quota, the next takes over. Drag to reorder.';
 

@@ -3098,6 +3098,10 @@ abstract class AppLocalizations {
   /// **'에이전트 순서'**
   String get settingsAgentOrder;
 
+  String get settingsSubscriptionOnly;
+
+  String get settingsSubscriptionHint;
+
   /// No description provided for @settingsAgentOrderHint.
   ///
   /// In ko, this message translates to:

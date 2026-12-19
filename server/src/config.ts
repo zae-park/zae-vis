@@ -43,7 +43,7 @@ export type AppConfig = {
   language: string; // the language the user mostly speaks and writes ("ko"), asked on first run; the default for transcription
   transcribeLanguage: string; // "user" (follow `language`, default) | "auto" (whisper detects) | a language code
   rerank: { enabled: boolean; model: string }; // optional OpenRouter re-ranking of search results (default off)
-  digest: { agent: "auto" | AgentId; model: string; weekly: boolean; daily: boolean; review: boolean; order: AgentId[]; skip: AgentId[] };
+  digest: { subscriptionOnly?: boolean; agent: "auto" | AgentId; model: string; weekly: boolean; daily: boolean; review: boolean; order: AgentId[]; skip: AgentId[] };
   reports: ReportsSetting; // daily / weekly / monthly reports written by the same agent (reports.ts)
   /** Folders indexed in addition to the worklog (a notebook that lives somewhere else). */
   memoryPaths: string[];
@@ -59,6 +59,7 @@ type FileConfig = Partial<Omit<AppConfig, "webDir">>;
 function normalizeDigest(raw: AppConfig["digest"] | undefined): AppConfig["digest"] {
   const names = ["auto", ...DEFAULT_AGENT_ORDER] as const;
   return {
+    subscriptionOnly: raw?.subscriptionOnly === true,
     agent: names.find((a) => a === raw?.agent) ?? "auto",
     model: typeof raw?.model === "string" ? raw.model : "",
     weekly: raw?.weekly !== false,

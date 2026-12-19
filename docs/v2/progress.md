@@ -326,3 +326,5 @@
 - P3-08 · 지원 연산·경로·제품별 근거·현재 권한을 분리했다. Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 291건 성공. 제품 목록은 실측 전까지 비워 둔다. CI 및 검수 대기.
 
 - [P3-08 검수 PASS](../handoff/reviews/P3-08-298c9a4.md). P3-08A 설계를 인계 지시서에 등록했다.
+
+- P3-08A · 데스크톱에 구독 계정 CLI 전용 선택을 추가했다. Linux Node 201건, Python 3.12·3.13 각각 locked Ruff·Pyright·pytest 291건 통과. Flutter는 CI 검증 대기다. 로그인 확인은 결제 자격 보증이 아니다.

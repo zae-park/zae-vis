@@ -955,9 +955,9 @@ class _DigestSectionState extends State<_DigestSection> {
     if (s.running) _poll = Timer(const Duration(seconds: 4), _reload);
   }
 
-  Future<void> _update({String? agent, String? model, bool? weekly, bool? daily, bool? review, List<String>? order, List<String>? skip}) async {
+  Future<void> _update({bool? subscriptionOnly, String? agent, String? model, bool? weekly, bool? daily, bool? review, List<String>? order, List<String>? skip}) async {
     try {
-      await widget.api.updateDigest(agent: agent, model: model, weekly: weekly, daily: daily, review: review, order: order, skip: skip);
+      await widget.api.updateDigest(subscriptionOnly: subscriptionOnly, agent: agent, model: model, weekly: weekly, daily: daily, review: review, order: order, skip: skip);
       if (mounted) toast(context, context.l10n.commonSaved);
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
@@ -1005,6 +1005,13 @@ class _DigestSectionState extends State<_DigestSection> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(context.l10n.settingsSubscriptionOnly),
+                    subtitle: Text(context.l10n.settingsSubscriptionHint),
+                    value: s.subscriptionOnly,
+                    onChanged: s.running ? null : (v) => _update(subscriptionOnly: v, agent: 'auto'),
+                  ),
                   if (s.rail.isNotEmpty) AgentRail(stops: s.rail),
                   _AgentOrder(
                     agents: s.agents,

@@ -15,7 +15,7 @@ import { AutoRAGMcp } from "./autorag.ts";
 import { createApp, type DigestStart, type DigestStarted } from "./app.ts";
 import { addCustomSource, expandHome, loadConfig, loadSources, loadState, removeCustomSource, saveAppSettings, saveSourceSettings, saveState, stateDir, transcribeLanguageFor } from "./config.ts";
 import * as datasources from "./datasources.ts";
-import { DigestRunner, LAUNCH_RECENT_MINUTES, detectAgents, digestDays, digestDue, lastDigestDate, lastDigestOk, noAgentReason, pickAgent, type DigestScope } from "./digest.ts";
+import { DigestRunner, LAUNCH_RECENT_MINUTES, configuredAgents, digestDays, digestDue, lastDigestDate, lastDigestOk, noAgentReason, pickAgent, type DigestScope } from "./digest.ts";
 import { knowledgeStatus } from "./knowledge.ts";
 import { acceptMemoryPath, indexRoots, readIndexedFile, syncSearchPaths } from "./indexpaths.ts";
 import { agentsInOrder, normalizeAgentOrder, normalizeAgentSkip, plannedRail, DEFAULT_AGENT_ORDER } from "./rail.ts";
@@ -79,7 +79,7 @@ async function startDigest(scope: DigestScope, how: DigestStart = {}): Promise<D
     const last = lastDigestOk();
     if (last && !digestDue(LAUNCH_RECENT_MINUTES / 60)) return { started: false, reason: ((m) => tr(`${m}분 전에 정리했습니다.`, `Digested ${m} min ago.`))(Math.max(1, Math.round((Date.now() - last.getTime()) / 60_000))) };
   }
-  const agents = agentsInOrder(cfg.digest, await detectAgents());
+  const agents = agentsInOrder(cfg.digest, await configuredAgents(cfg.digest));
   const chosen = pickAgent(cfg.digest, agents);
   if (!chosen) return { started: false, reason: noAgentReason(agents) };
   if (digest.status(cfg.digest, cfg.worklogDir).running) return { started: false, reason: tr("이미 정리가 실행 중입니다.", "A digest is already running.") };
@@ -191,7 +191,7 @@ const server = createApp({
   },
   async knowledge() {
     const st = digest.status(cfg.digest, cfg.worklogDir);
-    const chosen = pickAgent(cfg.digest, agentsInOrder(cfg.digest, await detectAgents()));
+    const chosen = pickAgent(cfg.digest, agentsInOrder(cfg.digest, await configuredAgents(cfg.digest)));
     const daily = loadState().daily;
     return knowledgeStatus(cfg.worklogDir, {
       lastDigest: lastDigestDate(cfg.worklogDir),
@@ -203,7 +203,7 @@ const server = createApp({
   },
   digest: {
     async status() {
-      const agents = agentsInOrder(cfg.digest, await detectAgents());
+      const agents = agentsInOrder(cfg.digest, await configuredAgents(cfg.digest));
       const chosen = pickAgent(cfg.digest, agents);
       const st = digest.status(cfg.digest, cfg.worklogDir);
       return { ...st, setting: cfg.digest, agents, chosen: chosen?.id ?? null, rail: st.running && st.rail.length ? st.rail : plannedRail(cfg.digest, agents) };
@@ -213,7 +213,7 @@ const server = createApp({
       const agent = names.find((a) => a === patch.agent) ?? cfg.digest.agent;
       const order = patch.order ? normalizeAgentOrder(patch.order) : cfg.digest.order;
       const skip = patch.skip ? normalizeAgentSkip(patch.skip) : cfg.digest.skip;
-      saveAppSettings({ digest: { agent, model: patch.model ?? cfg.digest.model, weekly: patch.weekly ?? cfg.digest.weekly, daily: patch.daily ?? cfg.digest.daily, review: patch.review ?? cfg.digest.review, order, skip } });
+      saveAppSettings({ digest: { subscriptionOnly: patch.subscriptionOnly ?? cfg.digest.subscriptionOnly, agent, model: patch.model ?? cfg.digest.model, weekly: patch.weekly ?? cfg.digest.weekly, daily: patch.daily ?? cfg.digest.daily, review: patch.review ?? cfg.digest.review, order, skip } });
       cfg = loadConfig();
       return this.status();
     },
@@ -248,16 +248,16 @@ const server = createApp({
   },
   ask: {
     async status() {
-      const agents = agentsInOrder(cfg.digest, await detectAgents());
+      const agents = agentsInOrder(cfg.digest, await configuredAgents(cfg.digest));
       const chosen = pickAgent(cfg.digest, agents);
       const st = ask.status();
       // router: Jev decides what a chat line wants when an OpenRouter key is saved, else the answering agent does
-      return { ...st, agents, chosen: chosen?.id ?? null, router: rerank.getKey() ? "jev" : "agent", setting: { agent: cfg.digest.agent, model: cfg.digest.model }, rail: st.running?.rail?.length ? st.running.rail : plannedRail(cfg.digest, agents) };
+      return { ...st, agents, chosen: chosen?.id ?? null, router: !cfg.digest.subscriptionOnly && rerank.getKey() ? "jev" : "agent", setting: { agent: cfg.digest.agent, model: cfg.digest.model }, rail: st.running?.rail?.length ? st.running.rail : plannedRail(cfg.digest, agents) };
     },
     async run(q, topK, conversationId, extra) {
-      const agents = agentsInOrder(cfg.digest, await detectAgents());
+      const agents = agentsInOrder(cfg.digest, await configuredAgents(cfg.digest));
       const agent = pickAgent(cfg.digest, agents);
-      const key = rerank.getKey();
+      const key = cfg.digest.subscriptionOnly ? null : rerank.getKey();
       return ask.ask(q, { search, agent, agents, setting: cfg.digest, worklogDir: cfg.worklogDir, topK, conversationId, judge: key ? jevJudge(key) : null, shown: extra?.shown, force: extra?.force, digestNow: () => startDigest("daily") });
     },
     cancel: () => ask.cancel(),
@@ -266,7 +266,7 @@ const server = createApp({
   },
   reports: {
     async status() {
-      const agents = agentsInOrder(cfg.digest, await detectAgents());
+      const agents = agentsInOrder(cfg.digest, await configuredAgents(cfg.digest));
       const st = await reports.status(cfg);
       return { ...st, agents, chosen: pickAgent(cfg.digest, agents)?.id ?? null, rail: st.running?.rail?.length ? st.running.rail : plannedRail(cfg.digest, agents) };
     },
@@ -280,7 +280,7 @@ const server = createApp({
       if (!isKind(kind)) return { started: false, status: 400, error: "bad_kind", reason: tr("종류는 daily·weekly·monthly 중 하나입니다.", "Kind must be daily, weekly or monthly.") };
       const p = period ?? defaultPeriod(kind);
       if (!isValidPeriod(kind, p)) return { started: false, status: 400, error: "bad_period", reason: tr(`기간 형식이 올바르지 않습니다: ${p}`, `Bad period: ${p}`) + ` (${kind === "daily" ? "YYYY-MM-DD" : kind === "weekly" ? "YYYY-Www" : "YYYY-MM"})` };
-      const agents = agentsInOrder(cfg.digest, await detectAgents());
+      const agents = agentsInOrder(cfg.digest, await configuredAgents(cfg.digest));
       const chosen = pickAgent(cfg.digest, agents);
       if (!chosen) return { started: false, status: 409, error: "no_agent", reason: noAgentReason(agents) };
       const cur = reports.current;
