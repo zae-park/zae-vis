@@ -9,3 +9,7 @@ button{font:inherit;font-size:14px;font-weight:600;cursor:pointer;background:#11
 .secondary{background:#e6f2ef;color:#175850}.danger{color:#902f25;background:#fcece9}button:hover{filter:brightness(.93)}
 article{margin:12px 0}code,li{overflow-wrap:anywhere}code{font-size:15px}summary{cursor:pointer;color:#11675e;font-weight:600}
 #status{min-height:28px;margin:14px 0 26px}.actions{margin-top:20px}li{font-size:14px;color:#405c58}
+.setup{border-top:1px solid #d5dfdd;margin-top:16px;padding-top:16px}
+.snippet{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0}
+pre{background:#f3f6f5;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:8px;flex:1 1 290px;min-width:0;margin:0}
+button:disabled{opacity:.55;cursor:default}

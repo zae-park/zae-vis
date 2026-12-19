@@ -15,6 +15,40 @@ function render(profile) {
   find("code").textContent = profile.id;
   find("strong").textContent = profile.active ? "활성 · 세대 "+profile.generation : "폐기됨";
   find("details").hidden = !profile.active;
+  const setup = find(".setup");
+  setup.hidden = !profile.active;
+  function snippets() {
+    const secrets = find(".secrets").value;
+    const file = find(".profile").value;
+    const valid = path => path.startsWith("/") && !/[\x00-\x1f\x7f]/.test(path) &&
+      !path.endsWith("/") && !path.split("/").includes("..");
+    const ready = valid(file) && valid(secrets) && file !== secrets;
+    const quoted = "'" + file.replaceAll("'", "'\\''") + "'";
+    const config = {profile_id:profile.id,generation:profile.generation,secrets,
+      port:Number(location.port || 80)};
+    const commands = [
+      JSON.stringify(config,null,2),
+      "codex mcp add zaevis -- zaevis-mcp --profile " + quoted,
+      "claude mcp add --scope user --transport stdio zaevis -- zaevis-mcp --profile " + quoted
+    ];
+    setup.querySelectorAll(".snippet").forEach((box,index) => {
+      const button = box.querySelector("button");
+      const text = ready ? commands[index] : "두 절대 경로를 입력하세요.";
+      box.querySelector("pre").textContent = text;
+      button.disabled = !ready;
+      button.onclick = async () => {
+        const version = epoch;
+        try {
+          await navigator.clipboard.writeText(text);
+          if (version === epoch) byId("status").textContent = "복사했습니다.";
+        } catch {
+          if (version === epoch) byId("status").textContent = "텍스트를 직접 선택해 복사하세요.";
+        }
+      };
+    });
+  }
+  setup.oninput = snippets;
+  snippets();
   const item = text => {
     const li = document.createElement("li");
     li.textContent = text;
