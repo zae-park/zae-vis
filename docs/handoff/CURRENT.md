@@ -1,7 +1,7 @@
-# P3-06
+# P3-07
 
-기준 2e47ecdc846522460d8e66cb9b8acee094348636 및 이후 검수·설계 문서. [P3-05 PASS](reviews/P3-05-b19fd82.md). [Phase 3](../v2/phase3-design.md)를 따른다.
+기준 065b300de9497eaf0623639868b72dc0c93df0fb 및 이후 검수·설계 문서. [P3-06 PASS](reviews/P3-06-f40b81b.md). [Phase 3](../v2/phase3-design.md)를 따른다.
 
-운영자 설정 파일 하나에 profile_id·generation·비밀 디렉터리·loopback 포트·시간 제한을 둔다. 프로필 파일을 명시한 CLI는 stdin의 v1 원문을 보존해 전송하고 stdout에 JSON 한 건, stderr에는 고정 진단만 출력한다. 사용자 입력으로 목적지를 바꾸지 않는다. 프록시·리디렉션·자동 쓰기 재시도를 금지한다. 실제 subprocess로 성공·인증 실패·잘못된 입력·시간 초과와 종료 코드를 검증한다.
+명시한 CLI 프로필을 재사용하는 로컬 MCP stdio 서버를 만든다. initialize와 initialized, ping, tools/list·call, notifications/cancelled, EOF 종료를 실제 프로세스로 검증한다. 원문 손실 방지를 위해 하나의 zaevis_request 도구에서 request_json 문자열만 받는다. 취소는 이후 응답을 버리며 이미 커밋된 쓰기는 영수증으로 확인한다. 임의 파일·명령·목적지 변경 경로는 제공하지 않는다.
 
 locked Python 3.12·3.13 전체와 해당 SHA의 두 CI 확인 후 [인계](README.md)하고 독립 검수한다.
