@@ -306,3 +306,5 @@
 - P3-03 · 서버 관리형 READ·PROPOSE, 쓰기 잠금 이후 인증과 계보 검사, 읽기 완료 시 권한 재확인을 구현했다. Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 282건 통과. 공개 전송은 미연결이다. CI와 독립 검수 대기.
 
 - [P3-03 검수 PASS](../handoff/reviews/P3-03-0b678ff.md). P3-04 설계를 인계 지시서에 등록했다.
+
+- P3-04 · [공개 결과 및 오류](adr/0022-agent-results.md)를 구현했다. Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 284건 성공. 전송 미연결. 동일 SHA CI와 독립 검수 대기.
