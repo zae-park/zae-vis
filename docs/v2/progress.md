@@ -346,3 +346,5 @@
 - [P3-11 검수 PASS](../handoff/reviews/P3-11-7109e92.md). P3-11A 설계를 인계 지시서에 등록했다.
 
 - P3-11A · [양방향 계정 연결 안내](capabilities.md)와 앱별 설정 복사를 추가했다. Linux Python 3.12·3.13 각각 두 외부 MCP 제품과 Chromium 포함 locked Ruff·Pyright·pytest 296건 및 wheel 성공. 실제 구독 과금 미검증. CI와 독립 검수 대기.
+
+- [P3-11A 검수 PASS](../handoff/reviews/P3-11A-70166c3.md). P3-12 설계를 인계 지시서에 등록했다.
