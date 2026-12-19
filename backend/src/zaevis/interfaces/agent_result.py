@@ -14,6 +14,7 @@ from zaevis.interfaces.agent_contract import (
     GetCapabilities,
     ListKnowledge,
     Request,
+    operation_names,
     parse_request,
 )
 from zaevis.interfaces.agent_secrets import IdentityDenied, Secret
@@ -89,7 +90,20 @@ def _project(request: Request, result: object) -> Response:
             "next": str(items[request.limit - 1].id) if len(items) > request.limit else None,
         }
     if isinstance(request, GetCapabilities):
-        return {"actions": list(cast(tuple[str, ...], result))}
+        actions = list(cast(tuple[str, ...], result))
+        reads = ["get_capabilities", "list_knowledge", "get_knowledge"]
+        if request.project_id is not None:
+            reads.append("get_task")
+        return {
+            "actions": actions,
+            "server_operations": list(operation_names()),
+            "transport": "loopback_http",
+            "adapters": ["zaevis-agent", "zaevis-mcp"],
+            "verified_clients": [],
+            "grant_eligible": sorted(
+                reads + (["propose_knowledge", "get_receipt"] if "propose" in actions else [])
+            ),
+        }
     raise PermissionError()
 
 

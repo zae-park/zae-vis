@@ -39,3 +39,15 @@ Python FastAPI `/v2`에서 로컬 Bearer Principal 기반 Scope 조회, Event/Pr
 ## P1-11 통합 실측
 
 등록된 한 로컬 Runtime에서 관리 Event·Artifact, USER의 지식 검토, 두 합성 Actor의 Task 인계와 완료, Chromium Inspector의 완료 상태 조회, 백업과 격리 복구를 실측했다. 인증된 실제 외부 Agent 클라이언트와 MCP 호출은 예정 범위다. [Phase 1 종료 검증](phase1-exit.md)
+
+## P3-08 · 로컬 지원 범위
+
+get_capabilities는 READ가 있는 범위에서만 반환한다. server_operations는 구현된 v1 연산, transport는 서버 경로, adapters는 배포하는 클라이언트 진입점, verified_clients는 실제 실행 근거가 있는 제품·버전 목록이다. actions와 grant_eligible은 현재 요청 범위의 권한에 한정한다. 실제 대상의 계보·활성 상태·하위 Task 범위는 실행 시 별도 검사한다. 권한은 연결마다 다시 읽는다.
+
+| 경로 | 근거 | 한계 |
+|---|---|---|
+| loopback HTTP | [P3-05](../handoff/reviews/P3-05-b19fd82.md) | 명시적으로 설정한 서버 |
+| zaevis-agent | [P3-06](../handoff/reviews/P3-06-f40b81b.md) | 프로필 기반 단일 요청 |
+| zaevis-mcp | [P3-07](../handoff/reviews/P3-07-682552a.md) | stdio 단일 도구 |
+
+제품 설치, 계정 로그인, 구독 사용 가능 여부, 실제 상호운용 검증은 서로 별개다. P3-11 실측 전에는 제품 목록을 비워 둔다.

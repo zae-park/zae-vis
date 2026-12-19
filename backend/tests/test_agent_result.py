@@ -88,3 +88,18 @@ def test_task_and_errors(client: Client, monkeypatch: pytest.MonkeyPatch) -> Non
         "code": "TEMPORARY_FAILURE",
         "retryable": True,
     }
+
+
+def test_capability_layers(client: Client) -> None:
+    client.allow(client.read, client.propose)
+    both = result(call(client, "get_capabilities"))
+    assert both["transport"] == "loopback_http"
+    assert both["adapters"] == ["zaevis-agent", "zaevis-mcp"]
+    assert both["verified_clients"] == []
+    assert both["grant_eligible"] == both["server_operations"]
+    client.allow(client.read)
+    limited = result(call(client, "get_capabilities"))
+    assert limited["server_operations"] == both["server_operations"]
+    assert limited["grant_eligible"] == ["get_capabilities", "get_knowledge", "get_task", "list_knowledge"]
+    client.allow()
+    assert call(client, "get_capabilities")["code"] == "UNAVAILABLE"
