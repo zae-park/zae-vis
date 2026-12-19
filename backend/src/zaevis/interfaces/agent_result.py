@@ -99,7 +99,15 @@ def _project(request: Request, result: object) -> Response:
             "server_operations": list(operation_names()),
             "transport": "loopback_http",
             "adapters": ["zaevis-agent", "zaevis-mcp"],
-            "verified_clients": [],
+            "verified_clients": [
+                {
+                    "product": "MCP Inspector CLI",
+                    "version": "2.20.0",
+                    "adapter": "zaevis-mcp",
+                    "platform": "linux",
+                },
+                {"product": "MCPorter", "version": "0.18.0", "adapter": "zaevis-mcp", "platform": "linux"},
+            ],
             "grant_eligible": sorted(
                 reads + (["propose_knowledge", "get_receipt"] if "propose" in actions else [])
             ),

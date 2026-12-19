@@ -95,7 +95,10 @@ def test_capability_layers(client: Client) -> None:
     both = result(call(client, "get_capabilities"))
     assert both["transport"] == "loopback_http"
     assert both["adapters"] == ["zaevis-agent", "zaevis-mcp"]
-    assert both["verified_clients"] == []
+    assert both["verified_clients"] == [
+        {"product": "MCP Inspector CLI", "version": "2.20.0", "adapter": "zaevis-mcp", "platform": "linux"},
+        {"product": "MCPorter", "version": "0.18.0", "adapter": "zaevis-mcp", "platform": "linux"},
+    ]
     assert both["grant_eligible"] == both["server_operations"]
     client.allow(client.read)
     limited = result(call(client, "get_capabilities"))

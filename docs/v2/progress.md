@@ -340,3 +340,5 @@
 - P3-10 · 관리 USER 전용 연결 관리와 범위 변경 시 출력 폐기 구현. Linux Python 3.12·3.13 각각 locked Ruff·Pyright·Chromium 포함 295건 및 wheel 검사 성공. CI 및 독립 검수 대기.
 
 - [P3-10 검수 PASS](../handoff/reviews/P3-10-3229ee1.md). P3-11 설계를 인계 지시서에 등록했다.
+
+- P3-11 · [실제 두 MCP 제품](capabilities.md)으로 Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 296건 성공. Codex·Claude 구독은 별도 범위다. CI와 독립 검수 대기.

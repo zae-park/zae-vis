@@ -51,3 +51,18 @@ get_capabilities는 READ가 있는 범위에서만 반환한다. server_operatio
 | zaevis-mcp | [P3-07](../handoff/reviews/P3-07-682552a.md) | stdio 단일 도구 |
 
 제품 설치, 계정 로그인, 구독 사용 가능 여부, 실제 상호운용 검증은 서로 별개다. P3-11 실측 전에는 제품 목록을 비워 둔다.
+
+## P3-11 · 실제 제품 대조
+
+Linux와 Node.js 24.22.3에서 서로 다른 두 MCP 클라이언트를 별도 프로필로 연결했다. 각 호출은 제품의 실제 실행 파일 → zaevis-mcp stdio → loopback HTTP → SQLite를 거친다.
+
+| 클라이언트 | 설치 버전 | 진입점 | 검증 범위 |
+|---|---|---|---|
+| @modelcontextprotocol/inspector | 2.20.0 | mcp-inspector --cli --config … --server zaevis --method tools/call | 목록, 최신·과거 조회, 제안·영수증, 동일 재시도, 상충 및 금지 연산, READ 회수 후 거부 |
+| mcporter | 0.18.0 | mcporter call --stdio … --tool zaevis_request | 동일 비교, 다른 프로필 회수 후 조회·제안 유지 |
+
+두 프로필은 같은 합성 자료의 Revision 2와 Revision 1 및 Event 근거를 동일하게 읽었다. 같은 요청 키로 각자 제안해 서로 다른 영수증을 받았다. 동일 재전송·상충·승인 시도와 회수 후 거부는 정본·영수증·감사·outbox를 변경하지 않았다. 테스트 자료 생성에만 합성 USER를 사용한다.
+
+재현하려면 별도 임시 디렉터리에 npm install --ignore-scripts --no-audit --no-fund @modelcontextprotocol/inspector@2.20.0 mcporter@0.18.0을 실행한다. backend에서 P3_CLIENT_BIN을 해당 node_modules/.bin의 절대 경로로 지정하고 uv run --locked pytest -q tests/test_agent_interop.py를 실행한다. 환경 변수가 없으면 이 검사는 건너뛰므로 일반 CI 성공만으로 결과를 대체하지 않는다.
+
+제품 기록은 이 조합의 실행 근거다. 요청 중인 클라이언트 식별, 모델의 판단 품질, 특정 구독 플랜 또는 Codex·Claude Code의 실제 MCP 연결을 보증하지 않는다. 두 제품은 각각 새 프로세스로 시작한다. 열린 연결에서의 회수와 취소는 P3-05·07에서 별도로 확인했다.
