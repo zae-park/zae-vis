@@ -196,6 +196,7 @@ class AgentIdentities:
     @contextmanager
     def require_current(self, evidence: Evidence) -> Generator[Actor]:
         """Enter after taking the domain writer lock. Commit before exiting."""
+        caller_error: Exception | None = None
         profile = evidence.profile
         with self._transaction() as db:
             current, digest = self._get(db, profile.actor.workspace_id, profile.id)
@@ -206,4 +207,11 @@ class AgentIdentities:
                 and secrets.compare_digest(digest, evidence.digest)
             )
             check(not self._local.conflicts(current.actor.id, evidence.digest))
-            yield current.actor
+            # This guard only reads the registry. Release its lock before
+            # propagating domain errors outside registry error translation.
+            try:
+                yield current.actor
+            except (OSError, sqlite3.Error, ValueError) as exc:
+                caller_error = exc
+        if caller_error is not None:
+            raise caller_error

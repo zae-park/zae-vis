@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from zaevis.domain.command import IdempotencyConflict
 from zaevis.domain.core import ActorKind
 from zaevis.interfaces.agent_identity import AgentIdentities, Profile
 from zaevis.interfaces.agent_secrets import (
@@ -298,3 +299,30 @@ def test_missing_registry_and_manager(rig: Rig) -> None:
     with pytest.raises(IdentityDenied), rig.auth.require_current(proof):
         pytest.fail()
     assert not db.exists()
+
+
+@pytest.mark.parametrize("kind", [IdempotencyConflict, sqlite3.OperationalError, OSError, RuntimeError])
+def test_guard_preserves_domain_failure(rig: Rig, kind: type[Exception]) -> None:
+    p = rig.auth.register(USER, W)
+    proof = rig.auth.authenticate(W, p.id, rig.client.read(p.id, 1))
+    failure = kind("synthetic")
+    with closing(sqlite3.connect(rig.path / "domain")) as db:
+        db.execute("CREATE TABLE effects(kind TEXT)")
+        with pytest.raises(kind) as caught, db:
+            db.execute("BEGIN IMMEDIATE")
+            with rig.auth.require_current(proof):
+                db.execute("INSERT INTO effects VALUES ('change'), ('receipt')")
+                raise failure
+        assert caught.value is failure
+        assert not db.execute("SELECT * FROM effects").fetchall()
+    assert rig.reopen().rotate(USER, W, p.id, 1).generation == 2
+
+
+def test_guard_registry_failure_is_private(rig: Rig) -> None:
+    p = rig.auth.register(USER, W)
+    proof = rig.auth.authenticate(W, p.id, rig.client.read(p.id, 1))
+    with closing(sqlite3.connect(rig.path / "server" / "profiles.sqlite3")) as registry:
+        registry.execute("DROP TABLE profiles")
+    with pytest.raises(IdentityDenied) as caught, rig.auth.require_current(proof):
+        pytest.fail()
+    assert not str(caught.value)
