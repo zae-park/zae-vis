@@ -872,12 +872,23 @@ void main() {
     expect(find.textContaining('검토 없이 바로 들어갑니다'), findsOneWidget);
     expect(find.text('프로젝트 갱신은 검토 후 적용'), findsOneWidget);
     // the weekly button first: the toast after it would cover the bottom of the dialog
-    await tester.tap(find.widgetWithText(TextButton, '주간 정리'));
+    final weekly = find.widgetWithText(TextButton, '주간 정리');
+    await tester.ensureVisible(weekly);
+    await tester.pumpAndSettle();
+    await tester.tap(weekly);
     await tester.pumpAndSettle();
     expect(jsonDecode(posted.lastWhere((r) => r.url.path == '/api/digest/run').body), {'scope': 'weekly'});
+    await tester.ensureVisible(daily);
+    await tester.pumpAndSettle();
     await tester.tap(daily);
     await tester.pumpAndSettle();
     expect(jsonDecode(posted.lastWhere((r) => r.method == 'PUT').body), {'daily': false});
+    final account = find.widgetWithText(SwitchListTile, '구독 계정으로 로그인한 CLI만 사용');
+    await tester.ensureVisible(account);
+    await tester.pumpAndSettle();
+    await tester.tap(account);
+    await tester.pumpAndSettle();
+    expect(jsonDecode(posted.lastWhere((r) => r.method == 'PUT').body), {'subscriptionOnly': true, 'agent': 'auto'});
   });
 
   testWidgets('settings is a modal over the app; 일반 shows the version, install date and the update', (tester) async {
