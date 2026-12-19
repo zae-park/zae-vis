@@ -135,9 +135,10 @@ def _record(connection: sqlite3.Connection, receipt: Receipt) -> None:
 
 
 class SQLiteCommandExecutor:
-    def __init__(self, path: Path, registry: Registry, grants: GrantLoader, *, clock: Clock = _now) -> None:
+    def __init__(self, path: Path, registry: Registry, grants: GrantLoader, *, clock: Clock = _now, before_mutation: Callable[[CommandSession,CommandEnvelope],None]|None=None) -> None:
         self._path = path.absolute()
         require_runtime_database(self._path)
+        self._before_mutation=before_mutation
         self._registry = registry
         self._grants = grants
         self._clock = clock
@@ -221,7 +222,10 @@ class SQLiteCommandExecutor:
                 if prior.envelope.request_hash != envelope.request_hash:
                     raise IdempotencyConflict("request key already used with different content")
                 return prior
-            result = mutation(self._session(connection, access))
+            session = self._session(connection, access)
+            if self._before_mutation is not None:
+                self._before_mutation(session, envelope)
+            result = mutation(session)
             receipt = Receipt(new_id(), actor.id, envelope, result, access.now)
             _record(connection, receipt)
         return receipt

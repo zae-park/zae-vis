@@ -7,11 +7,12 @@ import sqlite3
 from collections.abc import Generator, Mapping
 from contextlib import closing, contextmanager, suppress
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from zaevis.domain.core import Actor, ActorKind
+from zaevis.domain.core import Action, Actor, ActorKind, Grant, Scope
 from zaevis.interfaces.agent_secrets import (
     ClientSecrets,
     IdentityDenied,
@@ -196,6 +197,68 @@ class AgentIdentities:
     @contextmanager
     def require_current(self, evidence: Evidence) -> Generator[Actor]:
         """Enter after taking the domain writer lock. Commit before exiting."""
+        with self.access(evidence):
+            yield evidence.profile.actor
+
+    def replace_grants(self, user: Secret, profile: Profile, grants: tuple[Grant, ...]) -> None:
+        actor = profile.actor
+        with self._transaction() as db:
+            self._manage(db, actor.workspace_id, user)
+            current, _ = self._get(db, actor.workspace_id, profile.id)
+            check(current.active and current == profile)
+            check(not self._local.conflicts(actor.id, ""))
+            db.execute("""CREATE TABLE IF NOT EXISTS permissions(
+              profile TEXT NOT NULL REFERENCES profiles(profile), project TEXT NOT NULL,
+              task TEXT NOT NULL, action TEXT NOT NULL CHECK(action IN ('read','propose')),
+              expiry TEXT, PRIMARY KEY(profile,project,task,action)) STRICT""")
+            db.execute("DELETE FROM permissions WHERE profile=?", (profile.id.hex,))
+            for g in grants:
+                check(
+                    g.actor_id == actor.id
+                    and g.scope.workspace_id == actor.workspace_id
+                    and g.action in (Action.READ, Action.PROPOSE)
+                    and g.revoked_at is None
+                )
+                check(g.scope.task_id is None or g.action is Action.READ)
+                check(g.expires_at is None or g.expires_at.utcoffset() is not None)
+                db.execute(
+                    "INSERT INTO permissions VALUES(?,?,?,?,?)",
+                    (
+                        profile.id.hex,
+                        str(g.scope.project_id or ""),
+                        str(g.scope.task_id or ""),
+                        g.action,
+                        g.expires_at.astimezone(UTC).isoformat() if g.expires_at else None,
+                    ),
+                )
+
+    @staticmethod
+    def _grants(db: sqlite3.Connection, profile: Profile) -> tuple[Grant, ...]:
+        if (
+            db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='permissions'").fetchone()
+            is None
+        ):
+            return ()
+        actor = profile.actor
+        grants: list[Grant] = []
+        for row in db.execute(
+            "SELECT * FROM permissions WHERE profile=? ORDER BY project,task,action", (profile.id.hex,)
+        ):
+            scope = Scope(
+                actor.workspace_id,
+                UUID(row["project"]) if row["project"] else None,
+                UUID(row["task"]) if row["task"] else None,
+            )
+            action = Action(row["action"])
+            check(action in (Action.READ, Action.PROPOSE))
+            expiry = datetime.fromisoformat(row["expiry"]) if row["expiry"] is not None else None
+            check(expiry is None or expiry.utcoffset() is not None)
+            grants.append(Grant(actor.id, scope, action, expiry))
+        return tuple(grants)
+
+    @contextmanager
+    def access(self, evidence: Evidence) -> Generator[tuple[Grant, ...]]:
+        """Pin current identity and grants until the caller commits."""
         caller_error: Exception | None = None
         profile = evidence.profile
         with self._transaction() as db:
@@ -207,10 +270,11 @@ class AgentIdentities:
                 and secrets.compare_digest(digest, evidence.digest)
             )
             check(not self._local.conflicts(current.actor.id, evidence.digest))
+            grants = self._grants(db, current)
             # This guard only reads the registry. Release its lock before
             # propagating domain errors outside registry error translation.
             try:
-                yield current.actor
+                yield grants
             except (OSError, sqlite3.Error, ValueError) as exc:
                 caller_error = exc
         if caller_error is not None:
