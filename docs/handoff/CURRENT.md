@@ -1,7 +1,7 @@
-# P3-07
+# P3-08
 
-기준 065b300de9497eaf0623639868b72dc0c93df0fb 및 이후 검수·설계 문서. [P3-06 PASS](reviews/P3-06-f40b81b.md). [Phase 3](../v2/phase3-design.md)를 따른다.
+기준 96050594524eb1a50719f97e766e031e1846baca 및 이후 검수·설계 문서. [P3-07 PASS](reviews/P3-07-682552a.md). [Phase 3](../v2/phase3-design.md)를 따른다.
 
-명시한 CLI 프로필을 재사용하는 로컬 MCP stdio 서버를 만든다. initialize와 initialized, ping, tools/list·call, notifications/cancelled, EOF 종료를 실제 프로세스로 검증한다. 원문 손실 방지를 위해 하나의 zaevis_request 도구에서 request_json 문자열만 받는다. 취소는 이후 응답을 버리며 이미 커밋된 쓰기는 영수증으로 확인한다. 임의 파일·명령·목적지 변경 경로는 제공하지 않는다.
+get_capabilities에서 구현된 연산, 서버 경로와 로컬 어댑터, 제품·버전별 실행 근거, 현재 범위에서의 권한을 분리한다. CLI나 MCP 설치 사실만으로 구독 상태·실행 성공을 표시하지 않는다. 미검증은 명시하고 권한 회수 후 최신 상태를 대조한다.
 
 locked Python 3.12·3.13 전체와 해당 SHA의 두 CI 확인 후 [인계](README.md)하고 독립 검수한다.
