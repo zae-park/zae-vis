@@ -1,20 +1,25 @@
 """Authenticated local context reads. No public operation until P4-06."""
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime
 from uuid import UUID
 
 from zaevis.application.context import (
     ContextFailure,
+    ContextPackage,
     ContextRequest,
     Criterion,
     Decision,
+    Evidence,
+    History,
     Project,
     Reference,
     Rule,
     State,
     Task,
 )
+from zaevis.application.context_budget import assemble
 from zaevis.domain.core import Action, Scope, authorize
 from zaevis.domain.evidence import SourceTarget
 from zaevis.domain.knowledge import EpistemicState, LifecycleState
@@ -27,6 +32,7 @@ from zaevis.interfaces.agent_access import (
     verify_sources,
 )
 from zaevis.interfaces.agent_secrets import IdentityDenied, Secret
+from zaevis.interfaces.context_optional import Search, optional, search_local
 from zaevis.ports.command import CommandSession
 
 
@@ -37,6 +43,23 @@ class Snapshot:
     task: TaskState | None
     rules: tuple[Rule, ...] = ()
     decisions: tuple[Decision, ...] = ()
+
+    ranked: tuple[History | Evidence, ...] = ()
+    search_failed: bool = False
+
+    def package(self, when: datetime, limit: int) -> ContextPackage | ContextFailure:
+        return assemble(
+            scope=self.scope,
+            generated_at=when,
+            project_revision=self.project.revision if self.project else None,
+            task_revision=self.task.revision if self.task else None,
+            state=self.public_state(),
+            rules=self.rules,
+            decisions=self.decisions,
+            ranked=self.ranked,
+            search_failed=self.search_failed,
+            limit=limit,
+        )
 
     def public_state(self) -> State:
         p, t = self.project, self.task
@@ -181,7 +204,12 @@ def read_snapshot(session: CommandSession, request: ContextRequest) -> Snapshot:
 
 
 def read_context(
-    api: AgentAccess, profile: UUID, key: Secret, request: ContextRequest
+    api: AgentAccess,
+    profile: UUID,
+    key: Secret,
+    request: ContextRequest,
+    *,
+    search: Search = search_local,
 ) -> Snapshot | ContextFailure:
     try:
         request = ContextRequest.model_validate(request)
@@ -201,11 +229,22 @@ def read_context(
         )
 
         def load(session: CommandSession) -> Snapshot:
-            return read_snapshot(session, request)
+            snapshot = read_snapshot(session, request)
+            owners = tuple(s for s in ancestors(scope) if s.task_id is None)
+            ranked, failed = optional(session, request, owners, search)
+            return replace(snapshot, ranked=ranked, search_failed=failed)
 
         first = reader.read(actor, scope, load)
+
         # Never hold the identity transaction while opening a domain snapshot.
-        require_access(reader.read(actor, scope, load) == first)
+        def recheck(session: CommandSession) -> Snapshot:
+            snapshot = read_snapshot(session, request)
+            refs = tuple(v.ref for v in first.ranked if isinstance(v, Evidence))
+            owners = tuple(s for s in ancestors(scope) if s.task_id is None)
+            ranked, _ = optional(session, request, owners, lambda _s, _o, _q: refs)
+            return replace(snapshot, ranked=ranked, search_failed=first.search_failed)
+
+        require_access(reader.read(actor, scope, recheck) == first)
         with api.identities.access(proof) as current:
             require_access(active_grants(current, api.clock()) == initial)
             return first
