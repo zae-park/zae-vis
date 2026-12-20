@@ -76,7 +76,7 @@ class ContextClient:
         self._review_required = False
         self._baseline: tuple[object, ...] | None = None
         self._pending: asyncio.Task[ContextPackage | None] | None = None
-        self._action: str | None = None
+        self._action: tuple[object, ...] | None = None
 
     def unbind(self) -> None:
         self._sequence += 1
@@ -108,9 +108,20 @@ class ContextClient:
     ) -> ContextPackage | None:
         if self.scope is None or self.settings is None:
             return None
+        if self._baseline is None and (query is not None or checkpoint_id is not None):
+            return None
+        identity = (
+            action,
+            query,
+            checkpoint_id,
+            expected,
+            type(expected),
+            limit,
+            type(limit),
+        )
         if (
             action
-            and self._action == action
+            and self._action == identity
             and self._pending
             and not self._pending.done()
         ):
@@ -134,7 +145,7 @@ class ContextClient:
         self.phase = Phase.LOADING
         self.current = self.error = None
         scope = self.scope
-        self._action = action
+        self._action = identity
         job = asyncio.create_task(
             self._load(
                 sequence, self.settings, scope, query, checkpoint_id, expected, limit
@@ -142,11 +153,12 @@ class ContextClient:
         )
         self._pending = job
         try:
-            result = await job
+            result = await asyncio.shield(job)
             return result if sequence == self._sequence else None
         except asyncio.CancelledError:
             if self._sequence == sequence:
                 self.unbind()
+            job.cancel()
             raise
         finally:
             if self._pending is job:

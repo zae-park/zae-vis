@@ -94,3 +94,27 @@ def test_switch_and_concurrency() -> None:
         assert len(calls) == 3
 
     asyncio.run(scenario())
+
+
+def test_initial_and_cancel() -> None:
+    async def scenario() -> None:
+        started = asyncio.Event()
+
+        async def delayed(settings: Settings, data: bytes) -> Response:
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                return response()
+            raise AssertionError
+
+        c = ContextClient(delayed)
+        c.select(SETTINGS, SCOPE)
+        assert await c.step(query="search") is None and not started.is_set()
+        job = asyncio.create_task(c.for_action("edit"))
+        await started.wait()
+        job.cancel()
+        await asyncio.gather(job, return_exceptions=True)
+        assert c.current is None and c.phase == Phase.UNBOUND
+
+    asyncio.run(scenario())
