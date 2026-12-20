@@ -1,11 +1,23 @@
 """Authenticated local context reads. No public operation until P4-06."""
 
+import json
 from dataclasses import dataclass
 from uuid import UUID
 
-from zaevis.application.context import ContextFailure, ContextRequest
+from zaevis.application.context import (
+    ContextFailure,
+    ContextRequest,
+    Criterion,
+    Decision,
+    Project,
+    Reference,
+    Rule,
+    State,
+    Task,
+)
 from zaevis.domain.core import Action, Scope, authorize
 from zaevis.domain.evidence import SourceTarget
+from zaevis.domain.knowledge import EpistemicState, LifecycleState
 from zaevis.domain.work import ProjectState, TaskState
 from zaevis.infrastructure.command import SQLiteCommandExecutor
 from zaevis.interfaces.agent_access import (
@@ -23,6 +35,31 @@ class Snapshot:
     scope: Scope
     project: ProjectState | None
     task: TaskState | None
+    rules: tuple[Rule, ...] = ()
+    decisions: tuple[Decision, ...] = ()
+
+    def public_state(self) -> State:
+        p, t = self.project, self.task
+        return State(
+            project=Project(status=p.status, objective=p.objective) if p else None,
+            task=Task(
+                status=t.status,
+                objective=t.details.objective,
+                next_action=t.details.next_action,
+                blockers=t.details.blockers,
+                criteria=tuple(
+                    Criterion(
+                        id=c.id,
+                        description=c.description,
+                        result=c.result,
+                        evidence=c.evidence,
+                    )
+                    for c in t.details.criteria
+                ),
+            )
+            if t
+            else None,
+        )
 
 
 def ancestors(scope: Scope) -> tuple[Scope, ...]:
@@ -32,6 +69,82 @@ def ancestors(scope: Scope) -> tuple[Scope, ...]:
     if scope.task_id is not None:
         chain.append(scope)
     return tuple(chain)
+
+
+PAGE_SIZE = 100
+
+
+def _rules(session: CommandSession, scope: Scope) -> tuple[Rule, ...]:
+    rules: list[Rule] = []
+    for owner in ancestors(scope):
+        # Knowledge is stored at workspace and project granularity.
+        if owner.task_id is not None:
+            continue
+        after = None
+        while True:
+            page = session.knowledge.list_assets(owner, after, PAGE_SIZE)
+            for asset in page:
+                if (
+                    asset.type_id != "procedural.instruction"
+                    or asset.lifecycle != LifecycleState.ACTIVE
+                ):
+                    continue
+                item = session.knowledge.get_current(
+                    asset.id, owner, session.access.now
+                )
+                if item is None:
+                    continue
+                require_access(item.epistemic_state != EpistemicState.DISPUTED)
+                verify_sources(session, owner, item.candidate.sources)
+                rules.append(
+                    Rule(
+                        ref=Reference(asset_id=asset.id, revision=item.revision),
+                        scope=owner,
+                        sources=item.candidate.sources,
+                        epistemic_state=item.epistemic_state,
+                        **json.loads(item.candidate.content.payload_json),
+                    )
+                )
+            if len(page) < PAGE_SIZE:
+                break
+            after = page[-1].id
+    return tuple(
+        sorted(
+            rules,
+            key=lambda r: (-r.priority, r.scope.project_id is not None, r.ref.asset_id),
+        )
+    )
+
+
+def _decisions(
+    session: CommandSession, project: ProjectState | None
+) -> tuple[Decision, ...]:
+    if project is None:
+        return ()
+    values: list[Decision] = []
+    for ref in project.decisions:
+        asset = session.knowledge.get_asset(ref.asset_id, project.scope)
+        item = session.knowledge.get_current(
+            ref.asset_id, project.scope, session.access.now
+        )
+        if (
+            asset is None
+            or asset.type_id != "project.decision"
+            or item is None
+            or item.revision != ref.revision
+        ):
+            raise PermissionError
+        verify_sources(session, asset.scope, item.candidate.sources)
+        values.append(
+            Decision(
+                ref=Reference(asset_id=ref.asset_id, revision=ref.revision),
+                scope=asset.scope,
+                sources=item.candidate.sources,
+                epistemic_state=item.epistemic_state,
+                **json.loads(item.candidate.content.payload_json),
+            )
+        )
+    return tuple(values)
 
 
 def read_snapshot(session: CommandSession, request: ContextRequest) -> Snapshot:
@@ -57,7 +170,9 @@ def read_snapshot(session: CommandSession, request: ContextRequest) -> Snapshot:
                 for v in criterion.evidence
             ),
         )
-    return Snapshot(scope, project, task)
+    return Snapshot(
+        scope, project, task, _rules(session, scope), _decisions(session, project)
+    )
 
 
 def read_context(
