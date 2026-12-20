@@ -1,5 +1,5 @@
-# P4-05 · 선택 조회 및 체크포인트
+# P4-06 · 공통 1.1 전송
 
-기준 e853aab2f18eabf67185227b2af8fcef5282573d · [P4-04 검수](reviews/P4-04-e853aab.md) · [설계](../v2/phase4-design.md) · [클라이언트](../v2/phase4-client.md)
+기준 562b4858d3a7ba94e1c6c7b595dd1ff9ccb06a9c · [P4-05 검수](reviews/P4-05-562b485.md) · [설계](../v2/phase4-design.md) · [클라이언트](../v2/phase4-client.md)
 
-P4-05에서는 허용된 범위의 선택 조회와 체크포인트를 연결한다. 비활성 검색, 악성·오래된 결과, 검색 장애에도 필수 묶음을 보호한다.
+검색은 로컬 정본 문자열 기반이다. P4-06에서는 기존 1.0 보존 및 버전별 스키마, HTTP·CLI·MCP 1.1 get_context와 오류·취소를 검증한다.
