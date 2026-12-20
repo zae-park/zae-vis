@@ -48,12 +48,20 @@ def _reply(
         if error
         else {"result": result}
     )
-    line = json.dumps({"jsonrpc": "2.0", "id": uid, **fields}, ensure_ascii=False)
+    line = json.dumps({"jsonrpc": "2.0", "id": uid, **fields})
     if len(line.encode()) + 1 > MAX_LINE:
         line = json.dumps(
             {
                 "jsonrpc": "2.0",
                 "id": uid,
+                "error": {"code": -32603, "message": "RESPONSE_TOO_LARGE"},
+            }
+        )
+    if len(line.encode()) + 1 > MAX_LINE:
+        line = json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": None,
                 "error": {"code": -32603, "message": "RESPONSE_TOO_LARGE"},
             }
         )

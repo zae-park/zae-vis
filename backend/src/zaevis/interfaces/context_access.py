@@ -215,7 +215,12 @@ def read_context(
     try:
         request = ContextRequest.model_validate(request)
         scope = request.scope
-        proof = api.identities.authenticate(scope.workspace_id, profile, key)
+        try:
+            proof = api.identities.authenticate(scope.workspace_id, profile, key)
+        except IdentityDenied:
+            if package:
+                return ContextFailure(code="UNAUTHENTICATED")
+            raise
         actor = proof.profile.actor
         with api.identities.access(proof) as grants:
             now = api.clock()

@@ -194,6 +194,7 @@ class ContextPackage(_Value):
 class ContextFailure(_Value):
     code: Literal[
         "INVALID_REQUEST",
+        "UNAUTHENTICATED",
         "UNAVAILABLE",
         "TEMPORARY_FAILURE",
         "CONTEXT_BUDGET_EXCEEDED",

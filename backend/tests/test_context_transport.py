@@ -83,3 +83,20 @@ def test_three_transports(client: Client, rig: Rig) -> None:
             assert value.mandatory_rules[0].instruction == "테스트"
             del obj["result"]["generated_at"]
         assert direct == cli == mcp
+
+
+def test_auth_failure(client: Client, rig: Rig) -> None:
+    with http(client, rig) as web:
+        bad = {**headers(client), "Authorization": "Bearer " + ("A" * 43)}
+        for op in ("get_capabilities", "get_context"):
+            res = web.post(
+                "/v2/agent", content=body(client, op, version="1.1"), headers=bad
+            )
+            assert res.status_code == 401 and res.json()["version"] == "1.1"
+
+
+def test_large_id(capsys: pytest.CaptureFixture[str]) -> None:
+    from zaevis.interfaces.agent_mcp import MAX_LINE, TOOL, _reply  # pyright: ignore[reportPrivateUsage]
+
+    _reply("한" * 174700, result={"tools": [TOOL]})
+    assert len(capsys.readouterr().out.encode()) <= MAX_LINE

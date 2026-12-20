@@ -34,7 +34,9 @@ class Settings(BaseModel):
         if sys.platform == "win32":
             raise IdentityDenied()
         with directory(path.parent) as parent:
-            fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+            fd = os.open(
+                path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent
+            )
             with os.fdopen(fd, "rb") as f:
                 private_file(os.fstat(fd))
                 body = f.read(8193)
@@ -44,12 +46,16 @@ class Settings(BaseModel):
 
 
 def send(settings: Settings, data: bytes) -> Response:
-    version="1.0"
+    version = "1.0"
     try:
         request = parse_request(data)
-        version=request.version
-        key = ClientSecrets(settings.secrets).read(settings.profile_id, settings.generation)
-        with closing(HTTPConnection("127.0.0.1", settings.port, timeout=settings.timeout)) as conn:
+        version = request.version
+        key = ClientSecrets(settings.secrets).read(
+            settings.profile_id, settings.generation
+        )
+        with closing(
+            HTTPConnection("127.0.0.1", settings.port, timeout=settings.timeout)
+        ) as conn:
             conn.request(
                 "POST",
                 "/v2/agent",
@@ -61,17 +67,20 @@ def send(settings: Settings, data: bytes) -> Response:
                 },
             )
             response = conn.getresponse()
-            if response.getheader("Content-Type") != "application/json" or 300 <= response.status < 400:
-                return failure("INVALID_RESPONSE",version)
+            if (
+                response.getheader("Content-Type") != "application/json"
+                or 300 <= response.status < 400
+            ):
+                return failure("INVALID_RESPONSE", version)
             raw = response.read(1048577)
             if len(raw) > 1048576 or key.value.encode() in raw:
-                return failure("INVALID_RESPONSE",version)
+                return failure("INVALID_RESPONSE", version)
             obj: object = json.loads(raw)
             if not isinstance(obj, dict):
-                return failure("INVALID_RESPONSE",version)
+                return failure("INVALID_RESPONSE", version)
             payload = cast(Response, obj)
             if key.value in json.dumps(payload, allow_nan=False):
-                return failure("INVALID_RESPONSE",version)
+                return failure("INVALID_RESPONSE", version)
             if (
                 response.status == 200
                 and payload.get("version") == request.version
@@ -83,6 +92,17 @@ def send(settings: Settings, data: bytes) -> Response:
             code = payload.get("code")
             if (
                 response.status >= 400
+                and set(payload) == {"version", "code", "retryable"}
+                and payload["version"] == version
+                and payload["retryable"] is (code == "TEMPORARY_FAILURE")
+                and (
+                    code != "CONTEXT_BUDGET_EXCEEDED"
+                    or (
+                        version == "1.1"
+                        and request.operation == "get_context"
+                        and response.status == 413
+                    )
+                )
                 and isinstance(code, str)
                 and code
                 in (
@@ -97,16 +117,16 @@ def send(settings: Settings, data: bytes) -> Response:
                     "CONTEXT_BUDGET_EXCEEDED",
                 )
             ):
-                return failure(code,request.version)
+                return failure(code, request.version)
     except ContractError as exc:
-        return failure(exc.code,exc.version)
+        return failure(exc.code, exc.version)
     except IdentityDenied:
-        return failure("UNAUTHENTICATED",version)
+        return failure("UNAUTHENTICATED", version)
     except (OSError, HTTPException):
-        return failure("TEMPORARY_FAILURE",version)
+        return failure("TEMPORARY_FAILURE", version)
     except (ValueError, RecursionError):
         pass
-    return failure("INVALID_RESPONSE",version)
+    return failure("INVALID_RESPONSE", version)
 
 
 def main() -> int:
