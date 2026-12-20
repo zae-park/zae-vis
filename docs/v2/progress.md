@@ -380,3 +380,5 @@
 - [P3 UX 재검수 PASS](../handoff/reviews/P3-UX-8d58de7.md) · 319건 및 양 CI 성공. P4-02 범위 해석 착수.
 
 - P4-02 · 인증된 조상 READ, 정본 범위 및 판 검사와 반환 전 재조회 구현. SQLite 범위·회수·순환 3건 성공. 전체 CI 및 검수 대기.
+
+- [P4-02 독립 검수 PASS](../handoff/reviews/P4-02-8227695.md) · 8227695 322 passed in 85.22s (0:01:25). 동일 SHA 양 CI 성공.
