@@ -19,8 +19,8 @@ say() { printf '\033[1m›\033[0m %s\n' "$*"; }
 die() { printf '\033[31m✗\033[0m %s\n' "$*" >&2; exit 1; }
 
 [[ "$(uname -s)" == "Darwin" ]] || die "macOS에서 실행하세요."
-command -v flutter >/dev/null || die "Flutter가 필요합니다: brew install --cask flutter"
-if [[ $SKIP_MINSYNC -eq 0 ]]; then
+if [[ "${ZAEVIS_PREBUILT:-0}" != 1 ]]; then command -v flutter >/dev/null || die "Flutter가 필요합니다: brew install --cask flutter"; fi
+if [[ $SKIP_MINSYNC -eq 0 && ! -x "$BUILD/cache/minsync/bin/minsync" ]]; then
   command -v cargo >/dev/null || die "Rust가 필요합니다: curl https://sh.rustup.rs -sSf | sh  (검색 없이 만들려면 --skip-minsync)"
   command -v protoc >/dev/null || die "protobuf가 필요합니다: brew install protobuf"
   # minsync 의존성(protobuf-src)이 protobuf를 소스에서 다시 빌드하므로 cmake도 필요하다.
@@ -83,17 +83,20 @@ cp -R "$ROOT/kit" "$PAYLOAD/kit"
 echo "$VERSION+${ZAEVIS_BUILD:-$(date -u +%Y%m%d%H%M%S)}" > "$PAYLOAD/VERSION"
 
 # ── 5) Flutter: web (served by the bundled server) + macOS app ───────────────────
-say "Flutter 빌드"
 cd "$ROOT/app"
-[[ -d web && -d macos ]] || tool/setup_platforms.sh web,macos
-tool/setup_platforms.sh macos >/dev/null   # re-applies entitlements + icon if the folder already existed
-flutter pub get
-flutter build web --release
+if [[ "${ZAEVIS_PREBUILT:-0}" != 1 ]]; then
+  say "Flutter 빌드"
+  [[ -d web && -d macos ]] || tool/setup_platforms.sh web,macos
+  tool/setup_platforms.sh macos >/dev/null   # re-applies entitlements + icon if the folder already existed
+  flutter pub get
+  flutter build web --release
+  # Always a clean macOS build: Xcode's incremental state otherwise rejects an entitlements file whose
+  # mtime is newer than the previous build ("Entitlements file was modified during the build").
+  rm -rf build/macos
+  flutter build macos --release
+fi
+[[ -f build/web/index.html && -f build/web/main.dart.js && -f macos/Runner/Release.entitlements ]] || die "웹 빌드 또는 서명 설정이 없습니다."
 cp -R build/web "$PAYLOAD/web"
-# Always a clean macOS build: Xcode's incremental state otherwise rejects an entitlements file whose
-# mtime is newer than the previous build ("Entitlements file was modified during the build").
-rm -rf build/macos
-flutter build macos --release
 APP_SRC="$ROOT/app/build/macos/Build/Products/Release/zaevis.app"
 [[ -d "$APP_SRC" ]] || die "macOS 빌드 결과가 없습니다: $APP_SRC"
 

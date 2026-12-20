@@ -362,3 +362,5 @@
 - [P3-UX 개발 결과](../handoff/results/P3-UX-a4bde6c.md) · a4bde6c에서 로컬 전체 pytest 297건, 양 CI 13개 성공. Flutter 분석·테스트 및 웹·Windows·macOS 빌드 성공. 독립 검수 대기.
 
 - v0.3.0 배포 준비 · Phase 3 로컬 접근 및 연결 UX를 포함한다. 앱과 wheel 버전을 맞추고 uv lock 검사, wheel 빌드 및 자산 검증을 통과했다. main 통합 PR과 릴리스 CI 확인 대기.
+
+- 배포 CI 최적화 · 동일 실행의 웹과 네이티브 결과를 사용해 설치 파일을 만들고 MinSync 바이너리가 있으면 Rust 빌드 도구 설치를 생략한다. YAML 및 macOS 셸 문법 확인. dev 수동 설치 검증은 릴리스를 게시하지 않는다.

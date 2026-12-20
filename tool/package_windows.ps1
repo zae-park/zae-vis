@@ -19,8 +19,8 @@ $Payload = Join-Path $Build "payload"
 function Say($m) { Write-Host "> $m" -ForegroundColor Cyan }
 function Need($cmd, $hint) { if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "$cmd 가 필요합니다: $hint" } }
 
-Need flutter "https://docs.flutter.dev/get-started/install/windows"
-if (-not $SkipMinsync) {
+if ($env:ZAEVIS_PREBUILT -ne "1") { Need flutter "https://docs.flutter.dev/get-started/install/windows" }
+if (-not $SkipMinsync -and !(Test-Path "$Build\cache\minsync\bin\minsync.exe")) {
   Need cargo "https://rustup.rs"
   Need protoc "winget install protobuf (또는 choco install protoc)"
   Need cmake "winget install Kitware.CMake"
@@ -74,15 +74,18 @@ $BuildId = if ($env:ZAEVIS_BUILD) { $env:ZAEVIS_BUILD } else { [DateTime]::UtcNo
 "$Version+$BuildId" | Set-Content -NoNewline "$Payload\VERSION"
 
 # -- 5) Flutter: web (served by the bundled server) + Windows app ----------------------------------
-Say "Flutter 빌드"
 Push-Location "$Root\app"
-if (-not (Test-Path "web")) { flutter create --platforms=web --project-name zaevis --org io.github.zaepark . | Out-Null }
-if (-not (Test-Path "windows")) { flutter create --platforms=windows --project-name zaevis --org io.github.zaepark . | Out-Null }
-flutter pub get
-if (Test-Path "assets\icon\icon.png") { dart run flutter_launcher_icons }
-flutter build web --release
+if ($env:ZAEVIS_PREBUILT -ne "1") {
+  Say "Flutter 빌드"
+  if (-not (Test-Path "web")) { flutter create --platforms=web --project-name zaevis --org io.github.zaepark . | Out-Null }
+  if (-not (Test-Path "windows")) { flutter create --platforms=windows --project-name zaevis --org io.github.zaepark . | Out-Null }
+  flutter pub get
+  if (Test-Path "assets\icon\icon.png") { dart run flutter_launcher_icons }
+  flutter build web --release
+  flutter build windows --release
+}
+if (!(Test-Path "build\web\index.html") -or !(Test-Path "build\web\main.dart.js")) { throw "웹 빌드가 없습니다." }
 Copy-Item -Recurse "build\web" "$Payload\web"
-flutter build windows --release
 $AppSrc = "build\windows\x64\runner\Release"
 if (-not (Test-Path "$AppSrc\zaevis.exe")) { throw "Windows 빌드 결과가 없습니다: $AppSrc" }
 Pop-Location

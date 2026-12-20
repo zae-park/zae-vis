@@ -5,6 +5,11 @@ on:
     branches: [main, dev]
   pull_request:
   workflow_dispatch:
+    inputs:
+      verify_installers:
+        description: Build installers on dev without publishing
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -72,6 +77,8 @@ jobs:
         with:
           name: web
           path: app/build/web
+          if-no-files-found: error
+          include-hidden-files: true
 
   # Desktop builds: proves the runners compile with the plugins (record, hotkey, window) on each OS.
   desktop:
@@ -81,10 +88,10 @@ jobs:
         include:
           - os: macos-latest
             platform: macos
-            out: app/build/macos/Build/Products/Release/zaevis.app
+            out: build/macos/Build/Products/Release/zaevis.app macos/Runner/Release.entitlements
           - os: windows-latest
             platform: windows
-            out: app/build/windows/x64/runner/Release
+            out: build/windows/x64/runner/Release
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -101,14 +108,21 @@ jobs:
         shell: bash
         run: tool/setup_platforms.sh ${{ matrix.platform }}
       - run: flutter build ${{ matrix.platform }} --release
+      # Keep framework symlinks, executable bits and signing entitlements together.
+      - name: Archive native build
+        shell: bash
+        run: tar -cf native.tar ${{ matrix.out }}
       - uses: actions/upload-artifact@v4
         with:
           name: app-${{ matrix.platform }}
-          path: ${{ matrix.out }}
+          path: app/native.tar
+          if-no-files-found: error
 
   # Every main push rebuilds installers for the pubspec version and replaces that Release.
   release-needed:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: >-
+      (github.ref == 'refs/heads/main' && github.event_name != 'pull_request') ||
+      (github.ref == 'refs/heads/dev' && github.event_name == 'workflow_dispatch' && inputs.verify_installers)
     runs-on: ubuntu-latest
     outputs:
       needed: ${{ steps.check.outputs.needed }}
@@ -129,23 +143,26 @@ jobs:
           echo "version=$ver" >> "$GITHUB_OUTPUT"
           echo "build=$(date -u +%Y%m%d%H%M%S)" >> "$GITHUB_OUTPUT"
           echo "needed=true" >> "$GITHUB_OUTPUT"
-          echo "will publish v$ver"
+          echo "packaging v$ver"
 
   # Full installers (Node runtime + MinSync + server + app).
   # Waits for the tests: an installer is only built (and released) from a commit whose server and app tests pass.
   package:
-    needs: [release-needed, server, app]
+    needs: [release-needed, server, app, desktop]
     if: needs.release-needed.outputs.needed == 'true'
     env:
+      ZAEVIS_PREBUILT: "1"
       ZAEVIS_BUILD: ${{ needs.release-needed.outputs.build }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: macos-latest
+            platform: macos
             script: tool/package_macos.sh
             artifact: dist/*.dmg
           - os: windows-latest
+            platform: windows
             script: pwsh -NoProfile -ExecutionPolicy Bypass -File tool/package_windows.ps1
             artifact: dist/*.exe
     runs-on: ${{ matrix.os }}
@@ -154,33 +171,56 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - uses: subosito/flutter-action@v2
+      - uses: actions/download-artifact@v4
         with:
-          channel: stable
-          flutter-version: 3.47.9
-          cache: false  # 위와 같은 이유. MinSync 캐시만 유지
-      - uses: dtolnay/rust-toolchain@stable
-      - name: build tools (protobuf, cmake)
+          name: web
+          path: app/build/web
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-${{ matrix.platform }}
+          path: app
+      - name: Restore native build
         shell: bash
-        run: |
-          if [ "$RUNNER_OS" = "macOS" ]; then brew install protobuf cmake; else choco install -y protoc cmake innosetup --no-progress; fi
+        run: tar -xf app/native.tar -C app
       - uses: actions/cache@v4
         with:
           path: |
             build/package/cache/minsync
             build/package-win/cache/minsync
           key: minsync-${{ runner.os }}-0.5.0
+      - name: Check cached MinSync binary
+        id: minsync
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            test -x build/package/cache/minsync/bin/minsync || echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            test -f build/package-win/cache/minsync/bin/minsync.exe || echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.minsync.outputs.build == 'true'
+      - name: MinSync build dependencies
+        if: steps.minsync.outputs.build == 'true'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then brew install protobuf cmake; else choco install -y protoc cmake --no-progress; fi
+      - name: Ensure Inno Setup is available
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install -y innosetup --no-progress }
       - run: ${{ matrix.script }}
         shell: bash
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ runner.os }}
           path: ${{ matrix.artifact }}
+          if-no-files-found: error
           retention-days: 1
 
   release:
     needs: [release-needed, package]
-    if: needs.package.result == 'success' && needs.release-needed.outputs.needed == 'true'
+    if: github.ref == 'refs/heads/main' && needs.package.result == 'success' && needs.release-needed.outputs.needed == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
