@@ -352,3 +352,5 @@
 - P3-12 · [I01–I12 종료 대조](phase3-exit.md)와 유실 응답 복구 테스트를 추가했다. Linux Python 3.12·3.13 각각 외부 제품 실측 포함 locked Ruff·Pyright·pytest 297건, Chromium 별도 9건, wheel, Node 201건 성공. 동일 SHA CI 및 독립 검수 대기.
 
 - [P3-12 종료 검수 PASS](../handoff/reviews/P3-12-120bd29.md) · 구현 120bd29 양 CI 13개 성공, 재검증 각각 29건 성공. Phase 3 로컬 접근 범위 종료. 배포와 Phase 4는 미착수.
+
+- [Phase 3 연결 UX 검토](../handoff/reviews/P3-UX-ae4bcd5.md) · 권한 범위 보존, 변경 결과 안내, 구독 모드 전환 보완 권고.
