@@ -1,5 +1,7 @@
 import json
+import sqlite3
 from collections.abc import Callable
+from contextlib import closing
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -47,7 +49,7 @@ def approve(
                 "decision_status": "active",
             }
             if decision
-            else {"instruction": name, "applicability": "release", "priority": 1}
+            else {"instruction": name, "applicability": "release", "priority": 1.0}
         ),
     )
     repo = SQLiteKnowledgeRepository(client.api.path, r.registry)
@@ -126,3 +128,25 @@ def test_new_rule_between_reads(
 
     monkeypatch.setattr(SQLiteCommandExecutor, "read", change)
     assert read(client, client.runtime.scope) == DENIED
+
+
+def test_missing_rule_revision(client: Client) -> None:
+    allow(client)
+    scope = client.runtime.scope
+    key = approve(client, scope, "active")
+    approve(client, scope, "future", target=key, expired=True)
+    initial = read(client, scope)
+    assert isinstance(initial, access.Snapshot) and initial.rules[0].ref.revision == 1
+    with closing(sqlite3.connect(client.api.path)) as db, db:
+        triggers = db.execute(
+            "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND tbl_name='knowledge_revision'"
+        ).fetchall()
+        for name, _ in triggers:
+            db.execute(f"DROP TRIGGER {name}")
+        db.execute(
+            "DELETE FROM knowledge_revision WHERE asset_id=? AND revision=2",
+            (str(key),),
+        )
+        for _, ddl in triggers:
+            db.execute(ddl)
+    assert read(client, scope) == DENIED

@@ -187,6 +187,8 @@ def _revision_periods(
         JOIN knowledge_proposal AS p ON p.id = r.proposal_id
         WHERE r.asset_id = ? AND r.revision <= ? ORDER BY r.revision DESC
     """, (str(asset_id), current)).fetchall())
+    if len(rows) != current or any(row[0] != current - i for i, row in enumerate(rows)):
+        raise ValueError("incomplete revision history")
     return [(number, ValidityPeriod(_date(start), _date(end))) for number, start, end in rows]
 
 

@@ -96,13 +96,18 @@ def _rules(session: CommandSession, scope: Scope) -> tuple[Rule, ...]:
                     continue
                 require_access(item.epistemic_state != EpistemicState.DISPUTED)
                 verify_sources(session, owner, item.candidate.sources)
+                payload = json.loads(item.candidate.content.payload_json)
+                # JSON Schema integer accepts integral numbers such as 1.0.
+                priority = payload.get("priority")
+                if isinstance(priority, float) and priority.is_integer():
+                    payload["priority"] = int(priority)
                 rules.append(
                     Rule(
                         ref=Reference(asset_id=asset.id, revision=item.revision),
                         scope=owner,
                         sources=item.candidate.sources,
                         epistemic_state=item.epistemic_state,
-                        **json.loads(item.candidate.content.payload_json),
+                        **payload,
                     )
                 )
             if len(page) < PAGE_SIZE:
