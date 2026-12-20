@@ -112,3 +112,27 @@ stateDiagram-v2
 | C10 | 프로세스 재시작, 저장 선택 켜기·끄기, 로그아웃 | 허용된 참조만 남고 연결 해제 뒤 잔존 0건 |
 
 테스트는 가상 시계, 지연 가능한 전송, 호출 횟수를 세는 합성 검색기와 모델 대역을 사용한다. 실제 제품 검증은 별도 표에 남긴다. 참조 호출자의 성공을 외부 제품의 자동 동작으로 집계하지 않는다.
+
+## P4-07 로컬 호출 예시
+
+활성 서버의 소유자 전용 프로필을 사용한다. CLI에서 수동으로 조회할 때는 위 request_json의 문자열 내용을 파일로 준비해 `zaevis-agent --profile "$PROFILE" < request.json`으로 실행한다. 1.1 미지원 오류가 나면 서버와 CLI를 함께 업데이트한다.
+
+아래 코드는 한 이벤트 루프에서 실행한다. scope와 settings는 사용자가 확인한 값이다. 중요한 행동은 for_action의 반환과 별도로 권한과 규칙을 검토한다.
+
+```python
+from zaevis.interfaces.context_client import ContextClient, Phase
+
+async def start(settings, scope):
+    client = ContextClient()
+    client.select(settings, scope)
+    initial = await client.step()
+    if initial is None:
+        return
+    latest = await client.for_action("edit")
+    if client.phase == Phase.REVIEW:
+        # 현재 화면에서 사용자가 새 계획을 확인할 때만 client.confirm(shown)을 호출한다.
+        return
+    if latest is None:
+        return
+    return latest.state
+```
