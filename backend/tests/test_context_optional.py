@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -71,7 +72,7 @@ def test_optional(client: Client) -> None:
     assert calls == ["ignore"]
 
     def broken(*args: object) -> tuple[Reference, ...]:
-        raise OSError("internal")
+        raise sqlite3.OperationalError("missing index")
 
     result = read_context(*args, req, search=broken)
     assert (

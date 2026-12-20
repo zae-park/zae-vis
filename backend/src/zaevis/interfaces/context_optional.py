@@ -1,6 +1,7 @@
 """Optional sources. Search supplies references, never trusted payloads."""
 
 import json
+import sqlite3
 from collections.abc import Callable
 from dataclasses import replace
 from uuid import UUID
@@ -28,14 +29,18 @@ def search_local(
             for asset in page:
                 if asset.type_id not in KINDS:
                     continue
-                value = session.knowledge.get_current(
-                    asset.id, owner, session.access.now
-                )
-                if value is None:
+                try:
+                    value = session.knowledge.get_current(
+                        asset.id, owner, session.access.now
+                    )
+                    if value is None:
+                        continue
+                    text = json.dumps(
+                        json.loads(value.candidate.content.payload_json),
+                        ensure_ascii=False,
+                    )
+                except (ValueError, PermissionError):
                     continue
-                text = json.dumps(
-                    json.loads(value.candidate.content.payload_json), ensure_ascii=False
-                )
                 score = text.casefold().count(needle)
                 if score:
                     hits.append((-score, asset.id, value.revision))
@@ -132,7 +137,7 @@ def optional(
         return tuple(selected), False
     try:
         hits = search(session, owners, request.query)
-    except (OSError, RuntimeError, ValueError):
+    except (OSError, RuntimeError, ValueError, sqlite3.Error):
         return tuple(selected), True
     seen: set[UUID] = set()
     for ref in hits:
