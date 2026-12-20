@@ -55,7 +55,15 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
-      - run: flutter test
+      - name: Flutter tests
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter test --reporter expanded | tee "$RUNNER_TEMP/flutter-tests.log" || {
+            grep -E '(^[0-9]+:[0-9]+ .*\[E\]$|^Expected:|^  Actual:|^#0 +.*test.dart:[0-9]+|^The following .* was thrown)' "$RUNNER_TEMP/flutter-tests.log" |
+              head -40 | sed 's/^/::error::/' || true
+            exit 1
+          }
       - name: web build
         run: |
           tool/setup_platforms.sh web

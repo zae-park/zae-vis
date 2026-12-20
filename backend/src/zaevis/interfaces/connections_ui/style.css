@@ -24,3 +24,10 @@ select{display:block;font:inherit;color:inherit;background:white;border:1px soli
 .delete{margin-top:10px}.error{color:#902f25;margin:8px 0}
 article strong{color:#21665e;font-size:14px}
 @media(max-width:540px){main{padding:16px 4vw}article,form{padding:14px}h1{font-size:24px;margin-top:24px}.fields{gap:8px}}
+/* Keep the editor near the top after authentication. */
+main:has(#login[hidden]) h1{font-size:23px;margin:16px 0}
+#login[hidden]~#status{margin:4px 0 12px}
+main:has(#login[hidden]) h1+p{display:none}
+#session{gap:6px;font-size:14px}
+#desk>.heading+p{margin:4px 0 12px;font-size:14px}
+@media(min-width:880px){fieldset .fields label{flex-basis:120px}fieldset .fields label:nth-child(n+3){flex-basis:205px}}

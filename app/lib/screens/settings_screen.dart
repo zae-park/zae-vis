@@ -927,6 +927,7 @@ class _DigestSection extends StatefulWidget {
 }
 
 class _DigestSectionState extends State<_DigestSection> {
+  bool? _showOrder;
   late Future<DigestStatus> _future = widget.api.digest();
   late Future<List<ProposalSummary>> _proposals = _fetchProposals();
 
@@ -997,6 +998,7 @@ class _DigestSectionState extends State<_DigestSection> {
         _watch(s);
         if (_model.text.isEmpty && s.model.isNotEmpty) _model.text = s.model;
         final chosen = s.agents.where((a) => a.id == s.chosen).firstOrNull;
+        final showOrder = _showOrder ?? (chosen == null);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _Group(
             title: context.l10n.settingsAiConnection,
@@ -1015,35 +1017,36 @@ class _DigestSectionState extends State<_DigestSection> {
                     onChanged: s.running ? null : (v) => _update(subscriptionOnly: v),
                   ),
                   if (s.rail.isNotEmpty) AgentRail(stops: s.rail),
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
                     title: Text(context.l10n.settingsAgentOrder),
-                    subtitle: chosen == null ? null : Text(chosen.title),
-                    initiallyExpanded: chosen == null,
-                    children: [
-                      Text(context.l10n.settingsAgentOrderHint),
-                      if (s.subscriptionOnly) Text(context.l10n.settingsSubscriptionHint),
-                      _AgentOrder(
-                        agents: s.agents,
-                        skip: s.skip,
-                        chosen: s.chosen,
-                        enabled: !s.running,
-                        onReorder: (order) => _update(agent: 'auto', order: order, skip: s.skip),
-                        onSkip: (skip) => _update(agent: 'auto', order: [for (final a in s.agents) a.id], skip: skip),
-                      ),
-                      if (!s.skip.contains('openrouter') && (s.chosen == 'openrouter' || s.agents.any((a) => a.id == 'openrouter' && a.available))) ...[
-                        const SizedBox(height: 8),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 360),
-                          child: TextField(
-                            controller: _model,
-                            decoration: InputDecoration(labelText: context.l10n.settingsOpenRouterModel, hintText: 'anthropic/claude-sonnet-4.5'),
-                            onSubmitted: (v) => _update(model: v.trim()),
-                          ),
-                        ),
-                      ],
-                    ],
+                    subtitle: chosen == null || showOrder ? null : Text(chosen.title),
+                    trailing: Icon(showOrder ? Icons.expand_less : Icons.expand_more),
+                    onTap: () => setState(() => _showOrder = !showOrder),
                   ),
+                  if (showOrder) ...[
+                    Text(context.l10n.settingsAgentOrderHint),
+                    if (s.subscriptionOnly) Text(context.l10n.settingsSubscriptionHint),
+                    _AgentOrder(
+                      agents: s.agents,
+                      skip: s.skip,
+                      chosen: s.chosen,
+                      enabled: !s.running,
+                      onReorder: (order) => _update(agent: 'auto', order: order, skip: s.skip),
+                      onSkip: (skip) => _update(agent: 'auto', order: [for (final a in s.agents) a.id], skip: skip),
+                    ),
+                    if (!s.skip.contains('openrouter') && (s.chosen == 'openrouter' || s.agents.any((a) => a.id == 'openrouter' && a.available))) ...[
+                      const SizedBox(height: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 360),
+                        child: TextField(
+                          controller: _model,
+                          decoration: InputDecoration(labelText: context.l10n.settingsOpenRouterModel, hintText: 'anthropic/claude-sonnet-4.5'),
+                          onSubmitted: (v) => _update(model: v.trim()),
+                        ),
+                      ),
+                    ],
+                  ],
                 ]),
               ),
             ],

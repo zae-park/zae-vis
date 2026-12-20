@@ -1033,12 +1033,12 @@ void main() {
     await _settingsSection(tester, '정리');
     await tester.scrollUntilVisible(find.text('지금 정리하기'), 200, scrollable: _settingsScroll());
     expect(find.text('AI 연결'), findsOneWidget);
-    expect(find.text('사용'), findsNothing);
+    expect(find.descendant(of: find.byType(SettingsScreen), matching: find.text('사용')), findsNothing);
     await tester.ensureVisible(find.text('에이전트 순서'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('에이전트 순서'));
     await tester.pumpAndSettle();
-    expect(find.text('Claude Code'), findsNWidgets(2));
+    expect(find.text('Claude Code'), findsOneWidget);
     expect(find.text('Codex CLI'), findsOneWidget);
     expect(find.text('사용'), findsOneWidget);
     // an installed but signed-out CLI says what to do
