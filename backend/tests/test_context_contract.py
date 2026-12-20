@@ -194,9 +194,9 @@ def test_frozen_and_separated() -> None:
     assert ContextFailure(code="TEMPORARY_FAILURE").retryable
 
 
-def test_internal_only() -> None:
+def test_legacy_and_unknown_versions() -> None:
     assert "get_context" not in operation_names()
-    for version in ("1.0", "1.1"):
+    for version in ("1.0", "1.2"):
         with pytest.raises(
             ContractError,
             match="INVALID_REQUEST" if version == "1.0" else "UNSUPPORTED_VERSION",

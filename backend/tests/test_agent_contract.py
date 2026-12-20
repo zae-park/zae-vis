@@ -72,7 +72,7 @@ def test_contract_snapshot_and_examples() -> None:
     with pytest.raises(ContractError, match="UNSUPPORTED_VERSION"):
         negotiate(())
     with pytest.raises(ContractError, match="UNSUPPORTED_VERSION"):
-        parse_request(wire({"operation": "get_capabilities", "version": "1.1"}))
+        parse_request(wire({"operation": "get_capabilities", "version": "1.2"}))
 
 
 @pytest.mark.parametrize("kind", ["event_id", "artifact_version_id"])

@@ -16,8 +16,8 @@ VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_LINE = 512 * 1024
 TOOL: Message = {
     "name": "zaevis_request",
-    "description": "Submit one zae-vis v1.0 JSON request. Include version, workspace_id, operation and operation fields. Operations: "
-    + ", ".join(operation_names()),
+    "description": "Submit one zae-vis v1.0 or v1.1 JSON request. Use v1.1 get_context at task start, resume and before changes. Include version, workspace_id, operation and operation fields. Operations: "
+    + ", ".join(operation_names("1.1")),
     "inputSchema": {
         "type": "object",
         "properties": {"request_json": {"type": "string"}},
@@ -40,9 +40,24 @@ def _object(value: object) -> Message:
     return cast(Message, value)
 
 
-def _reply(uid: RequestId | None, *, result: Message | None = None, error: int | None = None) -> None:
-    fields = {"error": {"code": error, "message": "Request rejected"}} if error else {"result": result}
-    print(json.dumps({"jsonrpc": "2.0", "id": uid, **fields}), flush=True)
+def _reply(
+    uid: RequestId | None, *, result: Message | None = None, error: int | None = None
+) -> None:
+    fields = (
+        {"error": {"code": error, "message": "Request rejected"}}
+        if error
+        else {"result": result}
+    )
+    line = json.dumps({"jsonrpc": "2.0", "id": uid, **fields}, ensure_ascii=False)
+    if len(line.encode()) + 1 > MAX_LINE:
+        line = json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": uid,
+                "error": {"code": -32603, "message": "RESPONSE_TOO_LARGE"},
+            }
+        )
+    print(line, flush=True)
 
 
 class Server:
@@ -61,7 +76,12 @@ class Server:
                 _reply(
                     uid,
                     result={
-                        "content": [{"type": "text", "text": json.dumps(response)}],
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": json.dumps(response, ensure_ascii=False),
+                            }
+                        ],
                         "isError": "code" in response,
                     },
                 )
@@ -93,7 +113,11 @@ class Server:
                     except (TypeError, ValueError):
                         pass
                 return
-            if not isinstance(uid, (str, int)) or isinstance(uid, bool) or uid in self.pending:
+            if (
+                not isinstance(uid, (str, int))
+                or isinstance(uid, bool)
+                or uid in self.pending
+            ):
                 _reply(None, error=-32600)
                 return
             try:
@@ -108,7 +132,9 @@ class Server:
                     _reply(
                         uid,
                         result={
-                            "protocolVersion": version if version in VERSIONS else VERSIONS[0],
+                            "protocolVersion": version
+                            if version in VERSIONS
+                            else VERSIONS[0],
                             "capabilities": {"tools": {}},
                             "serverInfo": {"name": "zaevis", "version": "0.2.0"},
                         },

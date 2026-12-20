@@ -34,7 +34,9 @@ def read(
         task_id=scope.task_id,
         expected_task_revision=revision,
     )
-    return access.read_context(client.api, client.profile.id, client.key, request)
+    value = access.read_context(client.api, client.profile.id, client.key, request)
+    assert isinstance(value, (access.Snapshot, ContextFailure))
+    return value
 
 
 def test_scopes(client: Client) -> None:

@@ -1,0 +1,676 @@
+{
+  "$defs": {
+    "ArtifactSource": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_version_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Artifact Version Id",
+          "type": "string"
+        },
+        "observed_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Observed Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact_version_id",
+        "observed_hash"
+      ],
+      "title": "ArtifactSource",
+      "type": "object"
+    },
+    "EventSource": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "observed_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Observed Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "observed_hash"
+      ],
+      "title": "EventSource",
+      "type": "object"
+    },
+    "Fact": {
+      "additionalProperties": false,
+      "properties": {
+        "predicate": {
+          "maxLength": 4096,
+          "pattern": "\\S",
+          "title": "Predicate",
+          "type": "string"
+        },
+        "subject": {
+          "maxLength": 4096,
+          "pattern": "\\S",
+          "title": "Subject",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "maxLength": 4096,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "subject",
+        "predicate",
+        "value"
+      ],
+      "title": "Fact",
+      "type": "object"
+    },
+    "GetCapabilities": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "const": "get_capabilities",
+          "title": "Operation",
+          "type": "string"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "version": {
+          "const": "1.1",
+          "title": "Version",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "workspace_id",
+        "operation"
+      ],
+      "title": "GetCapabilities",
+      "type": "object"
+    },
+    "GetContext": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "task_id": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            },
+            "required": [
+              "task_id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "project_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "project_id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "checkpoint_id": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            },
+            "required": [
+              "checkpoint_id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "task_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "task_id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "expected_task_revision": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            },
+            "required": [
+              "expected_task_revision"
+            ]
+          },
+          "then": {
+            "properties": {
+              "task_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "task_id"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "budget_bytes": {
+          "default": 8192,
+          "maximum": 65536,
+          "minimum": 1,
+          "title": "Budget Bytes",
+          "type": "integer"
+        },
+        "checkpoint_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checkpoint Id"
+        },
+        "expected_task_revision": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Task Revision"
+        },
+        "operation": {
+          "const": "get_context",
+          "title": "Operation",
+          "type": "string"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query",
+          "x-max-utf8-bytes": 1024
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Id"
+        },
+        "version": {
+          "const": "1.1",
+          "title": "Version",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "workspace_id",
+        "operation"
+      ],
+      "title": "GetContext",
+      "type": "object"
+    },
+    "GetKnowledge": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "operation": {
+          "const": "get_knowledge",
+          "title": "Operation",
+          "type": "string"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Revision"
+        },
+        "version": {
+          "const": "1.1",
+          "title": "Version",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "workspace_id",
+        "operation",
+        "asset_id"
+      ],
+      "title": "GetKnowledge",
+      "type": "object"
+    },
+    "GetReceipt": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "const": "get_receipt",
+          "title": "Operation",
+          "type": "string"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "request_key": {
+          "pattern": "^[A-Za-z0-9._~-]{1,128}$",
+          "title": "Request Key",
+          "type": "string"
+        },
+        "version": {
+          "const": "1.1",
+          "title": "Version",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "workspace_id",
+        "operation",
+        "request_key"
+      ],
+      "title": "GetReceipt",
+      "type": "object"
+    },
+    "GetTask": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "const": "get_task",
+          "title": "Operation",
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Revision"
+        },
+        "task_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Task Id",
+          "type": "string"
+        },
+        "version": {
+          "const": "1.1",
+          "title": "Version",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "workspace_id",
+        "operation",
+        "project_id",
+        "task_id"
+      ],
+      "title": "GetTask",
+      "type": "object"
+    },
+    "ListKnowledge": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "After"
+        },
+        "limit": {
+          "default": 25,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "operation": {
+          "const": "list_knowledge",
+          "title": "Operation",
+          "type": "string"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "version": {
+          "const": "1.1",
+          "title": "Version",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "workspace_id",
+        "operation"
+      ],
+      "title": "ListKnowledge",
+      "type": "object"
+    },
+    "ProposeKnowledge": {
+      "additionalProperties": false,
+      "properties": {
+        "fact": {
+          "$ref": "#/$defs/Fact"
+        },
+        "operation": {
+          "const": "propose_knowledge",
+          "title": "Operation",
+          "type": "string"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "proposal_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Proposal Id",
+          "type": "string"
+        },
+        "request_key": {
+          "pattern": "^[A-Za-z0-9._~-]{1,128}$",
+          "title": "Request Key",
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EventSource"
+            },
+            {
+              "$ref": "#/$defs/ArtifactSource"
+            }
+          ],
+          "title": "Source"
+        },
+        "version": {
+          "const": "1.1",
+          "title": "Version",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "workspace_id",
+        "operation",
+        "request_key",
+        "proposal_id",
+        "fact",
+        "source"
+      ],
+      "title": "ProposeKnowledge",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "discriminator": {
+    "mapping": {
+      "get_capabilities": "#/$defs/GetCapabilities",
+      "get_context": "#/$defs/GetContext",
+      "get_knowledge": "#/$defs/GetKnowledge",
+      "get_receipt": "#/$defs/GetReceipt",
+      "get_task": "#/$defs/GetTask",
+      "list_knowledge": "#/$defs/ListKnowledge",
+      "propose_knowledge": "#/$defs/ProposeKnowledge"
+    },
+    "propertyName": "operation"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/GetCapabilities"
+    },
+    {
+      "$ref": "#/$defs/ListKnowledge"
+    },
+    {
+      "$ref": "#/$defs/GetKnowledge"
+    },
+    {
+      "$ref": "#/$defs/GetTask"
+    },
+    {
+      "$ref": "#/$defs/GetReceipt"
+    },
+    {
+      "$ref": "#/$defs/ProposeKnowledge"
+    },
+    {
+      "$ref": "#/$defs/GetContext"
+    }
+  ]
+}

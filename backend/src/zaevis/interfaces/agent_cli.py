@@ -44,8 +44,10 @@ class Settings(BaseModel):
 
 
 def send(settings: Settings, data: bytes) -> Response:
+    version="1.0"
     try:
         request = parse_request(data)
+        version=request.version
         key = ClientSecrets(settings.secrets).read(settings.profile_id, settings.generation)
         with closing(HTTPConnection("127.0.0.1", settings.port, timeout=settings.timeout)) as conn:
             conn.request(
@@ -60,19 +62,19 @@ def send(settings: Settings, data: bytes) -> Response:
             )
             response = conn.getresponse()
             if response.getheader("Content-Type") != "application/json" or 300 <= response.status < 400:
-                return failure("INVALID_RESPONSE")
+                return failure("INVALID_RESPONSE",version)
             raw = response.read(1048577)
             if len(raw) > 1048576 or key.value.encode() in raw:
-                return failure("INVALID_RESPONSE")
+                return failure("INVALID_RESPONSE",version)
             obj: object = json.loads(raw)
             if not isinstance(obj, dict):
-                return failure("INVALID_RESPONSE")
+                return failure("INVALID_RESPONSE",version)
             payload = cast(Response, obj)
             if key.value in json.dumps(payload, allow_nan=False):
-                return failure("INVALID_RESPONSE")
+                return failure("INVALID_RESPONSE",version)
             if (
                 response.status == 200
-                and payload.get("version") == "1.0"
+                and payload.get("version") == request.version
                 and payload.get("operation") == request.operation
                 and isinstance(payload.get("result"), dict)
                 and set(payload) == {"version", "result", "operation"}
@@ -92,18 +94,19 @@ def send(settings: Settings, data: bytes) -> Response:
                     "INTERNAL_ERROR",
                     "TEMPORARY_FAILURE",
                     "RESPONSE_TOO_LARGE",
+                    "CONTEXT_BUDGET_EXCEEDED",
                 )
             ):
-                return failure(code)
+                return failure(code,request.version)
     except ContractError as exc:
-        return failure(exc.code)
+        return failure(exc.code,exc.version)
     except IdentityDenied:
-        return failure("UNAUTHENTICATED")
+        return failure("UNAUTHENTICATED",version)
     except (OSError, HTTPException):
-        return failure("TEMPORARY_FAILURE")
+        return failure("TEMPORARY_FAILURE",version)
     except (ValueError, RecursionError):
         pass
-    return failure("INVALID_RESPONSE")
+    return failure("INVALID_RESPONSE",version)
 
 
 def main() -> int:

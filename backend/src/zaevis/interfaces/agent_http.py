@@ -14,6 +14,7 @@ from zaevis.interfaces.agent_secrets import Secret
 
 MAX_RESPONSE = 1024 * 1024
 STATUS = {
+    "CONTEXT_BUDGET_EXCEEDED": 413,
     "INVALID_REQUEST": 400,
     "UNSUPPORTED_VERSION": 400,
     "UNAUTHENTICATED": 401,
@@ -56,5 +57,5 @@ def install(app: FastAPI, api: AgentAccess) -> None:
         payload = await run_in_threadpool(respond, api, uid, Secret(token), bytes(body))
         response = JSONResponse(payload, STATUS.get(str(payload.get("code")), 200))
         if len(response.body) > MAX_RESPONSE:
-            return JSONResponse(failure("RESPONSE_TOO_LARGE"), 413)
+            return JSONResponse(failure("RESPONSE_TOO_LARGE",str(payload["version"])), 413)
         return response

@@ -210,7 +210,8 @@ def read_context(
     request: ContextRequest,
     *,
     search: Search = search_local,
-) -> Snapshot | ContextFailure:
+    package: bool = False,
+) -> Snapshot | ContextFailure | ContextPackage:
     try:
         request = ContextRequest.model_validate(request)
         scope = request.scope
@@ -235,6 +236,9 @@ def read_context(
             return replace(snapshot, ranked=ranked, search_failed=failed)
 
         first = reader.read(actor, scope, load)
+        result = first.package(now, request.budget_bytes) if package else first
+        if isinstance(result, ContextPackage):
+            result.model_dump_json()
 
         # Never hold the identity transaction while opening a domain snapshot.
         def recheck(session: CommandSession) -> Snapshot:
@@ -247,6 +251,6 @@ def read_context(
         require_access(reader.read(actor, scope, recheck) == first)
         with api.identities.access(proof) as current:
             require_access(active_grants(current, api.clock()) == initial)
-            return first
+            return result
     except (ValueError, PermissionError, IdentityDenied):
         return ContextFailure(code="UNAVAILABLE")
