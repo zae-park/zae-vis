@@ -29,28 +29,28 @@ from zaevis.ports.command import CommandSession
 from zaevis.ports.extraction import ExtractionSourceError
 
 
-def _require(ok: bool) -> None:
+def require_access(ok: bool) -> None:
     if not ok:
         raise PermissionError("unavailable")
 
 
-def _sources(session: CommandSession, scope: Scope, roots: tuple[SourceRef | SourceTarget, ...]) -> None:
+def verify_sources(session: CommandSession, scope: Scope, roots: tuple[SourceRef | SourceTarget, ...]) -> None:
     access = session.access
     remaining = 256
 
     def visit(source: SourceRef | SourceTarget, consumer: Scope, path: frozenset[UUID]) -> None:
         nonlocal remaining
         remaining -= 1
-        _require(remaining >= 0 and len(path) < 32)
+        require_access(remaining >= 0 and len(path) < 32)
         owner = session.evidence.validate_source(source, consumer)
         authorize(access.principal, access.grants, Action.READ, owner, access.now)
         target = SourceTarget.from_ref(source) if isinstance(source, SourceRef) else source
-        _require(session.evidence.current_status(target, consumer) == SourceStatus.ACTIVE)
+        require_access(session.evidence.current_status(target, consumer) == SourceStatus.ACTIVE)
         _, digest, parents = source_storage(session, consumer, target, provenance_limit=remaining)
         if isinstance(source, SourceRef) and source.locator == "whole":
-            _require(source.observed_hash == digest)
+            require_access(source.observed_hash == digest)
         if source.artifact_version_id is not None:
-            _require(source.artifact_version_id not in path)
+            require_access(source.artifact_version_id not in path)
             for parent in parents:
                 visit(parent, owner, path | {source.artifact_version_id})
 
@@ -79,12 +79,12 @@ def _read(session: CommandSession, request: Request, scope: Scope) -> object:
             else session.knowledge.get_current(request.asset_id, scope, session.access.now)
         )
         if item is not None:
-            _sources(session, scope, item.candidate.sources)
+            verify_sources(session, scope, item.candidate.sources)
             return item
     if isinstance(request, GetTask):
         task = session.work.get_task(scope, request.revision)
         if task is not None:
-            _sources(
+            verify_sources(
                 session,
                 scope,
                 tuple(SourceTarget(artifact_version_id=v) for c in task.details.criteria for v in c.evidence),
@@ -93,7 +93,7 @@ def _read(session: CommandSession, request: Request, scope: Scope) -> object:
     raise PermissionError("unavailable")
 
 
-def _active(grants: tuple[Grant, ...], now: datetime) -> tuple[Grant, ...]:
+def active_grants(grants: tuple[Grant, ...], now: datetime) -> tuple[Grant, ...]:
     return tuple(g for g in grants if g.expires_at is None or now < g.expires_at)
 
 
@@ -122,15 +122,15 @@ class AgentAccess:
             with ExitStack() as locks:
 
                 def load(_: sqlite3.Connection, principal: Actor) -> tuple[Grant, ...]:
-                    _require(principal == actor)
+                    require_access(principal == actor)
                     return locks.enter_context(self.identities.access(proof))
 
                 source = req.source.reference()
 
                 def validate(session: CommandSession, envelope: CommandEnvelope) -> None:
-                    _require(envelope.operation == Operation.KNOWLEDGE_SUBMIT and envelope.scope == scope)
+                    require_access(envelope.operation == Operation.KNOWLEDGE_SUBMIT and envelope.scope == scope)
                     authorize(actor, session.access.grants, Action.READ, scope, session.access.now)
-                    _sources(session, scope, (source,))
+                    verify_sources(session, scope, (source,))
 
                 writer = SQLiteCommandExecutor(
                     self.path, self.registry, load, clock=self.clock, before_mutation=validate
@@ -138,7 +138,7 @@ class AgentAccess:
                 return CommandService(writer).submit_knowledge(actor, req.request_key, req.proposal())
 
         with self.identities.access(proof) as grants:
-            initial = _active(grants, self.clock())
+            initial = active_grants(grants, self.clock())
         reader = SQLiteCommandExecutor(
             self.path,
             self.registry,
@@ -150,5 +150,5 @@ class AgentAccess:
         else:
             result = reader.read(actor, scope, lambda session: _read(session, req, scope))
         with self.identities.access(proof) as current:
-            _require(_active(current, self.clock()) == initial)
+            require_access(active_grants(current, self.clock()) == initial)
             return result

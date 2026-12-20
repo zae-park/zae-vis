@@ -378,3 +378,5 @@
 - [P4-01 검수 PASS](../handoff/reviews/P4-01-a189c03.md). [P3-UX 누락 검수 FAIL](../handoff/reviews/P3-UX-a4bde6c.md) 후 권한 교체의 기존 목록 확인과 중복 입력 차단을 추가했다. Chromium 두 창 회귀 성공. 전체 CI 및 재검수 대기.
 
 - [P3 UX 재검수 PASS](../handoff/reviews/P3-UX-8d58de7.md) · 319건 및 양 CI 성공. P4-02 범위 해석 착수.
+
+- P4-02 · 인증된 조상 READ, 정본 범위 및 판 검사와 반환 전 재조회 구현. SQLite 범위·회수·순환 3건 성공. 전체 CI 및 검수 대기.
