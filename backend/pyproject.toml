@@ -4,9 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "zaevis-core"
-version = "0.2.0"
+version = "0.3.0"
 requires-python = ">=3.12,<3.14"
 dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1", "pydantic>=2.10,<3", "jsonschema>=4.23,<5", "sqlalchemy>=2.0,<3", "alembic>=1.14,<2"]
+
+[project.scripts]
+zaevis-agent = "zaevis.interfaces.agent_cli:main"
+zaevis-mcp = "zaevis.interfaces.agent_mcp:main"
 
 [dependency-groups]
 dev = [

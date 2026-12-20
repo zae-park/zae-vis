@@ -50,3 +50,7 @@ Phase 1에 최소 type registry/schema version/migration ledger와 Architecture 
 [Phase 1 종료 검증](phase1-exit.md)에 판정, 불변식 매트릭스 및 Phase 2 의존성 순서를 기록한다. 출처 철회 가시성과 현재 근거 판정을 먼저 다루고 승인 경계를 확정한 뒤 추출 기능을 연결한다. Phase 2는 P2-01부터 시작했으며 단계별 진행 결과는 progress.md에 기록한다.
 
 Phase 2 착수 순서와 수용 기준은 [Phase 2 실행 백로그](phase2-backlog.md)에 기록한다.
+
+## Phase 3 공통 에이전트 접근
+
+[확정 기획서와 12개 작업 단위](phase3-design.md) 및 [공통 요청 계약](adr/0019-agent-contract.md)을 따른다. 실제 클라이언트 지원 여부는 버전별 실행 근거로 판단한다.

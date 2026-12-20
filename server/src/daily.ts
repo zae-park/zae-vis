@@ -8,7 +8,7 @@ import { loadConfig, loadState, saveState } from "./config.ts";
 import { AutoRAGMcp } from "./autorag.ts";
 import { indexRoots, syncSearchPaths } from "./indexpaths.ts";
 import { kiwiEnv } from "./kiwi.ts";
-import { DIGEST_DUE_HOURS, DigestRunner, detectAgents, digestDays, digestDue, lastDigestOk, pickAgent, weeklyDue } from "./digest.ts";
+import { DIGEST_DUE_HOURS, DigestRunner, configuredAgents, digestDays, digestDue, lastDigestOk, pickAgent, weeklyDue } from "./digest.ts";
 import { EmbeddingDaemon } from "./embedding.ts";
 import { notify } from "./notify.ts";
 import { waitingDays } from "./knowledge.ts";
@@ -110,7 +110,7 @@ async function main(): Promise<void> {
   const runDaily = !only.length && cfg.digest.daily && dailyDue;
   const runWeekly = !only.length && weeklyDue(cfg.digest, cfg.worklogDir);
   if (runDaily || runWeekly) {
-    const agents = await detectAgents();
+    const agents = await configuredAgents(cfg.digest);
     const chosen = pickAgent(cfg.digest, agents);
     if (!chosen) console.log(`[${ts()}] 정리 건너뜀: 쓸 수 있는 에이전트가 없습니다 (Claude Code·Codex·Gemini CLI 또는 OpenRouter 키).`);
     else {
@@ -143,7 +143,7 @@ async function main(): Promise<void> {
   if (!only.length) {
     const due = dueReports(cfg.reports, cfg.worklogDir, loadState().reports);
     if (due.length) {
-      const agents = await detectAgents();
+      const agents = await configuredAgents(cfg.digest);
       const chosen = pickAgent(cfg.digest, agents);
       if (!chosen) console.log(`[${ts()}] 리포트 건너뜀 (${due.map((d) => `${KIND_LABEL[d.kind]} ${d.period}`).join(", ")}): 쓸 수 있는 에이전트가 없습니다.`);
       else {

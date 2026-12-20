@@ -278,3 +278,87 @@
 
 - 사용자 승인에 따라 [합성·로컬 범위에서 종료](phase2-exit.md)했다. [Phase 3 설계 초안](phase3-design.md)을 기록했다.
 - 데스크톱 설치 파일과 별도로 Python wheel을 릴리스에 포함한다. 0.2.0 locked 동기화, wheel 빌드 및 브라우저 자산 검사를 통과했다. 배포 검증은 main의 CI와 릴리스 자산을 기준으로 한다.
+
+### Phase 3 기획 확정 및 P3-01 구현 · 독립 검수 대기
+
+- [12개 단위 기획서](phase3-design.md)와 [공통 요청](adr/0019-agent-contract.md), [신원](adr/0020-agent-identity.md), [권한](adr/0021-agent-grants.md) 결정을 기록했다. 인증·권한 구현은 P3-02와 P3-03에 남아 있다.
+- v1.0 요청 여섯 종류, 엄격한 파서와 버전 선택, [JSON Schema](../../backend/tests/fixtures/agent-v1.0.schema.json) 및 기존 제안 변환을 추가했다. 실행 경로와 기존 HTTP·DB는 변경하지 않았다.
+- 신규 31건 포함 Python 3.12·3.13 각각 locked Ruff·Pyright와 pytest 235건 통과. 서버 199건, 별도 Chromium 8건 및 wheel 검사도 통과했다. 원격 CI는 구현 SHA별 인계에서 기록한다. 지원 제품과 실제 연동은 아직 검증하지 않았다.
+
+### P3-01 독립 검수 FAIL
+
+- [06b89b6 검수](../handoff/reviews/P3-01-06b89b6.md)에서 기존 235건과 두 CI 성공을 확인했다. 별도 18건 중 8건이 Python 3.12와 3.13에서 동일하게 실패했다. 숫자 손실, JSON 왕복 후 제안 해시 충돌과 UUID 형식 차이를 보완한 뒤 재검수한다.
+
+- P3-01 보완 · 첫 파싱에서 숫자 손실을 거부하고 정수형 사실을 정규화했다. UUID 문법과 협상 입력을 제한했다. Linux Python 3.12·3.13 각각 locked Ruff·Pyright 및 262건, Chromium 별도 8건, wheel과 Node 199건 통과. 구현 SHA의 CI 및 재검수 대기.
+
+- [P3-01 재검수 PASS](../handoff/reviews/P3-01-0c170b8.md). 별도 31건과 두 CI 성공. [P3-02 설계](adr/0020-agent-identity.md) 및 [구현 지시](../handoff/CURRENT.md)를 등록했다. 신원 서비스는 구현 대기다.
+
+- P3-02 · [로컬 신원 서비스](adr/0020-agent-identity.md)와 합성 검증 10건을 추가했다. Linux Python 3.12·3.13 각각 locked Ruff·Pyright·pytest 272건, Chromium 별도 8건, wheel, Node 199건 통과. POSIX만 발급하며 Windows는 ACL 확인 전 거부한다. 제품 연결은 미구현이다. 동일 SHA CI와 독립 검수 대기.
+
+- [P3-02 구현 8d0d436 인계](../handoff/results/P3-02-8d0d436.md) · 동일 SHA 두 CI 13개 성공. 독립 검수 대기.
+
+- [P3-02 독립 검수 FAIL](../handoff/reviews/P3-02-8d0d436.md) · 기존 신원 테스트 10건과 CI 성공. 별도 8건 중 3건에서 인증 이후 호출자 오류가 신원 거부로 바뀌었다. 오류 처리 범위 보완 및 재검수 대기.
+
+- P3-02 R1 · 읽기 전용 등록부 잠금 해제 후 호출자 오류를 보존한다. Python 3.12·3.13 각각 locked Ruff·Pyright·pytest 277건 성공. 동일 SHA CI와 재검수 대기.
+
+- [P3-02 재검수 PASS](../handoff/reviews/P3-02-3763b63.md). [P3-03 권한 설계](adr/0021-agent-grants.md) 확정.
+
+- P3-03 · 서버 관리형 READ·PROPOSE, 쓰기 잠금 이후 인증과 계보 검사, 읽기 완료 시 권한 재확인을 구현했다. Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 282건 통과. 공개 전송은 미연결이다. CI와 독립 검수 대기.
+
+- [P3-03 검수 PASS](../handoff/reviews/P3-03-0b678ff.md). P3-04 설계를 인계 지시서에 등록했다.
+
+- P3-04 · [공개 결과 및 오류](adr/0022-agent-results.md)를 구현했다. Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 284건 성공. 전송 미연결. 동일 SHA CI와 독립 검수 대기.
+
+- [P3-04 검수 PASS](../handoff/reviews/P3-04-4ea192f.md). P3-05 설계를 인계 지시서에 등록했다.
+
+- P3-05 · 명시적 로컬 HTTP 경로 및 Uvicorn 통합 검증. Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 286건 통과. 클라이언트는 아직 미연결이며 CI와 검수 대기.
+
+- [P3-05 검수 PASS](../handoff/reviews/P3-05-b19fd82.md). P3-06 설계를 인계 지시서에 등록했다.
+
+- P3-06 · 프로필 기반 CLI와 실제 subprocess 테스트 구현. Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 288건 및 wheel 검증 성공. Windows 발급 제한 유지. CI와 검수 대기.
+
+- [P3-06 검수 PASS](../handoff/reviews/P3-06-f40b81b.md). P3-07 설계를 인계 지시서에 등록했다.
+
+- P3-07 · MCP stdio 어댑터와 취소·종료 테스트. Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 290건 및 wheel 통과. 제품별 검증과 CI·검수 대기.
+
+- [P3-07 검수 PASS](../handoff/reviews/P3-07-682552a.md). P3-08 설계를 인계 지시서에 등록했다.
+
+- P3-08 · 지원 연산·경로·제품별 근거·현재 권한을 분리했다. Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 291건 성공. 제품 목록은 실측 전까지 비워 둔다. CI 및 검수 대기.
+
+- [P3-08 검수 PASS](../handoff/reviews/P3-08-298c9a4.md). P3-08A 설계를 인계 지시서에 등록했다.
+
+- P3-08A · 데스크톱에 구독 계정 CLI 전용 선택을 추가했다. Linux Node 201건, Python 3.12·3.13 각각 locked Ruff·Pyright·pytest 291건 통과. Flutter는 CI 검증 대기다. 로그인 확인은 결제 자격 보증이 아니다.
+
+- P3-08A 4afc065 CI · Flutter 99건 통과, 1건 실패. 상세 로그 접근 제한으로 원인 미확정. 설정 위젯 검사에 스크롤과 구독 모드 저장 요청 검증을 추가했다.
+
+- [P3-08A 검수 PASS](../handoff/reviews/P3-08A-977307a.md). P3-09 설계를 인계 지시서에 등록했다.
+
+- P3-09 · 패키지 내보내기에서 중첩 원본 READ와 보호 상태를 검사한다. USER 승인 반입과 AGENT 제안을 독립 검증했다. Linux Python 3.12·3.13 각각 locked Ruff·Pyright·pytest 293건 통과. CI와 독립 검수 대기.
+
+- [P3-09 검수 PASS](../handoff/reviews/P3-09-febe0ad.md). P3-10 설계를 인계 지시서에 등록했다.
+
+- P3-10 · 관리 USER 전용 연결 관리와 범위 변경 시 출력 폐기 구현. Linux Python 3.12·3.13 각각 locked Ruff·Pyright·Chromium 포함 295건 및 wheel 검사 성공. CI 및 독립 검수 대기.
+
+- [P3-10 검수 PASS](../handoff/reviews/P3-10-3229ee1.md). P3-11 설계를 인계 지시서에 등록했다.
+
+- P3-11 · [실제 두 MCP 제품](capabilities.md)으로 Linux 3.12·3.13 각각 locked Ruff·Pyright·pytest 296건 성공. Codex·Claude 구독은 별도 범위다. CI와 독립 검수 대기.
+
+- [P3-11 검수 PASS](../handoff/reviews/P3-11-7109e92.md). P3-11A 설계를 인계 지시서에 등록했다.
+
+- P3-11A · [양방향 계정 연결 안내](capabilities.md)와 앱별 설정 복사를 추가했다. Linux Python 3.12·3.13 각각 두 외부 MCP 제품과 Chromium 포함 locked Ruff·Pyright·pytest 296건 및 wheel 성공. 실제 구독 과금 미검증. CI와 독립 검수 대기.
+
+- [P3-11A 검수 PASS](../handoff/reviews/P3-11A-70166c3.md). P3-12 설계를 인계 지시서에 등록했다.
+
+- P3-12 · [I01–I12 종료 대조](phase3-exit.md)와 유실 응답 복구 테스트를 추가했다. Linux Python 3.12·3.13 각각 외부 제품 실측 포함 locked Ruff·Pyright·pytest 297건, Chromium 별도 9건, wheel, Node 201건 성공. 동일 SHA CI 및 독립 검수 대기.
+
+- [P3-12 종료 검수 PASS](../handoff/reviews/P3-12-120bd29.md) · 구현 120bd29 양 CI 13개 성공, 재검증 각각 29건 성공. Phase 3 로컬 접근 범위 종료. 배포와 Phase 4는 미착수.
+
+- [Phase 3 연결 UX 검토](../handoff/reviews/P3-UX-ae4bcd5.md) · 권한 범위 보존, 변경 결과 안내, 구독 모드 전환 보완 권고.
+
+- P3-UX-01–04 · [검토](../handoff/reviews/P3-UX-ae4bcd5.md) 후 권한 행 편집과 변경 검토, 앱별 설정 안내, 구독 전용 순서 보존과 복구 안내를 구현했다. 로컬 Ruff·Pyright 성공, pytest 289건 성공 및 8건 생략, 별도 Chromium 9건과 Node 203건 성공. Flutter SDK 다운로드가 차단되어 위젯 검증은 CI 대기. 독립 검수 전.
+
+- P3-UX-04 재검증 · 723d068 전체 로컬 pytest 297건 성공. GitHub Flutter 위젯 98건 통과, 2건 실패. 순서 펼침 상태를 명시적으로 유지하고 접힌 상태와 펼친 상태에서 선택 대상이 중복되지 않도록 변경. CI 실패 위치를 주석으로 남기고 다시 검증한다.
+
+- [P3-UX 개발 결과](../handoff/results/P3-UX-a4bde6c.md) · a4bde6c에서 로컬 전체 pytest 297건, 양 CI 13개 성공. Flutter 분석·테스트 및 웹·Windows·macOS 빌드 성공. 독립 검수 대기.
+
+- v0.3.0 배포 준비 · Phase 3 로컬 접근 및 연결 UX를 포함한다. 앱과 wheel 버전을 맞추고 uv lock 검사, wheel 빌드 및 자산 검증을 통과했다. main 통합 PR과 릴리스 CI 확인 대기.

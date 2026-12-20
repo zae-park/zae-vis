@@ -16,6 +16,9 @@ from zaevis.infrastructure.managed_files import DATABASE_FILE
 from zaevis.infrastructure.manual_package import ManualPackageService
 from zaevis.infrastructure.schema import JsonSchemaValidator
 from zaevis.infrastructure.settings import initialize_runtime, upgrade_runtime
+from zaevis.interfaces.agent_access import AgentAccess
+from zaevis.interfaces.agent_identity import AgentIdentities
+from zaevis.interfaces.agent_secrets import ClientSecrets
 from zaevis.interfaces.architecture_demo import make_demo
 from zaevis.interfaces.http import create_app
 from zaevis.interfaces.http_models import ReceiptResponse
@@ -57,10 +60,13 @@ def _package(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("initialize", "adopt-v7", "upgrade", "serve", "architecture-demo", "package-export",
+    parser.add_argument("mode", choices=("agent-init", "initialize", "adopt-v7", "upgrade", "serve", "architecture-demo", "package-export",
                                          "package-inspect", "package-dry-run", "package-apply"))
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--identity-file", type=Path)
+    parser.add_argument("--agent-manager", type=UUID)
+    parser.add_argument("--agent-registry", type=Path)
+    parser.add_argument("--agent-secrets", type=Path)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--workspace", type=UUID)
     parser.add_argument("--project", type=UUID)
@@ -87,8 +93,24 @@ def main() -> None:
     identities = LocalIdentities(identity_file)
     registry = Registry(JsonSchemaValidator(), BUILTIN_TYPES)
     executor = SQLiteCommandExecutor(path, registry, identities.grants)
-    if mode == "serve":
-        uvicorn.run(create_app(executor, identities, registry), host="127.0.0.1",
+    if mode in {"serve", "agent-init"}:
+        server = cast(Path | None, options.agent_registry)
+        secrets = cast(Path | None, options.agent_secrets)
+        access = None
+        if server is not None and secrets is not None:
+            managers: dict[UUID, UUID] = {}
+            if options.agent_manager:
+                if not options.workspace:
+                    parser.error("--agent-manager requires --workspace")
+                managers[options.workspace] = options.agent_manager
+            directory = AgentIdentities(server, ClientSecrets(secrets), identities, managers)
+            if mode == "agent-init":
+                directory.initialize()
+                return
+            access = AgentAccess(path, registry, directory)
+        elif server is not None or secrets is not None or mode == "agent-init" or options.agent_manager:
+            parser.error("--agent-registry and --agent-secrets must be supplied together")
+        uvicorn.run(create_app(executor, identities, registry, agent_access=access), host="127.0.0.1",
                     port=cast(int, options.port), access_log=False, proxy_headers=False)
     else:
         _package(parser, options, identities, executor)

@@ -1253,6 +1253,12 @@
       }
     }
   },
+  "settingsAiConnection": "AI 연결",
+  "settingsAiPurpose": "질문·정리·리포트에 사용할 AI를 선택합니다. 외부 앱의 자료 접근 권한은 로컬 연결 관리 화면에서 설정하세요.",
+  "settingsAccountMissing": "Codex CLI 또는 Claude Code를 설치하고 계정으로 로그인한 뒤 에이전트 순서에서 사용을 켜세요.",
+  "settingsModeHint": "끄면 일반 모드의 순서가 복원되며 OpenRouter API 요금이 발생할 수 있습니다.",
+  "settingsSubscriptionOnly": "구독 계정으로 로그인한 CLI만 사용",
+  "settingsSubscriptionHint": "Codex CLI에서 ChatGPT 계정으로 로그인하거나 Claude Code에서 Claude 계정으로 로그인하세요. 기기에 앱만 설치하면 연결되지 않습니다. 질문·정리·리포트에서 OpenRouter로 전환하지 않습니다. 검색 재정렬은 별도 설정이며 사용 한도와 추가 요금은 각 서비스에서 확인하세요.",
   "settingsAgentOrder": "에이전트 순서",
   "settingsAgentOrderHint": "inbox의 전사본·세션 노트와 매일 수집한 원본을 읽어 로그 줄·프로젝트 상태·월간 정리를 씁니다. 블록을 왼쪽부터 시도하고, 할당량으로 막히면 다음 블록으로 넘깁니다. 끌어다 놓아 순서를 바꿉니다.",
   "settingsOpenRouterModel": "OpenRouter 모델",
@@ -1717,7 +1723,7 @@
       }
     }
   },
-  "reportsNoAgent": "쓸 수 있는 에이전트가 없습니다. Claude Code·Codex·Gemini CLI 중 하나를 설치하거나 설정에서 OpenRouter 키를 저장하세요.",
+  "reportsNoAgent": "쓸 수 있는 에이전트가 없습니다. 설정의 정리 → AI 연결에서 로그인 상태와 사용 순서를 확인하세요.",
   "reportsRunning": "{kind} 리포트 {period} 만드는 중… {agent} 수십 초에서 몇 분 걸립니다.",
   "@reportsRunning": {
     "placeholders": {

@@ -872,12 +872,23 @@ void main() {
     expect(find.textContaining('검토 없이 바로 들어갑니다'), findsOneWidget);
     expect(find.text('프로젝트 갱신은 검토 후 적용'), findsOneWidget);
     // the weekly button first: the toast after it would cover the bottom of the dialog
-    await tester.tap(find.widgetWithText(TextButton, '주간 정리'));
+    final weekly = find.widgetWithText(TextButton, '주간 정리');
+    await tester.ensureVisible(weekly);
+    await tester.pumpAndSettle();
+    await tester.tap(weekly);
     await tester.pumpAndSettle();
     expect(jsonDecode(posted.lastWhere((r) => r.url.path == '/api/digest/run').body), {'scope': 'weekly'});
+    await tester.ensureVisible(daily);
+    await tester.pumpAndSettle();
     await tester.tap(daily);
     await tester.pumpAndSettle();
     expect(jsonDecode(posted.lastWhere((r) => r.method == 'PUT').body), {'daily': false});
+    final account = find.widgetWithText(SwitchListTile, '구독 계정으로 로그인한 CLI만 사용');
+    await tester.ensureVisible(account);
+    await tester.pumpAndSettle();
+    await tester.tap(account);
+    await tester.pumpAndSettle();
+    expect(jsonDecode(posted.lastWhere((r) => r.method == 'PUT').body), {'subscriptionOnly': true});
   });
 
   testWidgets('settings is a modal over the app; 일반 shows the version, install date and the update', (tester) async {
@@ -1021,6 +1032,12 @@ void main() {
     // the digest section lists detected agents, marks the one that will run, shows the last report
     await _settingsSection(tester, '정리');
     await tester.scrollUntilVisible(find.text('지금 정리하기'), 200, scrollable: _settingsScroll());
+    expect(find.text('AI 연결'), findsOneWidget);
+    expect(find.descendant(of: find.byType(SettingsScreen), matching: find.text('사용')), findsNothing);
+    await tester.ensureVisible(find.text('에이전트 순서'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('에이전트 순서'));
+    await tester.pumpAndSettle();
     expect(find.text('Claude Code'), findsOneWidget);
     expect(find.text('Codex CLI'), findsOneWidget);
     expect(find.text('사용'), findsOneWidget);

@@ -15,6 +15,8 @@ def check_wheel(directory: Path) -> None:
     missing = {name for name in expected if f"zaevis/interfaces/architecture_ui/{name}" not in paths}
     missing.update(name for name in ("index.html", "style.css", "review.js")
                    if f"zaevis/interfaces/review_ui/{name}" not in paths)
+    missing.update(name for name in ("index.html", "style.css", "connections.js")
+                   if f"zaevis/interfaces/connections_ui/{name}" not in paths)
     if missing:
         raise ValueError(f"wheel missing browser assets: {sorted(missing)}")
     print("Architecture and review assets are in the wheel.")

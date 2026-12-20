@@ -30,6 +30,7 @@ export type AgentId = "claude" | "codex" | "cursor" | "gemini" | "openrouter";
  * log lines and the inbox files they came from always go in directly. Off: everything goes in directly.
  */
 export type DigestSetting = {
+  subscriptionOnly?: boolean;
   agent: "auto" | AgentId;
   model: string;
   weekly: boolean;
@@ -42,6 +43,7 @@ export type DigestSetting = {
 };
 
 export type AgentInfo = {
+  accountOnly?: boolean;
   id: AgentId;
   title: string;
   available: boolean;
@@ -209,6 +211,41 @@ export function parseLoggedIn(out: string): boolean | null {
   }
 }
 
+/** Verify the CLI's own account mode without reading credential files or issuing a prompt. */
+export async function signedInAccount(id: AgentId, bin: string, env = process.env, exec = probeCli): Promise<boolean> {
+  if (id === "codex") {
+    if (env.OPENAI_API_KEY || env.CODEX_API_KEY || env.OPENAI_BASE_URL) return false;
+    const status = await exec(bin, ["login", "status"], LOGIN_TIMEOUT_MS);
+    return status.code === 0 && /^Logged in (?:using|with) ChatGPT[. ]*$/im.test(status.out);
+  }
+  if (id !== "claude" || env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN || env.ANTHROPIC_BASE_URL ||
+      env.CLAUDE_CODE_USE_BEDROCK || env.CLAUDE_CODE_USE_VERTEX || env.CLAUDE_CODE_USE_FOUNDRY) return false;
+  const status = await exec(bin, ["auth", "status"], LOGIN_TIMEOUT_MS);
+  if (status.code !== 0) return false;
+  try {
+    const data = JSON.parse(status.out);
+    return data?.loggedIn === true && data.authMethod === "claude.ai" && data.apiKeySource == null;
+  } catch { return false; }
+}
+
+export async function configuredAgents(setting: DigestSetting, env = process.env, dirs = searchDirs(env), exec = probeCli): Promise<AgentInfo[]> {
+  if (!setting.subscriptionOnly) return detectAgents(env, undefined, dirs, { exec });
+  return Promise.all((["claude", "codex"] as const).map(async id => {
+    const bin = findBin(id, env, dirs);
+    const loggedIn = bin ? await signedInAccount(id, bin, env, exec) : null;
+    const detail = !bin ? tr("설치되지 않음", "Not installed") : loggedIn
+      ? tr("계정 로그인 확인", "Account sign-in confirmed")
+      : tr("계정 로그인 미확인", "Account sign-in unconfirmed");
+    return { id, title: CLI[id].title, accountOnly: true, available: !!bin, detail, bin: bin ?? undefined, loggedIn, loginHint: CLI[id].loginHint };
+  }));
+}
+
+export async function requireAccount(agent: AgentInfo, env = process.env): Promise<void> {
+  if (agent.accountOnly && (!agent.bin || !await signedInAccount(agent.id, agent.bin, env))) {
+    throw new Error(tr("구독 계정 로그인을 확인하세요.", "Check your subscription account sign-in."));
+  }
+}
+
 export async function detectAgents(env: NodeJS.ProcessEnv = process.env, hasOpenrouterKey = openrouterKey() !== null, dirs: string[] = searchDirs(env), opts: DetectOptions = {}): Promise<AgentInfo[]> {
   const exec = opts.exec ?? probeCli;
   const cache = opts.cache ?? agentCache;
@@ -238,7 +275,10 @@ export const usable = (a: AgentInfo): boolean => a.available && a.loggedIn !== f
 
 /** Why nothing can run right now — names a CLI that only needs a login, when there is one. */
 export function noAgentReason(agents: AgentInfo[] = []): string {
-  const base = tr(
+  const base = agents.some(a => a.accountOnly) ? tr(
+    "쓸 수 있는 에이전트가 없습니다. Codex CLI 또는 Claude Code의 계정 로그인과 사용 설정을 확인하세요.",
+    "No agent is available. Check account sign-in and enable Codex CLI or Claude Code.",
+  ) : tr(
     "쓸 수 있는 에이전트가 없습니다. Claude Code·Codex·Cursor·Gemini CLI 중 하나를 설치하거나 설정에서 OpenRouter 키를 저장하세요.",
     "No agent is available. Install Claude Code, Codex, Cursor or Gemini CLI, or save an OpenRouter key in Settings.",
   );
@@ -617,7 +657,9 @@ export class DigestRunner {
         const before = setting.review || more ? await takeSnapshot(root) : null;
         let r: { ok: boolean; output: string };
         try {
-          if (current.id === "openrouter") r = await runOpenRouter(cfg, setting.model || DEFAULT_OPENROUTER_MODEL, { fetchImpl: this.opts.fetchImpl, log, scope, days });
+          await requireAccount(current, this.opts.env);
+          if (current.accountOnly && current.id === "codex") r = await runCli(current.bin!, ["exec", "--sandbox", "workspace-write", "--skip-git-repo-check", buildPrompt(cfg, scope, days)], root, { env: this.opts.env, log });
+          else if (current.id === "openrouter") r = await runOpenRouter(cfg, setting.model || DEFAULT_OPENROUTER_MODEL, { fetchImpl: this.opts.fetchImpl, log, scope, days });
           else r = await runCli(current.bin!, cliArgs(current.id, buildPrompt(cfg, scope, days)), root, { env: this.opts.env, log });
         } catch (err) {
           r = { ok: false, output: (err as Error).message };

@@ -43,7 +43,7 @@ export type AppConfig = {
   language: string; // the language the user mostly speaks and writes ("ko"), asked on first run; the default for transcription
   transcribeLanguage: string; // "user" (follow `language`, default) | "auto" (whisper detects) | a language code
   rerank: { enabled: boolean; model: string }; // optional OpenRouter re-ranking of search results (default off)
-  digest: { agent: "auto" | AgentId; model: string; weekly: boolean; daily: boolean; review: boolean; order: AgentId[]; skip: AgentId[] };
+  digest: { inactiveSelection?: AgentSelection; subscriptionOnly?: boolean; agent: "auto" | AgentId; model: string; weekly: boolean; daily: boolean; review: boolean; order: AgentId[]; skip: AgentId[] };
   reports: ReportsSetting; // daily / weekly / monthly reports written by the same agent (reports.ts)
   /** Folders indexed in addition to the worklog (a notebook that lives somewhere else). */
   memoryPaths: string[];
@@ -56,17 +56,47 @@ export type AppConfig = {
 
 type FileConfig = Partial<Omit<AppConfig, "webDir">>;
 
-function normalizeDigest(raw: AppConfig["digest"] | undefined): AppConfig["digest"] {
+type AgentSelection = { agent: "auto" | AgentId; order: AgentId[]; skip: AgentId[] };
+type DigestConfig = AppConfig["digest"];
+
+function selection(raw?: { agent?: string; order?: string[]; skip?: string[] }): AgentSelection {
   const names = ["auto", ...DEFAULT_AGENT_ORDER] as const;
   return {
-    agent: names.find((a) => a === raw?.agent) ?? "auto",
+    agent: names.find(a => a === raw?.agent) ?? "auto",
+    order: normalizeAgentOrder(raw?.order),
+    skip: normalizeAgentSkip(raw?.skip),
+  };
+}
+
+function normalizeDigest(raw?: DigestConfig): DigestConfig {
+  return {
+    ...selection(raw),
+    ...(raw?.inactiveSelection ? { inactiveSelection: selection(raw.inactiveSelection) } : {}),
+    subscriptionOnly: raw?.subscriptionOnly === true,
     model: typeof raw?.model === "string" ? raw.model : "",
     weekly: raw?.weekly !== false,
     daily: raw?.daily !== false,
     review: raw?.review !== false,
-    order: normalizeAgentOrder(raw?.order),
-    skip: normalizeAgentSkip(raw?.skip),
   };
+}
+
+// Keep the current selection in the original fields for all three execution paths.
+export function updateDigestConfig(current: DigestConfig, patch: {
+  subscriptionOnly?: boolean; agent?: string; order?: string[]; skip?: string[];
+  model?: string; weekly?: boolean; daily?: boolean; review?: boolean;
+}): DigestConfig {
+  const switching = patch.subscriptionOnly !== undefined &&
+    patch.subscriptionOnly !== Boolean(current.subscriptionOnly);
+  const base = switching ? current.inactiveSelection ?? selection({ order: current.order, skip: current.skip }) : current;
+  const selected = selection({
+    agent: patch.agent ?? base.agent,
+    order: patch.order ?? base.order,
+    skip: patch.skip ?? base.skip,
+  });
+  return normalizeDigest({
+    ...current, ...patch, ...selected,
+    inactiveSelection: switching ? selection(current) : current.inactiveSelection,
+  });
 }
 
 /** Drops the worklog itself, the home folder, and duplicates. Missing folders stay until the next save. */

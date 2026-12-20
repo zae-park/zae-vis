@@ -325,3 +325,37 @@ test("digest due: the evening job digests only when the last good digest is olde
   assert.equal(lastDigestOk({ digest: { lastRun: "2026-11-03T09:00:00.000Z", ok: true } })?.toISOString(), "2026-11-03T09:00:00.000Z");
   assert.equal(lastDigestOk({ digest: { lastRun: "2026-11-03T09:00:00.000Z", ok: false } }), null);
 });
+
+test("subscription mode accepts only account status, never a key, a file or a prompt", async () => {
+  const { signedInAccount } = await import("../src/digest.ts");
+  const status = (out: string) => async (_bin: string, args: string[]) => {
+    assert.ok(["login status", "auth status"].includes(args.join(" ")));
+    return { code: 0, out };
+  };
+  const login = status("Logged in using ChatGPT\n");
+  assert.equal(await signedInAccount("codex", "codex", {}, login), true);
+  assert.equal(await signedInAccount("codex", "codex", { OPENAI_API_KEY: "test" }, login), false);
+  assert.equal(await signedInAccount("codex", "codex", {}, status("Logged in using an API key")), false);
+  const claude = status('{"loggedIn":true,"authMethod":"claude.ai"}');
+  assert.equal(await signedInAccount("claude", "claude", {}, claude), true);
+  assert.equal(await signedInAccount("claude", "claude", { ANTHROPIC_API_KEY: "test" }, claude), false);
+  assert.equal(await signedInAccount("claude", "claude", {}, status('{"loggedIn":true}')), false);
+  assert.equal(await signedInAccount("claude", "claude", {}, status("unknown command")), false);
+  assert.equal(await signedInAccount("openrouter", "", {}, login), false);
+});
+
+test("subscription-only selection never falls back to OpenRouter and rechecks login", { skip: !hasBash }, async () => {
+  const { configuredAgents, requireAccount } = await import("../src/digest.ts");
+  const dir = await mkdtemp(join(tmpdir(), "zv-account-"));
+  const setting = { agent: "auto" as const, subscriptionOnly: true, model: "", weekly: true, review: true };
+  const env = { HOME: dir };
+  await stubCli(dir, "codex", 'echo "Logged in using ChatGPT" >&2');
+  const agents = await configuredAgents(setting, env, [dir]);
+  assert.deepEqual(agents.map(a => a.id), ["claude", "codex"]);
+  const chosen = pickAgent(setting, agents);
+  assert.equal(chosen?.id, "codex");
+  await requireAccount(chosen!, env);
+  await stubCli(dir, "codex", 'echo "Not logged in" >&2');
+  await assert.rejects(requireAccount(chosen!, env));
+  assert.equal(pickAgent(setting, await configuredAgents(setting, env, [dir])), null);
+});

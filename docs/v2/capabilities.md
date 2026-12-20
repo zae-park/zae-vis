@@ -39,3 +39,37 @@ Python FastAPI `/v2`에서 로컬 Bearer Principal 기반 Scope 조회, Event/Pr
 ## P1-11 통합 실측
 
 등록된 한 로컬 Runtime에서 관리 Event·Artifact, USER의 지식 검토, 두 합성 Actor의 Task 인계와 완료, Chromium Inspector의 완료 상태 조회, 백업과 격리 복구를 실측했다. 인증된 실제 외부 Agent 클라이언트와 MCP 호출은 예정 범위다. [Phase 1 종료 검증](phase1-exit.md)
+
+## P3-08 · 로컬 지원 범위
+
+get_capabilities는 READ가 있는 범위에서만 반환한다. server_operations는 구현된 v1 연산, transport는 서버 경로, adapters는 배포하는 클라이언트 진입점, verified_clients는 실제 실행 근거가 있는 제품·버전 목록이다. actions와 grant_eligible은 현재 요청 범위의 권한에 한정한다. 실제 대상의 계보·활성 상태·하위 Task 범위는 실행 시 별도 검사한다. 권한은 연결마다 다시 읽는다.
+
+| 경로 | 근거 | 한계 |
+|---|---|---|
+| loopback HTTP | [P3-05](../handoff/reviews/P3-05-b19fd82.md) | 명시적으로 설정한 서버 |
+| zaevis-agent | [P3-06](../handoff/reviews/P3-06-f40b81b.md) | 프로필 기반 단일 요청 |
+| zaevis-mcp | [P3-07](../handoff/reviews/P3-07-682552a.md) | stdio 단일 도구 |
+
+제품 설치, 계정 로그인, 구독 사용 가능 여부, 실제 상호운용 검증은 서로 별개다. P3-11 실측 전에는 제품 목록을 비워 둔다.
+
+## P3-11 · 실제 제품 대조
+
+Linux와 Node.js 24.22.3에서 서로 다른 두 MCP 클라이언트를 별도 프로필로 연결했다. 각 호출은 제품의 실제 실행 파일 → zaevis-mcp stdio → loopback HTTP → SQLite를 거친다.
+
+| 클라이언트 | 설치 버전 | 진입점 | 검증 범위 |
+|---|---|---|---|
+| @modelcontextprotocol/inspector | 2.20.0 | mcp-inspector --cli --config … --server zaevis --method tools/call | 목록, 최신·과거 조회, 제안·영수증, 동일 재시도, 상충 및 금지 연산, READ 회수 후 거부 |
+| mcporter | 0.18.0 | mcporter call --stdio … --tool zaevis_request | 동일 비교, 다른 프로필 회수 후 조회·제안 유지 |
+
+두 프로필은 같은 합성 자료의 Revision 2와 Revision 1 및 Event 근거를 동일하게 읽었다. 같은 요청 키로 각자 제안해 서로 다른 영수증을 받았다. 동일 재전송·상충·승인 시도와 회수 후 거부는 정본·영수증·감사·outbox를 변경하지 않았다. 테스트 자료 생성에만 합성 USER를 사용한다.
+
+재현하려면 별도 임시 디렉터리에 npm install --ignore-scripts --no-audit --no-fund @modelcontextprotocol/inspector@2.20.0 mcporter@0.18.0을 실행한다. backend에서 P3_CLIENT_BIN을 해당 node_modules/.bin의 절대 경로로 지정하고 uv run --locked pytest -q tests/test_agent_interop.py를 실행한다. 환경 변수가 없으면 이 검사는 건너뛰므로 일반 CI 성공만으로 결과를 대체하지 않는다.
+
+제품 기록은 이 조합의 실행 근거다. 요청 중인 클라이언트 식별, 모델의 판단 품질, 특정 구독 플랜 또는 Codex·Claude Code의 실제 MCP 연결을 보증하지 않는다. 두 제품은 각각 새 프로세스로 시작한다. 열린 연결에서의 회수와 취소는 P3-05·07에서 별도로 확인했다.
+
+## P3-11A · 계정 기반 도구 연결
+
+- 앱에서 계정 사용은 [설정 안내](../../README.md)를 따른다. 서버가 실행되는 컴퓨터에 지원 CLI와 해당 계정 로그인이 필요하다. 질문·정리·리포트에 구독 계정 모드를 사용해도 검색 재정렬은 별도다.
+- 반대 방향은 [연결 관리](adr/0020-agent-identity.md)에서 활성 프로필의 **앱 연결 안내**을 연다. 프로필마다 별도 파일을 쓴다. 로컬 클라이언트의 비밀 디렉터리와 프로필 파일 절대 경로를 입력하고 JSON을 비공개로 저장한다. 앱별 명령을 복사해 해당 컴퓨터의 터미널에서 실행한다. PATH에 zaevis-mcp가 필요하다. 명령은 해당 사용자의 전역 도구 설정을 변경한다. 기존 같은 이름의 설정은 먼저 확인한다.
+- 등록 후 Codex는 codex mcp get zaevis, Claude Code는 claude mcp get zaevis로 상태를 확인한다. 권한은 서버에서 별도로 부여한다. 사용 중지 시 서버 연결을 폐기한 뒤 codex mcp remove zaevis 또는 claude mcp remove zaevis -s user로 등록을 제거한다.
+- Linux 임시 설정에서 Codex CLI 0.172.0-alpha.2 등록과 설정 조회, Claude Code 2.1.353 등록과 stdio Connected를 확인했다. 모델 호출·실제 구독 결제·두 제품의 end-to-end 지식 조회는 미검증이므로 verified_clients 목록에는 추가하지 않는다. 로컬 stdio를 지원하지 않는 웹 앱에는 적용되지 않는다.

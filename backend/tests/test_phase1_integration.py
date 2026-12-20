@@ -29,6 +29,7 @@ from zaevis.infrastructure.managed_files import DATABASE_FILE, managed_path
 from zaevis.infrastructure.schema import JsonSchemaValidator
 from zaevis.infrastructure.settings import initialize_runtime
 from zaevis.infrastructure.sqlite import MIGRATIONS, transaction
+from zaevis.interfaces.agent_access import AgentAccess
 from zaevis.interfaces.http import create_app
 from zaevis.interfaces.local_auth import LocalIdentities
 from zaevis.ports.workspace import Workspace
@@ -57,6 +58,7 @@ def serve_runtime(
     registry: Registry,
     *,
     offline_fixture: OfflineFixture | None = None,
+    agent_access: AgentAccess | None = None,
 ) -> Generator[str]:
     with closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as sock:
         sock.bind(("127.0.0.1", 0))
@@ -64,7 +66,8 @@ def serve_runtime(
         port = sock.getsockname()[1]
         server = Server(
             Config(
-                create_app(executor, identities, registry, offline_fixture=offline_fixture),
+                create_app(executor, identities, registry, offline_fixture=offline_fixture, agent_access=agent_access),
+                proxy_headers=False,
                 log_level="warning",
                 access_log=False,
             )

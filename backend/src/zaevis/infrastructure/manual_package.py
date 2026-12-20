@@ -121,6 +121,36 @@ def _owned(session: CommandSession, scope: Scope) -> None:
     authorize(access.principal, access.grants, Action.READ, scope, access.now)
 
 
+def _protected_lineage(session: CommandSession, scope: Scope, version: ArtifactVersion) -> bool:
+    """Check all owners before revealing even an exclusion reason."""
+    pending = [(scope, version)]
+    seen: set[UUID] = {version.id}
+    protected = False
+    budget = 1024
+    while pending:
+        consumer, item = pending.pop()
+        budget -= len(item.provenance)
+        if budget < 0 or len(seen) > 256:
+            raise PermissionError("package resource unavailable")
+        for source in item.provenance:
+            owner = session.evidence.validate_source(source, consumer)
+            _owned(session, owner)
+            if source.event_id is not None:
+                event = session.evidence.get_event(source.event_id, owner)
+                if event is None:
+                    raise PermissionError("package resource unavailable")
+                protected |= event.redaction is not None
+            elif source.artifact_version_id is not None:
+                if source.artifact_version_id in seen:
+                    continue
+                seen.add(source.artifact_version_id)
+                parent = session.evidence.get_version(source.artifact_version_id, owner, provenance_limit=budget)
+                if parent is None:
+                    raise PermissionError("package resource unavailable")
+                pending.append((owner, parent))
+    return protected
+
+
 def _scope_model(scope: Scope) -> PackageScope:
     if scope.task_id is not None:
         raise ValueError("manual package requires workspace or project scope")
@@ -219,19 +249,14 @@ class ManualPackageService:
                                                         occurred_at=item.occurred_at, digest=item.payload_hash))
             event_ids = {entry.id for entry in selected_events}
             for id_ in sorted(versions):
-                version = session.evidence.get_version(id_, scope)
+                version = session.evidence.get_version(id_, scope, provenance_limit=1024)
                 if version is None:
                     raise PermissionError("package resource unavailable")
                 owner = session.evidence.get_artifact(version.artifact_id, scope)
                 if owner is None or owner.scope != scope:
                     raise PermissionError("package resource unavailable")
                 _owned(session, owner.scope)
-                protected = False
-                for source in version.provenance:
-                    _owned(session, session.evidence.validate_source(source, scope))
-                    if source.event_id is not None:
-                        origin = session.evidence.get_event(source.event_id, scope)
-                        protected |= origin is not None and origin.redaction is not None
+                protected = _protected_lineage(session, scope, version)
                 if session.evidence.current_status(SourceTarget(artifact_version_id=id_), scope) != SourceStatus.ACTIVE:
                     raise SourceInactive("package cannot transfer inactive evidence")
                 if protected:
