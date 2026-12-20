@@ -358,3 +358,5 @@
 - P3-UX-01–04 · [검토](../handoff/reviews/P3-UX-ae4bcd5.md) 후 권한 행 편집과 변경 검토, 앱별 설정 안내, 구독 전용 순서 보존과 복구 안내를 구현했다. 로컬 Ruff·Pyright 성공, pytest 289건 성공 및 8건 생략, 별도 Chromium 9건과 Node 203건 성공. Flutter SDK 다운로드가 차단되어 위젯 검증은 CI 대기. 독립 검수 전.
 
 - P3-UX-04 재검증 · 723d068 전체 로컬 pytest 297건 성공. GitHub Flutter 위젯 98건 통과, 2건 실패. 순서 펼침 상태를 명시적으로 유지하고 접힌 상태와 펼친 상태에서 선택 대상이 중복되지 않도록 변경. CI 실패 위치를 주석으로 남기고 다시 검증한다.
+
+- [P3-UX 개발 결과](../handoff/results/P3-UX-a4bde6c.md) · a4bde6c에서 로컬 전체 pytest 297건, 양 CI 13개 성공. Flutter 분석·테스트 및 웹·Windows·macOS 빌드 성공. 독립 검수 대기.
