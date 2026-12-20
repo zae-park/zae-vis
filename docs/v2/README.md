@@ -50,3 +50,4 @@
 - [Phase 0 종료 기록](phase0-exit.md)
 
 - [Phase 3 로컬 접근과 종료 검증](phase3-exit.md)
+- [Phase 4 작업 맥락 조립 설계](phase4-design.md)

@@ -366,3 +366,5 @@
 - 배포 CI 최적화 · 동일 실행의 웹과 네이티브 결과를 사용해 설치 파일을 만들고 MinSync 바이너리가 있으면 Rust 빌드 도구 설치를 생략한다. YAML 및 macOS 셸 문법 확인. dev 수동 설치 검증은 릴리스를 게시하지 않는다.
 
 - [v0.3.0](https://github.com/zae-park/zae-vis/releases/tag/v0.3.0) · main 04b33cf에서 macOS arm64, Windows x64 및 Python wheel 공개 확인. 후속 dev d2a8dd1 [설치 검증](https://github.com/zae-park/zae-vis/actions/runs/50632061801)에서 두 플랫폼 모두 기존 빌드 재사용, MinSync 도구 설치 생략 및 패키징 성공. 게시 작업은 제외했다. 설치 후 기기 실측은 미수행. 다음 main 통합 시 적용.
+
+- [Phase 4 작업 맥락 조립 설계](phase4-design.md) · 검색 독립 필수 상태, 출처·권한 재검증, 예산 및 1.1 전송 계획을 7단계로 나눴다. [P4-01](../handoff/CURRENT.md) 구현 전. [개인 지식 서버 운영](../../TODO.md)은 Phase 7 검토로 보류했다. 문서 링크와 합성 JSON 형식 검증만 수행했다.

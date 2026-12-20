@@ -8,7 +8,7 @@
 | 1 | 정본 지식·상태 모델 구축 | domain types, event/asset/task/project/artifact/policy repos, DB schema, import/backup, Architecture 페이지 MVP | LLM 없이 CRUD, revision, scope, 동시 수정 거절, 재시작 내구성, 복구; 6개 유형 설명 화면 |
 | 2 | 지식 생명주기 | extraction port, proposal, validator, conflict/approval, audit, Evolution Center 수동 검토 | 에이전트 직접 정본 쓰기 금지; 실패·재시도·중복·출처·승인·정정 테스트 |
 | 3 | 공통 에이전트 접근 | API/CLI/MCP 계약, 권한 및 client capability, import/export | 서로 다른 2개 이상 클라이언트가 동일 ID 조회/제안; 미허용 요청 거절; 실제 지원 범위 기록 |
-| 4 | Context Assembly | scope resolution, mandatory context, optional retrieval, budget, provenance | 검색 없는 상태에서도 필수 규칙과 task 상태 보장; 범위 누출 및 오래된 기억 테스트 |
+| 4 | [Context Assembly](phase4-design.md) | scope resolution, mandatory context, optional retrieval, budget, provenance | 검색 없는 상태에서도 필수 규칙과 task 상태 보장; 범위 누출 및 오래된 기억 테스트 |
 | 5 | 작업 인계 | checkpoint, offer/accept, lease/revision, artifact links, UI | 두 실제 에이전트가 동일 task 이어받아 결과 검증; ChatGPT는 지원되는 경로로 시험하고 제한 표기; 중복/실패/경합 테스트 |
 | 6 | 자동 자산화 | incremental collectors, event queue, extraction/consolidation, checkpoints, retry/monitoring, concept drift/자연어 질문 | 중단 후 재개, 재처리 멱등성, 사용자 승인 정책, 출처 유지; 실행 누락 표시 |
 | 7 | 원격 접근·동기화 | authenticated endpoint, transport, scope, sync, backup/restore | 여러 기기에서 일관된 정본 접근, 인증/충돌/오프라인/복구 테스트; 인터넷 노출 안전성 검증 |
