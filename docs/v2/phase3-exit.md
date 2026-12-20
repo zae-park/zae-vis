@@ -32,3 +32,5 @@
 - 관리형 발급은 소유자 전용 POSIX 저장소에 한정한다. Windows 앱 빌드 성공과 Windows 키 발급 가능 여부는 구분한다. 같은 OS 사용자의 임의 코드 실행을 격리하지 않는다.
 - 두 실제 클라이언트의 검증은 로컬 stdio와 HTTP 경로다. Codex CLI와 Claude Code의 등록 근거, 데스크톱에서 구독 로그인을 확인하는 선택 기능은 [별도 기록](capabilities.md)을 따른다. 플랜 자격, 추가 요금, 실제 모델 호출 및 원격 OAuth는 검증하지 않았다.
 - 재실행 시 P3_CLIENT_BIN과 Chromium 환경을 준비한다. 일반 CI에서 선택 실행이 빠진 경우 그 결과만으로 제품 호환을 확정하지 않는다. Phase 4와 배포는 별도 승인 대상이다.
+
+[개발 인계](../handoff/results/P3-12-120bd29.md) · [P3-12 종료 검수 PASS](../handoff/reviews/P3-12-120bd29.md)
