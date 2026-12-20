@@ -70,6 +70,6 @@ Linux와 Node.js 24.22.3에서 서로 다른 두 MCP 클라이언트를 별도 �
 ## P3-11A · 계정 기반 도구 연결
 
 - 앱에서 계정 사용은 [설정 안내](../../README.md)를 따른다. 서버가 실행되는 컴퓨터에 지원 CLI와 해당 계정 로그인이 필요하다. 질문·정리·리포트에 구독 계정 모드를 사용해도 검색 재정렬은 별도다.
-- 반대 방향은 [연결 관리](adr/0020-agent-identity.md)에서 활성 프로필의 **Codex · Claude Code 연결**을 연다. 프로필마다 별도 파일을 쓴다. 로컬 클라이언트의 비밀 디렉터리와 프로필 파일 절대 경로를 입력하고 JSON을 비공개로 저장한다. 앱별 명령을 복사해 해당 컴퓨터의 터미널에서 실행한다. PATH에 zaevis-mcp가 필요하다. 명령은 해당 사용자의 전역 도구 설정을 변경한다. 기존 같은 이름의 설정은 먼저 확인한다.
+- 반대 방향은 [연결 관리](adr/0020-agent-identity.md)에서 활성 프로필의 **앱 연결 안내**을 연다. 프로필마다 별도 파일을 쓴다. 로컬 클라이언트의 비밀 디렉터리와 프로필 파일 절대 경로를 입력하고 JSON을 비공개로 저장한다. 앱별 명령을 복사해 해당 컴퓨터의 터미널에서 실행한다. PATH에 zaevis-mcp가 필요하다. 명령은 해당 사용자의 전역 도구 설정을 변경한다. 기존 같은 이름의 설정은 먼저 확인한다.
 - 등록 후 Codex는 codex mcp get zaevis, Claude Code는 claude mcp get zaevis로 상태를 확인한다. 권한은 서버에서 별도로 부여한다. 사용 중지 시 서버 연결을 폐기한 뒤 codex mcp remove zaevis 또는 claude mcp remove zaevis -s user로 등록을 제거한다.
 - Linux 임시 설정에서 Codex CLI 0.172.0-alpha.2 등록과 설정 조회, Claude Code 2.1.353 등록과 stdio Connected를 확인했다. 모델 호출·실제 구독 결제·두 제품의 end-to-end 지식 조회는 미검증이므로 verified_clients 목록에는 추가하지 않는다. 로컬 stdio를 지원하지 않는 웹 앱에는 적용되지 않는다.

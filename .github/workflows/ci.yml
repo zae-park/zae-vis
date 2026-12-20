@@ -222,8 +222,9 @@ jobs:
             version: ${{ needs.release-needed.outputs.version }}+${{ needs.release-needed.outputs.build }}
 
             macOS와 Windows 설치 파일은 기존 데스크톱 앱과 Node 서버를 제공합니다.
-            Phase 2 지식 검토와 Concept 활성화는 별도 zaevis_core wheel에서 지원합니다.
-            Python 3.12 또는 3.13과 전용 데이터 디렉터리를 사용하세요. 외부 모델은 비활성 상태입니다.
+            구독 전용 모드는 서버 컴퓨터에서 Codex CLI 또는 Claude Code 계정 로그인이 필요합니다.
+            지식 검토와 Phase 3 로컬 에이전트 연결은 별도 zaevis_core wheel에서 지원합니다. 관리형 키 발급은 POSIX 환경에 한정됩니다.
+            Python 3.12 또는 3.13과 전용 데이터 디렉터리를 사용하세요. Python 모델 미리보기는 오프라인 전용입니다.
             [로컬 실행 안내](https://github.com/${{ github.repository }}/blob/${{ github.sha }}/docs/v2/interface-contract.md)
           files: |
             dist/*.whl
