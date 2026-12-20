@@ -368,3 +368,5 @@
 - [v0.3.0](https://github.com/zae-park/zae-vis/releases/tag/v0.3.0) · main 04b33cf에서 macOS arm64, Windows x64 및 Python wheel 공개 확인. 후속 dev d2a8dd1 [설치 검증](https://github.com/zae-park/zae-vis/actions/runs/50632061801)에서 두 플랫폼 모두 기존 빌드 재사용, MinSync 도구 설치 생략 및 패키징 성공. 게시 작업은 제외했다. 설치 후 기기 실측은 미수행. 다음 main 통합 시 적용.
 
 - [Phase 4 작업 맥락 조립 설계](phase4-design.md) · 검색 독립 필수 상태, 출처·권한 재검증, 예산 및 1.1 전송 계획을 7단계로 나눴다. [P4-01](../handoff/CURRENT.md) 구현 전. [개인 지식 서버 운영](../../TODO.md)은 Phase 7 검토로 보류했다. 문서 링크와 합성 JSON 형식 검증만 수행했다.
+
+- Phase 4 상세 설계 · [호출 시점·압축 복원·수용량](phase4-client.md)과 검수 C01–C10을 추가했다. 미출시 예산 필드를 budget_bytes로 명확히 하고 [P4-01](../handoff/CURRENT.md) 범위를 갱신했다. 기존 종료 검수는 P4-09로 이동했다. 링크·예시 요청 일치·단계 및 검수 ID 대조 완료. 구현과 제품 실측은 미착수다.

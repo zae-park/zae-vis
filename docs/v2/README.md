@@ -51,3 +51,4 @@
 
 - [Phase 3 로컬 접근과 종료 검증](phase3-exit.md)
 - [Phase 4 작업 맥락 조립 설계](phase4-design.md)
+- [Phase 4 작업 시작·갱신·압축 후 복원과 검수 사례](phase4-client.md)
