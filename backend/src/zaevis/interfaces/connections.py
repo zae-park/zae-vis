@@ -15,6 +15,7 @@ from starlette.staticfiles import StaticFiles
 from zaevis.domain.core import Action, Grant, Scope
 from zaevis.infrastructure.evidence import check_scope_parent
 from zaevis.interfaces.agent_access import AgentAccess
+from zaevis.interfaces.agent_identity import GrantConflict
 from zaevis.interfaces.agent_secrets import IdentityDenied, Secret, check
 
 
@@ -25,12 +26,17 @@ class Policy(BaseModel):
     expires_at: AwareDatetime | None = None
 
 
+class PreviousPolicy(Policy):
+    task_id: UUID | None = None
+
+
 class Management(BaseModel):
     model_config = ConfigDict(extra="forbid")
     workspace_id: UUID
     operation: Literal["list", "register", "replace", "revoke", "rotate"]
     profile_id: UUID | None = None
     generation: int | None = Field(default=None, gt=0, strict=True)
+    expected: tuple[PreviousPolicy, ...] | None = Field(default=None, max_length=128)
     grants: tuple[Policy, ...] | None = Field(default=None, max_length=128)
 
 
@@ -64,7 +70,7 @@ def install_management(app: FastAPI, api: AgentAccess) -> None:
                     ids.rotate(user, w, pid, gen)
                 else:
                     profile = ids.inspect(user, w, pid)
-                    if profile.generation != gen or body.grants is None:
+                    if profile.generation != gen or body.grants is None or body.expected is None:
                         raise IdentityDenied()
                     grants = tuple(
                         Grant(profile.actor.id, Scope(w, g.project_id), Action(g.action), g.expires_at)
@@ -73,7 +79,11 @@ def install_management(app: FastAPI, api: AgentAccess) -> None:
                     with closing(sqlite3.connect(api.path.as_uri() + "?mode=ro", uri=True)) as db:
                         for grant in grants:
                             check_scope_parent(db, grant.scope)
-                    ids.replace_grants(user, profile, grants)
+                    expected = tuple(
+                        Grant(profile.actor.id, Scope(w, g.project_id, g.task_id), Action(g.action), g.expires_at)
+                        for g in body.expected
+                    )
+                    ids.replace_grants(user, profile, grants, expected=expected)
             return JSONResponse(
                 {
                     "connections": [
@@ -95,5 +105,7 @@ def install_management(app: FastAPI, api: AgentAccess) -> None:
                     ]
                 }
             )
+        except GrantConflict:
+            return JSONResponse({"code": "GRANTS_CHANGED"}, 409)
         except (ValueError, IdentityDenied, sqlite3.Error):
             return JSONResponse({"code": "UNAVAILABLE"}, 403)

@@ -35,7 +35,7 @@ function editGrants(card, grants, change) {
       error.textContent = rows.childElementCount ? "" : "모든 권한은 프로필 상세에서 회수하세요.";
     };
     row.readGrant = () => {
-      const id = scope.value === "all" ? null : project.value.trim();
+      const id = scope.value === "all" ? null : project.value.trim().toLowerCase();
       if (id !== null && !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) {
         error.textContent = "프로젝트 ID를 UUID 형식으로 입력하세요.";
         project.focus();
@@ -62,6 +62,11 @@ function editGrants(card, grants, change) {
     for (const row of rows.children) {
       const grant = row.readGrant();
       if (!grant) return;
+      if (next.some(g => g.action === grant.action && g.project_id === grant.project_id)) {
+        error.textContent = "같은 범위에 같은 동작을 두 번 추가할 수 없습니다.";
+        row.querySelector(".action").focus();
+        return;
+      }
       next.push(grant);
     }
     if (!next.length || (next.length === grants.length &&
@@ -147,7 +152,8 @@ function render(profile) {
       g.task_id, expiry ? (expiry <= new Date() ? "만료됨 " : "만료 예정 ")+expiry.toLocaleString() : "만료 없음"].filter(Boolean).join(" · "));
   }
   function change(operation, message, grants) {
-    if (confirm(message)) request({operation, profile_id:profile.id,generation:profile.generation,grants});
+    if (confirm(message)) request({operation, profile_id:profile.id,generation:profile.generation,grants,
+      expected:operation === "replace" ? profile.grants : undefined});
   }
   editGrants(card,profile.grants,change);
   find(".remove").onclick = () => change("replace","모든 권한을 회수할까요?",[]);
@@ -156,7 +162,7 @@ function render(profile) {
   byId("cards").append(card);
   return card;
 }
-async function request(action) {
+async function request(action, conflict = false) {
   const version = ++epoch;
   const known = new Set(Array.from(byId("cards").children, card => card.dataset.id));
   const workspace_id = byId("workspace").value.trim();
@@ -167,6 +173,10 @@ async function request(action) {
     const r = await fetch("/v2/connections",{method:"POST",cache:"no-store",redirect:"error",
       headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
       body:JSON.stringify({workspace_id,...action})});
+    if (version !== epoch) return;
+    if (r.status === 409 && action.operation === "replace") {
+      return request({operation:"list"}, true);
+    }
     if (!r.ok) throw Error();
     const result = await r.json();
     if (version !== epoch) return;
@@ -182,7 +192,7 @@ async function request(action) {
     byId("session").querySelector("span").textContent = "작업공간 · "+workspace_id;
     byId("desk").hidden = false;
     const message = {
-      list:"프로필 "+result.connections.length+"개",
+      list:conflict ? "다른 창에서 권한이 변경되어 저장하지 않았습니다. 최신 권한을 확인하세요." : "프로필 "+result.connections.length+"개",
       register:"프로필 발급 완료 · 권한을 추가한 후 앱을 연결하세요.",
       replace:action.grants?.length ? "권한 변경 완료" : "전체 권한 회수 완료",
       rotate:"키 교체 완료 · 설정 파일을 갱신하고 앱을 다시 시작하세요.",

@@ -374,3 +374,5 @@
 - P4-01 · Application 내부 맥락 요청·조립물·실패 값과 합성 테스트를 추가했다. 공개 1.0 계약 유지. locked Ruff·Pyright, 맥락 및 기존 계약 테스트 80건 성공. 전체 회귀·동일 SHA CI 및 독립 검수 대기.
 
 - [P4-01 개발 결과](../handoff/results/P4-01-a189c03.md) · a189c03 로컬 전체 319건 및 CI 13개 성공. 독립 검수 대기.
+
+- [P4-01 검수 PASS](../handoff/reviews/P4-01-a189c03.md). [P3-UX 누락 검수 FAIL](../handoff/reviews/P3-UX-a4bde6c.md) 후 권한 교체의 기존 목록 확인과 중복 입력 차단을 추가했다. Chromium 두 창 회귀 성공. 전체 CI 및 재검수 대기.

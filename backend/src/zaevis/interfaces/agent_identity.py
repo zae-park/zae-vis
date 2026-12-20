@@ -215,13 +215,18 @@ class AgentIdentities:
         with self.access(evidence):
             yield evidence.profile.actor
 
-    def replace_grants(self, user: Secret, profile: Profile, grants: tuple[Grant, ...]) -> None:
+    def replace_grants(
+        self, user: Secret, profile: Profile, grants: tuple[Grant, ...],
+        *, expected: tuple[Grant, ...] | None = None,
+    ) -> None:
         actor = profile.actor
         with self._transaction() as db:
             self._manage(db, actor.workspace_id, user)
             current, _ = self._get(db, actor.workspace_id, profile.id)
             check(current.active and current == profile)
             check(not self._local.conflicts(actor.id, ""))
+            if expected is not None and self._grants(db, profile) != expected:
+                raise GrantConflict()
             db.execute("""CREATE TABLE IF NOT EXISTS permissions(
               profile TEXT NOT NULL REFERENCES profiles(profile), project TEXT NOT NULL,
               task TEXT NOT NULL, action TEXT NOT NULL CHECK(action IN ('read','propose')),
@@ -294,3 +299,8 @@ class AgentIdentities:
                 caller_error = exc
         if caller_error is not None:
             raise caller_error
+
+
+
+class GrantConflict(Exception):
+    """An authenticated manager edited an outdated snapshot."""
