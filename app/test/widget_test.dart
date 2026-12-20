@@ -888,7 +888,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(account);
     await tester.pumpAndSettle();
-    expect(jsonDecode(posted.lastWhere((r) => r.method == 'PUT').body), {'subscriptionOnly': true, 'agent': 'auto'});
+    expect(jsonDecode(posted.lastWhere((r) => r.method == 'PUT').body), {'subscriptionOnly': true});
   });
 
   testWidgets('settings is a modal over the app; 일반 shows the version, install date and the update', (tester) async {
@@ -1032,7 +1032,13 @@ void main() {
     // the digest section lists detected agents, marks the one that will run, shows the last report
     await _settingsSection(tester, '정리');
     await tester.scrollUntilVisible(find.text('지금 정리하기'), 200, scrollable: _settingsScroll());
-    expect(find.text('Claude Code'), findsOneWidget);
+    expect(find.text('AI 연결'), findsOneWidget);
+    expect(find.text('사용'), findsNothing);
+    await tester.ensureVisible(find.text('에이전트 순서'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('에이전트 순서'));
+    await tester.pumpAndSettle();
+    expect(find.text('Claude Code'), findsNWidgets(2));
     expect(find.text('Codex CLI'), findsOneWidget);
     expect(find.text('사용'), findsOneWidget);
     // an installed but signed-out CLI says what to do

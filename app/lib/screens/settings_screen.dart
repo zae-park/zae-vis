@@ -999,8 +999,8 @@ class _DigestSectionState extends State<_DigestSection> {
         final chosen = s.agents.where((a) => a.id == s.chosen).firstOrNull;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _Group(
-            title: context.l10n.settingsAgentOrder,
-            description: context.l10n.settingsAgentOrderHint,
+            title: context.l10n.settingsAiConnection,
+            description: context.l10n.settingsAiPurpose,
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
@@ -1008,30 +1008,42 @@ class _DigestSectionState extends State<_DigestSection> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(context.l10n.settingsSubscriptionOnly),
-                    subtitle: Text(context.l10n.settingsSubscriptionHint),
+                    subtitle: Text(s.subscriptionOnly
+                        ? context.l10n.settingsModeHint
+                        : context.l10n.settingsSubscriptionHint),
                     value: s.subscriptionOnly,
-                    onChanged: s.running ? null : (v) => _update(subscriptionOnly: v, agent: 'auto'),
+                    onChanged: s.running ? null : (v) => _update(subscriptionOnly: v),
                   ),
                   if (s.rail.isNotEmpty) AgentRail(stops: s.rail),
-                  _AgentOrder(
-                    agents: s.agents,
-                    skip: s.skip,
-                    chosen: s.chosen,
-                    enabled: !s.running,
-                    onReorder: (order) => _update(agent: 'auto', order: order, skip: s.skip),
-                    onSkip: (skip) => _update(agent: 'auto', order: [for (final a in s.agents) a.id], skip: skip),
-                  ),
-                  if (!s.skip.contains('openrouter') && (s.chosen == 'openrouter' || s.agents.any((a) => a.id == 'openrouter' && a.available))) ...[
-                    const SizedBox(height: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 360),
-                      child: TextField(
-                        controller: _model,
-                        decoration: InputDecoration(labelText: context.l10n.settingsOpenRouterModel, hintText: 'anthropic/claude-sonnet-4.5'),
-                        onSubmitted: (v) => _update(model: v.trim()),
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text(context.l10n.settingsAgentOrder),
+                    subtitle: chosen == null ? null : Text(chosen.title),
+                    initiallyExpanded: chosen == null,
+                    children: [
+                      Text(context.l10n.settingsAgentOrderHint),
+                      if (s.subscriptionOnly) Text(context.l10n.settingsSubscriptionHint),
+                      _AgentOrder(
+                        agents: s.agents,
+                        skip: s.skip,
+                        chosen: s.chosen,
+                        enabled: !s.running,
+                        onReorder: (order) => _update(agent: 'auto', order: order, skip: s.skip),
+                        onSkip: (skip) => _update(agent: 'auto', order: [for (final a in s.agents) a.id], skip: skip),
                       ),
-                    ),
-                  ],
+                      if (!s.skip.contains('openrouter') && (s.chosen == 'openrouter' || s.agents.any((a) => a.id == 'openrouter' && a.available))) ...[
+                        const SizedBox(height: 8),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 360),
+                          child: TextField(
+                            controller: _model,
+                            decoration: InputDecoration(labelText: context.l10n.settingsOpenRouterModel, hintText: 'anthropic/claude-sonnet-4.5'),
+                            onSubmitted: (v) => _update(model: v.trim()),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ]),
               ),
             ],
@@ -1069,7 +1081,7 @@ class _DigestSectionState extends State<_DigestSection> {
               leading: const Icon(Icons.auto_awesome),
               title: Text(s.running ? context.l10n.settingsDigestRunning('${_label(s.runningAgent) ?? s.runningAgent}') : context.l10n.settingsDigestNow),
               subtitle: chosen == null
-                  ? Text(context.l10n.settingsNoAgent,
+                  ? Text(s.subscriptionOnly ? context.l10n.settingsAccountMissing : context.l10n.settingsNoAgent,
                       style: t.bodySmall?.copyWith(color: scheme.error))
                   : Text(context.l10n.settingsDigestBy(chosen.title)),
               trailing: s.running

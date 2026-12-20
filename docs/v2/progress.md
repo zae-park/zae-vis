@@ -354,3 +354,5 @@
 - [P3-12 종료 검수 PASS](../handoff/reviews/P3-12-120bd29.md) · 구현 120bd29 양 CI 13개 성공, 재검증 각각 29건 성공. Phase 3 로컬 접근 범위 종료. 배포와 Phase 4는 미착수.
 
 - [Phase 3 연결 UX 검토](../handoff/reviews/P3-UX-ae4bcd5.md) · 권한 범위 보존, 변경 결과 안내, 구독 모드 전환 보완 권고.
+
+- P3-UX-01–04 · [검토](../handoff/reviews/P3-UX-ae4bcd5.md) 후 권한 행 편집과 변경 검토, 앱별 설정 안내, 구독 전용 순서 보존과 복구 안내를 구현했다. 로컬 Ruff·Pyright 성공, pytest 289건 성공 및 8건 생략, 별도 Chromium 9건과 Node 203건 성공. Flutter SDK 다운로드가 차단되어 위젯 검증은 CI 대기. 독립 검수 전.

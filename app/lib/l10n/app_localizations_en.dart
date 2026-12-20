@@ -1916,6 +1916,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAgentOrder => 'Agent order';
 
   @override
+  String get settingsAiConnection => 'AI connections';
+
+  @override
+  String get settingsAiPurpose => 'Choose AI for questions, digests and reports. Manage access from external apps in the local connection manager.';
+
+  @override
+  String get settingsAccountMissing => 'Install Codex CLI or Claude Code, sign in and enable it under Agent order.';
+
+  @override
+  String get settingsModeHint => 'Turning this off restores the standard order and may incur OpenRouter API charges.';
+
+  @override
   String get settingsSubscriptionOnly => 'Use only CLIs signed in with a subscription account';
 
   @override
@@ -2540,7 +2552,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reportsNoAgent =>
-      'No agent available. Install the Claude Code, Codex or Gemini CLI, or save an OpenRouter key in settings.';
+      'No agent available. Check sign-in and agent order under Settings → Digest → AI connections.';
 
   @override
   String reportsRunning(String kind, String period, String agent) {

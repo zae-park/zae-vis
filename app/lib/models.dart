@@ -891,7 +891,7 @@ class KeyCheck {
 
 /// An agent the weekly digest can run with: a CLI on this Mac (user's own subscription) or the OpenRouter key.
 class AgentInfo {
-  const AgentInfo({required this.id, required this.title, required this.available, required this.detail, this.loggedIn, this.loginHint});
+  const AgentInfo({required this.id, required this.title, required this.available, required this.detail, this.loggedIn, this.loginHint, this.accountOnly = false});
   factory AgentInfo.fromJson(Json j) => AgentInfo(
         id: _str(j['id']),
         title: _str(j['title']),
@@ -899,6 +899,7 @@ class AgentInfo {
         detail: _str(j['detail']),
         loggedIn: _boolOrNull(j['loggedIn']),
         loginHint: _strOrNull(j['loginHint']),
+        accountOnly: j['accountOnly'] == true,
       );
   final String id; // claude | codex | gemini | openrouter
   final String title;
@@ -908,6 +909,7 @@ class AgentInfo {
   /// A CLI's sign-in state: false = installed but it would answer "Not logged in"; null = unknown / not a CLI.
   final bool? loggedIn;
   final String? loginHint;
+  final bool accountOnly;
 
   /// Installed, but the server found it signed out — the digest, 질문 and reports skip it until the user logs in.
   bool get needsLogin => available && loggedIn == false;

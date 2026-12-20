@@ -1751,6 +1751,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsAgentOrder => '에이전트 순서';
 
   @override
+  String get settingsAiConnection => 'AI 연결';
+
+  @override
+  String get settingsAiPurpose => '질문·정리·리포트에 사용할 AI를 선택합니다. 외부 앱의 자료 접근 권한은 로컬 연결 관리 화면에서 설정하세요.';
+
+  @override
+  String get settingsAccountMissing => 'Codex CLI 또는 Claude Code를 설치하고 계정으로 로그인한 뒤 에이전트 순서에서 사용을 켜세요.';
+
+  @override
+  String get settingsModeHint => '끄면 일반 모드의 순서가 복원되며 OpenRouter API 요금이 발생할 수 있습니다.';
+
+  @override
   String get settingsSubscriptionOnly => '구독 계정으로 로그인한 CLI만 사용';
 
   @override
@@ -2364,7 +2376,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get reportsNoAgent =>
-      '쓸 수 있는 에이전트가 없습니다. Claude Code·Codex·Gemini CLI 중 하나를 설치하거나 설정에서 OpenRouter 키를 저장하세요.';
+      '쓸 수 있는 에이전트가 없습니다. 설정의 정리 → AI 연결에서 로그인 상태와 사용 순서를 확인하세요.';
 
   @override
   String reportsRunning(String kind, String period, String agent) {

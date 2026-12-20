@@ -275,7 +275,10 @@ export const usable = (a: AgentInfo): boolean => a.available && a.loggedIn !== f
 
 /** Why nothing can run right now — names a CLI that only needs a login, when there is one. */
 export function noAgentReason(agents: AgentInfo[] = []): string {
-  const base = tr(
+  const base = agents.some(a => a.accountOnly) ? tr(
+    "쓸 수 있는 에이전트가 없습니다. Codex CLI 또는 Claude Code의 계정 로그인과 사용 설정을 확인하세요.",
+    "No agent is available. Check account sign-in and enable Codex CLI or Claude Code.",
+  ) : tr(
     "쓸 수 있는 에이전트가 없습니다. Claude Code·Codex·Cursor·Gemini CLI 중 하나를 설치하거나 설정에서 OpenRouter 키를 저장하세요.",
     "No agent is available. Install Claude Code, Codex, Cursor or Gemini CLI, or save an OpenRouter key in Settings.",
   );

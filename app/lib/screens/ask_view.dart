@@ -638,7 +638,7 @@ class _Intro extends StatelessWidget {
           for (final a in st?.agents.where((a) => a.needsLogin) ?? const <AgentInfo>[])
             Text('${a.title}: ${a.loginNote}', style: t.bodySmall?.copyWith(color: scheme.error), textAlign: TextAlign.center),
           if (noAgent) ...[
-            Text(context.l10n.askNoAgent, style: t.bodySmall?.copyWith(color: scheme.error), textAlign: TextAlign.center),
+            Text(st?.agents.any((a) => a.accountOnly) == true ? context.l10n.settingsAccountMissing : context.l10n.askNoAgent, style: t.bodySmall?.copyWith(color: scheme.error), textAlign: TextAlign.center),
             if (onOpenSettings != null) Padding(padding: const EdgeInsets.only(top: 10), child: FilledButton.tonalIcon(onPressed: onOpenSettings, icon: const Icon(Icons.settings_outlined), label: Text(context.l10n.askOpenSettings))),
           ],
           // where the records stand, so an empty chat also says what to do next (a review, a digest)

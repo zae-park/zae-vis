@@ -13,12 +13,12 @@ import { AsrHub, meetingDraftBody, meetingDraftRelPath } from "./asr.ts";
 import { VoiceTranscriber } from "./voice.ts";
 import { AutoRAGMcp } from "./autorag.ts";
 import { createApp, type DigestStart, type DigestStarted } from "./app.ts";
-import { addCustomSource, expandHome, loadConfig, loadSources, loadState, removeCustomSource, saveAppSettings, saveSourceSettings, saveState, stateDir, transcribeLanguageFor } from "./config.ts";
+import { addCustomSource, expandHome, loadConfig, loadSources, loadState, removeCustomSource, saveAppSettings, updateDigestConfig, saveSourceSettings, saveState, stateDir, transcribeLanguageFor } from "./config.ts";
 import * as datasources from "./datasources.ts";
 import { DigestRunner, LAUNCH_RECENT_MINUTES, configuredAgents, digestDays, digestDue, lastDigestDate, lastDigestOk, noAgentReason, pickAgent, type DigestScope } from "./digest.ts";
 import { knowledgeStatus } from "./knowledge.ts";
 import { acceptMemoryPath, indexRoots, readIndexedFile, syncSearchPaths } from "./indexpaths.ts";
-import { agentsInOrder, normalizeAgentOrder, normalizeAgentSkip, plannedRail, DEFAULT_AGENT_ORDER } from "./rail.ts";
+import { agentsInOrder, plannedRail } from "./rail.ts";
 import { EmbeddingDaemon } from "./embedding.ts";
 import { hfStatus, logoutHf, recheckHfModels, startHfLogin } from "./hf.ts";
 import { notify } from "./notify.ts";
@@ -209,11 +209,7 @@ const server = createApp({
       return { ...st, setting: cfg.digest, agents, chosen: chosen?.id ?? null, rail: st.running && st.rail.length ? st.rail : plannedRail(cfg.digest, agents) };
     },
     async update(patch) {
-      const names = ["auto", ...DEFAULT_AGENT_ORDER] as const;
-      const agent = names.find((a) => a === patch.agent) ?? cfg.digest.agent;
-      const order = patch.order ? normalizeAgentOrder(patch.order) : cfg.digest.order;
-      const skip = patch.skip ? normalizeAgentSkip(patch.skip) : cfg.digest.skip;
-      saveAppSettings({ digest: { subscriptionOnly: patch.subscriptionOnly ?? cfg.digest.subscriptionOnly, agent, model: patch.model ?? cfg.digest.model, weekly: patch.weekly ?? cfg.digest.weekly, daily: patch.daily ?? cfg.digest.daily, review: patch.review ?? cfg.digest.review, order, skip } });
+      saveAppSettings({ digest: updateDigestConfig(cfg.digest, patch) });
       cfg = loadConfig();
       return this.status();
     },
