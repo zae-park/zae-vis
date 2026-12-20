@@ -9,6 +9,8 @@ import pytest
 from test_agent_access import Client
 from test_context_access import DENIED, allow, read
 
+from zaevis.application.context import ContextPackage
+from zaevis.application.context_budget import assemble
 from zaevis.domain.core import Actor, Scope
 from zaevis.domain.knowledge import (
     Candidate,
@@ -100,10 +102,23 @@ def test_decision_replaced(client: Client) -> None:
     r = client.runtime
     key = approve(client, r.scope, "one", decision=True)
     r.commands.update_project(
-        r.user, "pin", ProjectState(r.scope, "goal", decisions=(DecisionRef(key, 1),))
+        r.user,
+        "pin",
+        ProjectState(r.scope, "goal", decisions=(DecisionRef(key, 1),) * 2),
     )
     result = read(client, r.scope)
     assert isinstance(result, access.Snapshot) and result.decisions[0].decision == "one"
+    package = assemble(
+        scope=r.scope,
+        generated_at=datetime.now(UTC),
+        project_revision=2,
+        task_revision=None,
+        state=result.public_state(),
+        rules=result.rules,
+        decisions=result.decisions,
+        limit=8192,
+    )
+    assert isinstance(package, ContextPackage) and len(package.decisions) == 1
     approve(client, r.scope, "two", decision=True, target=key)
     assert read(client, r.scope) == DENIED
 

@@ -2,6 +2,7 @@
 
 import json
 from datetime import datetime
+from uuid import UUID
 
 from zaevis.application.context import (
     Budget,
@@ -58,7 +59,11 @@ def assemble(
             key=lambda r: (-r.priority, r.scope.project_id is not None, r.ref.asset_id),
         )
     )
-    decisions = tuple(sorted(decisions, key=lambda d: d.ref.asset_id))
+    unique: dict[UUID, Decision] = {}
+    for decision in decisions:
+        if unique.setdefault(decision.ref.asset_id, decision) != decision:
+            return ContextFailure(code="UNAVAILABLE")
+    decisions = tuple(unique[key] for key in sorted(unique))
     refs = tuple(a.ref for a in (*rules, *decisions))
     selected: tuple[History | Evidence, ...] = ()
     skipped = False
