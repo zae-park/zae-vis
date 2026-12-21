@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable
 from enum import StrEnum
 from uuid import UUID
 
-from zaevis.application.context import ContextPackage, ContextRequest
+from zaevis.application.context import ContextPackage, ContextRequest, History
 from zaevis.application.context_budget import content_bytes
 from zaevis.domain.core import Scope
 from zaevis.domain.work import ProjectStatus, TaskStatus
@@ -54,6 +54,12 @@ def validate(reply: Response, request: ContextRequest) -> ContextPackage:
     )
     if (
         package.model_dump(mode="json") != reply["result"]
+        or any(
+            item.checkpoint_id != request.checkpoint_id
+            if isinstance(item, History)
+            else request.query is None
+            for item in package.optional_evidence
+        )
         or package.scope != request.scope
         or package.budget.limit != request.budget_bytes
         or package.budget.used != len(content_bytes(package))
@@ -127,8 +133,13 @@ class ContextClient:
             return
         self.settings, self.scope = settings, saved.scope
         self._review_required = True
+        generation = self._sequence + 1
         await self.recover()
-        if self.current and saved.task_revision != self.current.task_revision:
+        if (
+            self._sequence == generation
+            and self.current
+            and saved.task_revision != self.current.task_revision
+        ):
             self.error = "TASK_CHANGED"
 
     async def recover(self) -> ContextPackage | None:

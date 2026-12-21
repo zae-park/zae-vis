@@ -1,6 +1,7 @@
 """Trusted local selection and model-specific accounting for the reference caller."""
 
 import os
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -8,7 +9,7 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, ConfigDict, Field
 
 from zaevis.domain.core import Scope
-from zaevis.interfaces.agent_secrets import directory, private_file
+from zaevis.interfaces.agent_secrets import IdentityDenied, directory, private_file
 
 
 class Selection(BaseModel):
@@ -42,6 +43,8 @@ class SelectionStore:
         self.root = root
 
     def read(self) -> Selection:
+        if sys.platform == "win32":
+            raise IdentityDenied()
         with directory(self.root) as parent:
             fd = os.open(
                 self.name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=parent
@@ -54,6 +57,8 @@ class SelectionStore:
                 return Selection.model_validate_json(raw)
 
     def save(self, selection: Selection) -> None:
+        if sys.platform == "win32":
+            raise IdentityDenied()
         with directory(self.root) as parent:
             temp = uuid4().hex
             fd = os.open(
@@ -68,6 +73,8 @@ class SelectionStore:
                 raise
 
     def forget(self) -> None:
+        if sys.platform == "win32":
+            raise IdentityDenied()
         with directory(self.root) as parent:
             try:
                 os.unlink(self.name, dir_fd=parent)

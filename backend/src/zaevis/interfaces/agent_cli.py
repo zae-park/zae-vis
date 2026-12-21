@@ -89,6 +89,14 @@ def send(settings: Settings, data: bytes) -> Response:
                 and set(payload) == {"version", "result", "operation"}
             ):
                 return payload
+            # A v1.0-only server cannot echo a newer request version.
+            if (
+                version == "1.1"
+                and response.status == 400
+                and payload == failure("UNSUPPORTED_VERSION", "1.0")
+                and payload.get("retryable") is False
+            ):
+                return failure("UNSUPPORTED_VERSION",version)
             code = payload.get("code")
             if (
                 response.status >= 400
