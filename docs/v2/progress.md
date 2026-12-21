@@ -420,3 +420,5 @@
 - [P4-08 독립 검수 PASS](../handoff/reviews/P4-08-9d9c74a.md) · 9d9c74a 342 passed in 94.00s (0:01:33). 동일 SHA 양 CI 성공.
 
 - P4-09 두 프로필의 권한 회수와 재시작 및 정본 무변경 종료 검증
+
+- [P4-09 독립 검수 PASS](../handoff/reviews/P4-09-21a4900.md) · 21a4900 345 passed in 104.86s (0:01:44). 동일 SHA 양 CI 성공.
