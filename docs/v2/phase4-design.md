@@ -1,6 +1,6 @@
 # Phase 4 · 작업에 필요한 맥락 조립
 
-설계안 · 상세화 기준 dev 9285ed5 · 구현 전
+설계안 · 상세화 기준 dev 9285ed5 · [구현 및 종료 검수](phase4-exit.md)
 
 [시작·갱신·압축 복원과 클라이언트 검수 C01–C10](phase4-client.md)
 [로드맵](roadmap.md) · [도메인 §8](domain-spec.md) · [Phase 3 종료](phase3-exit.md) · [요청](adr/0019-agent-contract.md) · [권한](adr/0021-agent-grants.md) · [응답](adr/0022-agent-results.md)

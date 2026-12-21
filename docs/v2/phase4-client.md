@@ -1,6 +1,6 @@
 # Phase 4 상세 설계 · 에이전트가 맥락을 사용하는 과정
 
-기준 dev 9285ed5 · 설계 제안 · 구현 전
+기준 dev 9285ed5 · 설계 제안 · [구현 및 종료 검수](phase4-exit.md)
 [패키지 계약과 구현 순서](phase4-design.md) · [제품 검증 범위](capabilities.md) · [전송 제한](adr/0022-agent-results.md)
 
 ## 1. 사용자가 경험할 동작

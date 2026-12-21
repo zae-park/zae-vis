@@ -13,7 +13,7 @@ Phase 0 초안. HTTP 경로와 MCP tool 이름은 구현 시 versioned contract�
 | task 갱신 | POST /v2/tasks/:id/commands | update_task | transition, CAS, owner/lease/fence |
 | checkpoint | POST /v2/tasks/:id/checkpoints | checkpoint_task | immutable revision refs |
 | 인계 | POST /v2/handoffs; POST /v2/handoffs/:id/accept | offer_handoff/accept_handoff | target grant, expiry, transaction |
-| context | POST /v2/context | get_context | scoped mandatory rules, budget, warnings |
+| context | POST /v2/agent | zaevis_request | [v1.1 get_context](adr/0023-context.md) |
 | 지원 범위 | GET /v2/capabilities | get_capabilities | 검증 결과/버전 및 grant 별도 |
 | 내보내기/가져오기 | /v2/packages | export/import_package | schema version, scope, explicit approval |
 

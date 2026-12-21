@@ -1,5 +1,7 @@
 # zae-vis v2 — 설계 기준
 
+[Phase 4 사용 예시와 검증 범위](phase4-exit.md) · [현재 진행 기록](progress.md)
+
 상태: Phase 0 설계 종료 / Phase 1 준비 / 2026-11-29 / 기준 소스: 522c9305afd26e16b9fafe48eef1e5a8a9e125fa
 
 ## Vision
