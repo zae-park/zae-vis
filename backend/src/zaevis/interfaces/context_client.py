@@ -13,6 +13,8 @@ from zaevis.domain.core import Scope
 from zaevis.domain.work import ProjectStatus, TaskStatus
 from zaevis.interfaces.agent_cli import Settings, send
 from zaevis.interfaces.agent_result import Response
+from zaevis.interfaces.agent_secrets import IdentityDenied
+from zaevis.interfaces.context_recovery import Selection, SelectionStore, Window
 
 type Transport = Callable[[Settings, bytes], Awaitable[Response]]
 
@@ -51,7 +53,8 @@ def validate(reply: Response, request: ContextRequest) -> ContextPackage:
         json.dumps(reply["result"], allow_nan=False)
     )
     if (
-        package.scope != request.scope
+        package.model_dump(mode="json") != reply["result"]
+        or package.scope != request.scope
         or package.budget.limit != request.budget_bytes
         or package.budget.used != len(content_bytes(package))
         or request.expected_task_revision not in (None, package.task_revision)
@@ -62,8 +65,13 @@ def validate(reply: Response, request: ContextRequest) -> ContextPackage:
 
 class ContextClient:
     def __init__(
-        self, transport: Transport = local, clock: Callable[[], float] = time.monotonic
+        self,
+        transport: Transport = local,
+        clock: Callable[[], float] = time.monotonic,
+        *,
+        store: SelectionStore | None = None,
     ) -> None:
+        self.store = store
         self.transport = transport
         self.clock = clock
         self.settings: Settings | None = None
@@ -84,6 +92,80 @@ class ContextClient:
         self._pending = self._action = None
         self.phase = Phase.UNBOUND
         self._review_required = False
+        if self.store:
+            self.store.forget()
+
+    def remember(self) -> None:
+        if (
+            not self.store
+            or not self.settings
+            or not self.current
+            or self.phase != Phase.READY
+        ):
+            raise ValueError("confirmed selection required")
+        self.store.save(
+            Selection(
+                profile_id=self.settings.profile_id,
+                generation=self.settings.generation,
+                scope=self.current.scope,
+                task_revision=self.current.task_revision,
+            )
+        )
+
+    async def resume(self, settings: Settings) -> None:
+        if not self.store or self.settings:
+            raise ValueError("resume requires a fresh client and a private store")
+        try:
+            saved = self.store.read()
+        except (IdentityDenied, OSError, ValueError):
+            return
+        if (saved.profile_id, saved.generation) != (
+            settings.profile_id,
+            settings.generation,
+        ):
+            self.unbind()
+            return
+        self.settings, self.scope = settings, saved.scope
+        self._review_required = True
+        await self.recover()
+        if self.current and saved.task_revision != self.current.task_revision:
+            self.error = "TASK_CHANGED"
+
+    async def recover(self) -> ContextPackage | None:
+        return await self.step(refresh=True)
+
+    async def render(
+        self, window: Window | None, *, query: str | None = None
+    ) -> str | None:
+        if window and window.remaining <= 0:
+            self._block_capacity()
+            return None
+        for search in (query, None) if query and window else (None,):
+            package = await self.step(refresh=True, query=search)
+            if not package or self.current is not package or self.phase != Phase.READY:
+                return None
+            rendered = package.model_dump_json()
+            if window is None:
+                return rendered
+            try:
+                size = window.count(rendered)
+                if type(size) is not int or size <= 0:
+                    raise ValueError
+            except Exception:  # noqa: BLE001 - tokenizer plugins must fail closed
+                self._block_capacity()
+                return None
+            if self.current is not package:
+                return None
+            if size <= window.remaining:
+                return rendered
+        self._block_capacity()
+        return None
+
+    def _block_capacity(self) -> None:
+        self._sequence += 1
+        self._pending = self._action = self.current = None
+        self.phase = Phase.BLOCKED
+        self.error = "CONTEXT_BUDGET_EXCEEDED"
 
     def select(self, settings: Settings, scope: Scope) -> None:
         self.unbind()
@@ -174,6 +256,7 @@ class ContextClient:
         expected: int | None,
         limit: int,
     ) -> ContextPackage | None:
+        failure = "UNAVAILABLE"
         try:
             request = ContextRequest(
                 workspace_id=scope.workspace_id,
@@ -204,13 +287,15 @@ class ContextClient:
                     "retryable": True,
                 }:
                     break
+            if reply.get("code") in ("UNSUPPORTED_VERSION", "CONTEXT_BUDGET_EXCEEDED"):
+                failure = str(reply["code"])
             package = validate(reply, request)
         except (ValueError, TypeError, OSError, RuntimeError, RecursionError):
             if seq == self._sequence:
                 self.phase = Phase.BLOCKED
                 self._baseline = None
                 self._review_required = True
-                self.error = "UNAVAILABLE"
+                self.error = failure
             return None
         self.current = package
         self._last = self.clock()

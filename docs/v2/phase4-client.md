@@ -136,3 +136,10 @@ async def start(settings, scope):
         return
     return latest.state
 ```
+
+## P4-08 복원과 모델 전달
+
+- 사용자가 선택한 전용 POSIX 디렉터리(0700)에 대해 `store = SelectionStore(path)`를 구성하고 `ContextClient(store=store)`에 전달한다. 기본은 메모리 전용이다. 현재 선택을 확인하고 저장에 동의할 때만 `client.remember()`로 그 시점의 참조를 기록한다. 저장 해제는 `store.forget()`, 로그아웃은 `client.unbind()`다. 삭제 오류가 나면 사용자에게 알리고 파일 삭제를 확인한다.
+- 새 프로세스에서 `await client.resume(settings)` 후 REVIEW이면 현재 패키지와 변경 표시를 사용자에게 보여 준다. TASK_CHANGED이면 이전 계획을 폐기한다. 사용자가 확인해야 confirm이 가능하다. UNBOUND이면 범위를 다시 선택한다. 압축 알림을 받거나 사용자가 재조회를 선택하면 `await client.recover()`를 실행한다. 요약문은 입력으로 받지 않는다.
+- 시작 조회와 확인을 마치고 `await client.render(Window(total=32768, conversation=22576, system=1000, tools=1000, reserve=4096, count=count_tokens), query=q)`의 반환 문자열만 참고 데이터로 전달한다. count_tokens는 실제 모델의 토크나이저를 사용하고 메시지 포장 비용은 미리 예약한다. None이면 중단한다. 창 미상은 `render(None)`으로 필수 조회만 제공하며 수용 여부는 미확인이다. 행동 전 for_action과 실행 권한 확인은 별도로 수행한다.
+- 지원 근거는 위 제품 표와 tests/test_context_recovery.py다. 자동 복원은 호스트가 이벤트를 연결한 참조 호출자에서만 시험했다. 외부 제품에서는 수동 재조회 절차를 사용한다.
