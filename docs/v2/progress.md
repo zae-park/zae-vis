@@ -428,3 +428,9 @@
 - Phase 4 종료 검수 범위를 바탕으로 [블로그 제출 v4 #14](https://github.com/zae-park/zae-park.github.io/issues/14)를 등록했다. 필수/참고 맥락, 예산, 갱신과 복원 메커니즘 및 미검증 외부 모델 행동을 구분했다. 작성·배포는 별도 편집 단계다.
 - [Phase 5 설계 초안](phase5-design.md)에 P5-01~P5-10, 기존 계약 재사용, 최소 작업 권한, lease/fence 복구, 근거·UI, 실제 모델 기반 두 에이전트 실증 및 H01~H12를 정리했다. 설계 검토 단계이며 구현은 승인 이후 CURRENT에 지정한다.
 - 문서·블로그 제출만 변경했다. 애플리케이션 테스트는 실행하지 않았다. Phase 4 dev PASS 및 main 별도 승인 원칙을 유지한다.
+
+### 에이전트 독립적 관찰 및 Computer Use 확장 경계
+
+- 사용자 설계 요청에 따라 [확장 경계](agent-observation-boundary.md)를 추가하고 [Phase 5 설계](phase5-design.md), [로드맵](roadmap.md), [아키텍처](architecture.md)와 [설계 원칙](README.md)을 일치시켰다. Computer Use는 수집 경로이며 실행 엔진/래퍼 또는 신규 지식 유형이 아니다. Observation→Event, Evidence→Artifact Version, 의미→기존 Knowledge Lifecycle로 매핑한다.
+- P5-01, P5-04 및 H08에 코드 외 합성 관찰/문서 근거와 동일 인계 계약 검증을 명시했다. 기존 P5-09/H11 실제 에이전트 PoC와 P4 종료 판정은 유지한다. P6는 공통 수집 포트/명시 제출, 권한·민감정보·선택 보존·계보·실패 검증, P7은 인증 원격 접근, P8은 멀티모달 locator/추출·검색 평가로 분리했다. 신규 API/DB/collector 및 실제 제품 자동 수집은 미구현이다.
+- 문서만 보완했다. 애플리케이션 테스트는 실행하지 않았으며 활성 P5 작업은 사용자 착수 승인 이후 지정한다. main 변경 없음.
