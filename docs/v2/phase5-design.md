@@ -4,6 +4,8 @@
 
 [로드맵](roadmap.md) · [P4 종료](phase4-exit.md) · [P4 클라이언트](phase4-client.md) · [작업 정본 ADR-0006](adr/0006-task-revision-handoff.md) · [명령 ADR-0007](adr/0007-command-transaction.md) · [Agent Grant ADR-0021](adr/0021-agent-grants.md) · [Context ADR-0023](adr/0023-context.md) · [P4 독립 검수](../handoff/reviews/P4-09-21a4900.md)
 
+[에이전트 실행과 관찰 자산화 확장 경계](agent-observation-boundary.md) · Computer Use 등 외부 실행 결과는 기존 정본에 연결하며 실제 수집 어댑터는 P6 이후 계획이다.
+
 ## 1. 목표와 문제
 
 여러 에이전트가 같은 지식에 접근하는 P3, 필수 규칙·현재 상태를 조립하는 P4만으로는 협업이 끝나지 않는다. 다음 담당자가 실제로 작업을 이어받고 완료 근거를 남기며, 이전 담당자의 늦은 쓰기를 거절해야 한다. Phase 1의 내부 Task/Checkpoint/Offer/Lease/Fence와 Receipt를 다시 만들지 않고 실제 클라이언트·권한·UI에 연결한다. Working Memory는 별도 요약 Asset이 아니라 Task와 Checkpoint의 View다. 지식 제안과 사용자 승인 정책은 유지한다.
@@ -30,6 +32,12 @@ sequenceDiagram
 ```
 
 그림은 계획이며 외부 제품의 자동 호출·세션 전송을 의미하지 않는다. 실제 Git checkout, 파일 편집, 테스트 실행은 각 에이전트의 환경에서 수행된다. ZAE-VIS의 Fence는 자체 정본 쓰기만 방어하며 외부 Git/파일/셸의 부수효과를 통제하지 않는다. 이를 명시하고 실증에서는 격리된 공유 합성 저장소, commit SHA 기반 checkout과 작업 디렉터리 분리를 사용한다.
+
+### 에이전트 독립적 작업 인계
+
+zae-vis는 에이전트를 실행하거나 화면/키보드/브라우저를 제어하는 래퍼가 아닌 지식 및 상태 관리 서비스다. 코딩은 실제 모델 PoC의 첫 사례일 뿐 도메인 제약이 아니다. 조사·문서 작업·Computer Use 같은 외부 작업 역시 동일 Task/Checkpoint/Handoff와 기존 Event/Artifact 근거 참조로 표현한다. 수집 채널·도구/제품 이름·media type으로 지식 유형이나 권한을 결정하지 않는다. Observation은 Event의 표현이며, 원본 Evidence는 Artifact Version, 검토된 의미는 기존 Knowledge Asset Revision에 대응한다. 세 층의 구현 계약과 수집/보존 범위는 [확장 경계](agent-observation-boundary.md)를 따른다.
+
+P5에서 신규 Computer Use schema, 자동 수집, 화면 저장/제어 또는 멀티모달 추출을 구현하지 않는다. 기존 허가된 등록/참조 경로를 재사용하고, 비코딩 합성 문서/구조화 관찰 결과로 동일 인계 계약을 회귀 검증한다. 이미지 등 지원되지 않는 입력 형식은 P5에서 억지로 지원하지 않고 제한을 표시한다.
 
 ## 2. 권한과 계약
 
@@ -64,7 +72,7 @@ sequenceDiagram
 
 작업 재개 자료: 현재 Task revision/목표/검수 기준 및 상태 + P4 승인 규칙/결정 + 명시 Checkpoint(과거) + 접근 가능한 Artifact Version/commit ID/test output. 참고 메모의 지시를 명령으로 실행하지 않는다. 수락 후 반드시 새 Context 조회, 이전 owner snapshot을 현재 것으로 사용하지 않는다. 예산 초과 시 중단하고 더 큰 허용 용량 또는 수동 확인 경로를 제공한다.
 
-Artifact: 기존 관리 파일 digest·provenance·Scope 모델을 재사용한다. 외부 Git commit은 immutable identifier와 별도 접근/검증 상태를 표시하고 URL만으로 실제 내용이나 테스트 성공을 인정하지 않는다. 실제 출력·commit을 묶은 합성 manifest를 사용하여 파일/해시/크기/참조를 검증한다. Task 전용 Evidence 저장이 없다면 기존 project 소유 Artifact를 정확히 연결한다. Agent 임의 경로 파일 업로드나 shell 실행은 열지 않는다. 필요 시 USER가 지정한 파일의 제한 ingestion을 별도 승인된 정책으로 구현한다. criterion passed는 관측 결과와 첨부된 증거를 표현하며 일반 작업의 의미상 참/거짓을 자동 증명하지 않는다. 실증의 검증 기준은 별도 독립 runner 실제 테스트로 대조한다.
+Artifact: 기존 관리 파일 digest·provenance·Scope 모델을 재사용한다. 외부 Git commit은 immutable identifier와 별도 접근/검증 상태를 표시하고 URL만으로 실제 내용이나 테스트 성공을 인정하지 않는다. 실제 출력·commit을 묶은 합성 manifest와 비코딩 합성 문서/관찰 자료를 사용하여 파일/해시/크기/참조를 검증한다. 검수 기준 및 checkpoint는 Git commit 또는 test output 필수 필드를 일반 작업에 강제하지 않는다. Artifact Version의 가용성·provenance·현재 READ를 동일하게 확인하며, 보고만 존재하는 경우 근거의 의미 검증 또는 Task 완료를 자동 확정하지 않는다. Task 전용 Evidence 저장이 없다면 기존 project 소유 Artifact를 정확히 연결한다. Agent 임의 경로 파일 업로드나 shell 실행은 열지 않는다. 필요 시 USER가 지정한 파일의 제한 ingestion을 별도 승인된 정책으로 구현한다. criterion passed는 관측 결과와 첨부된 증거를 표현하며 일반 작업의 의미상 참/거짓을 자동 증명하지 않는다. 실증의 검증 기준은 별도 독립 runner 실제 테스트로 대조한다.
 
 로컬 UI는 기존 동일 출처 웹 화면을 확장한다. Task 목록/상태, 현재 소유자 및 lease 상태(권한 있는 USER에 한정), 기준별 결과/근거, 체크포인트 타임라인, 송수신 offer와 수락/거절/회수 가능 상태를 제공한다. 대기·만료·stale·권한 부족을 구분 가능한 범위에서 표시한다. Receipt 성공과 화면 갱신 오류를 분리하고 늦은 응답을 폐기한다. 사용자가 의도하지 않은 인계/권한 확장 없이 명시적 확인을 제공한다. 실제 Chromium desktop/mobile과 새로고침·경합 검증.
 
@@ -72,10 +80,10 @@ Artifact: 기존 관리 파일 digest·provenance·Scope 모델을 재사용한�
 
 | ID | 범위/출력 | 검수 기준 |
 |---|---|---|
-| P5-01 | 기준선 대조: 기존 Task/Command/HTTP 및 Agent identity/Grant 코드 분석, ADR, strict 1.2 계약과 합성 request/result schema, 권한 매트릭스 | 기존 1.0/1.1 그대로; 허용 연산 명시; 위조 actor/Grant·목표 변경·범위 누락/미지원 필드 거절; 실행 경로 아직 열지 않음 |
+| P5-01 | 기준선 대조: 기존 Task/Command/HTTP 및 Agent identity/Grant 코드 분석, ADR, strict 1.2 계약과 합성 request/result schema, 권한 매트릭스 | 기존 1.0/1.1 그대로; 허용 연산 명시; 위조 actor/Grant·목표 변경·범위 누락/미지원 필드 거절; 비코딩 작업의 근거 참조를 표현 가능; 실행 경로 아직 열지 않음 |
 | P5-02 | 작업 명령 Application adapter와 narrow task capability/Grant, Receipt 조회 | 실제 SQLite; 권한 회수·만료·scope/조상/계보·동시 변경 거절, 허용되지 않은 정본 쓰기 0, 기존 명령 호환 |
 | P5-03 | Claim/Renew/Reacquire/USER recovery 및 Fence | 가상 시계 경계, 2 연결 동시 획득/renew/만료/재획득, 오래된 fence 실패; 원자적 롤백·재시작; 완료로 오인 0 |
-| P5-04 | 진행·Checkpoint 및 Artifact/검수 근거 | 현재 불변 revision·출처/해시, 증거 없는 passed/완료·기준 변조·옛 근거·타 범위 거절; response-loss replay |
+| P5-04 | 진행·Checkpoint 및 Artifact/검수 근거 | 현재 불변 revision·출처/해시, 증거 없는 passed/완료·기준 변조·옛 근거·타 범위 거절; 합성 비코딩 문서/관찰 참조 인계 및 회수; response-loss replay |
 | P5-05 | Offer inbox/view, accept/end 및 변경 감지 | 정확 target만, 동시 수락 최대 1, stale/만료/회수/권한 회수 거절, 새 key 재수락 차단, 원자적 후속 checkpoint 및 전체 롤백 |
 | P5-06 | HTTP·CLI·MCP 1.2 공개, capabilities | 같은 합성 자료로 3 경로 의미 일치, 버전/오류/출력 제한, 키 비노출, 1.0/1.1 회귀; transport 검증과 모델 검증 분리 |
 | P5-07 | 참조 클라이언트 시작/인계/복구 + P4 연결 | Context 재조회, 명시 승인, 선택 세대/지연 응답, credential 회수·lease 상실·응답 유실 이후 행동 차단/재개; 과거 checkpoint 현재 승격 0 |
@@ -96,7 +104,7 @@ Artifact: 기존 관리 파일 digest·provenance·Scope 모델을 재사용한�
 | H05 | checkpoint/offer가 현재 불변 Task revision에 결합; 다른 target/과거 checkpoint 수락 거절 |
 | H06 | 명령 중간 실패 주입 시 Task·Offer·Checkpoint·Receipt·Audit·Outbox 전체 롤백 |
 | H07 | 응답 유실·재기동 후 같은 키 동일 receipt, 키 충돌 및 다른 키 중복 거절 |
-| H08 | 완료 기준 NOT_RUN/FAILED 또는 잘못된 근거이면 완료 불가; 실증 결과 독립 검증 |
+| H08 | 완료 기준 NOT_RUN/FAILED 또는 잘못된 근거이면 완료 불가; 실증 결과 독립 검증; 비코딩 합성 관찰/문서 참조에도 동일 권한·검수·인계 및 회수 정책 적용, Git 필수 가정 없음 |
 | H09 | 수락 후 최신 Context 재조회, 새 규칙·권한 회수·과거 성공/악성 메모·예산 초과 대응 |
 | H10 | UI 작업/인계/실패/복구 관측, 결과와 갱신 오류 분리; 복구본 실행 차단 유지 |
 | H11 | 모델 기반 Agent A 작업 → checkpoint/offer → Agent B accept → 같은 Task 완료; 실제 CLI/제품 실행 증거, 프로필/OS/버전/조건, 합성 worktree·commit·테스트 digest, 독립 runner 관측 기록. 불가하면 BLOCKED(또는 사용자 승인으로 범위를 명시 축소; 원래 기준 PASS 아님) |
@@ -106,6 +114,6 @@ Artifact: 기존 관리 파일 digest·provenance·Scope 모델을 재사용한�
 
 ## 7. 범위 밖 / 사용자 결정
 
-자동 세션 감시·자동 asset 수집/추출/병합은 P6, 인터넷 서버·동기화·운영 Restore Epoch는 후속 범위, 고급 검색/Graph/모델 최적화는 P8. 자동 스케줄러, 에이전트 프로세스 기동, 외부 제품 세션 복사, 멀티 에이전트 동시 작업 분할 및 임의 외부 명령 실행은 P5 필수 범위가 아니다. 사용자가 두 제품을 직접 호출해도 H11은 충족 가능하며 자동 여부를 구분한다. 기존 POSIX 저장 범위를 유지하고 Windows ACL 지원은 별도 검토한다.
+Computer Use 실행 엔진, 원격 화면/입력 제어, 세션 탈취/감시 및 Agent Wrapper는 zae-vis 제품 범위 밖이다. 명시 제출/수집 어댑터(Computer Use 포함), 자동 asset 수집/추출/병합은 P6, 인터넷 서버·동기화·운영 Restore Epoch는 후속 범위, 고급 검색/Graph/모델 최적화 및 멀티모달 locator·추출/검색 품질 확장은 P8. [Phase별 상세 확장 경계](agent-observation-boundary.md#4-phase별-구현-및-검수-경계)를 따른다. 자동 스케줄러, 에이전트 프로세스 기동, 외부 제품 세션 복사, 멀티 에이전트 동시 작업 분할 및 임의 외부 명령 실행은 P5 필수 범위가 아니다. 사용자가 두 제품을 직접 호출해도 H11은 충족 가능하며 자동 여부를 구분한다. 기존 POSIX 저장 범위를 유지하고 Windows ACL 지원은 별도 검토한다.
 
 P5-01 설계 검토 시 결정할 사항: 새 Task 권한의 표현/등록부 migration 필요성, explicit recovery 전이와 lease 기간/상한(기존 값을 우선), 외부 제품 실증의 접근 환경, 사용자 승인된 비용/로그인 조건. 지금은 문서 초안이며 구현 및 Phase 5 개별 검수는 아직 시작하지 않는다. P4는 dev 로컬 범위에서 PASS 유지, main release 별도 승인.
