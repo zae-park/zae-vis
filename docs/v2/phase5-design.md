@@ -1,6 +1,6 @@
 # Phase 5 — 에이전트 작업 인계와 검증 가능한 재개
 
-설계 초안 (2026-12-22 KST) · 기준 dev `43eafe31c85e99d3e5192135107cacb25c163d3e`, P4 구현 `21a4900554528f16940761834bc90e4135dfd8fb` · 구현 미착수. 사용자 설계 검토 후 CURRENT에 첫 구현 단위를 지정한다.
+설계 초안 (2026-12-22 KST) · 기준 dev `43eafe31c85e99d3e5192135107cacb25c163d3e`, P4 구현 `21a4900554528f16940761834bc90e4135dfd8fb` · 구현 미착수. 사용자 설계 검토 후 CURRENT에 선행 보완 P5-00을 지정한다. P5-00 독립 PASS 후 기존 P5-01~P5-10을 진행한다.
 
 [로드맵](roadmap.md) · [P4 종료](phase4-exit.md) · [P4 클라이언트](phase4-client.md) · [작업 정본 ADR-0006](adr/0006-task-revision-handoff.md) · [명령 ADR-0007](adr/0007-command-transaction.md) · [Agent Grant ADR-0021](adr/0021-agent-grants.md) · [Context ADR-0023](adr/0023-context.md) · [P4 독립 검수](../handoff/reviews/P4-09-21a4900.md)
 
@@ -78,14 +78,17 @@ Artifact: 기존 관리 파일 digest·provenance·Scope 모델을 재사용한�
 
 ## 5. 실행 백로그 및 독립 검수
 
+[선행 보완 P5-00 상세 설계 및 E00–E08](phase5-00-design.md)를 먼저 구현·독립 검수한다. 현재 근거 검증 경계를 공통화하고 기존 명령 및 Context 회귀를 검증한다. 기존 H01–H12 및 Phase 4 종료 PASS는 유지한다. P5-00 PASS 전 P5-01은 시작하지 않는다.
+
 | ID | 범위/출력 | 검수 기준 |
 |---|---|---|
-| P5-01 | 기준선 대조: 기존 Task/Command/HTTP 및 Agent identity/Grant 코드 분석, ADR, strict 1.2 계약과 합성 request/result schema, 권한 매트릭스 | 기존 1.0/1.1 그대로; 허용 연산 명시; 위조 actor/Grant·목표 변경·범위 누락/미지원 필드 거절; 비코딩 작업의 근거 참조를 표현 가능; 실행 경로 아직 열지 않음 |
+| P5-00 | 기존 근거 무결성/현재 효력, Context 및 Task/Checkpoint/Handoff 검증 보강 | E00–E08: 실제 파일·locator·권한·계보·철회·경합·롤백 및 비코딩 관찰 자료; 독립 PASS 후 P5-01 |
+| P5-01 | 기준선 대조: 기존 Task/Command/HTTP 및 Agent identity/Grant 코드 분석, ADR, strict 1.2 계약과 합성 request/result schema, 권한 매트릭스 | 기존 1.0/1.1 그대로; 허용 연산 명시; 위조 actor/Grant·목표 변경·범위 누락/미지원 필드 거절; 비코딩 작업의 근거 참조 및 허가된 제한 조회 계약 명시; P5-00 검증 재사용; 실행 경로 아직 열지 않음 |
 | P5-02 | 작업 명령 Application adapter와 narrow task capability/Grant, Receipt 조회 | 실제 SQLite; 권한 회수·만료·scope/조상/계보·동시 변경 거절, 허용되지 않은 정본 쓰기 0, 기존 명령 호환 |
 | P5-03 | Claim/Renew/Reacquire/USER recovery 및 Fence | 가상 시계 경계, 2 연결 동시 획득/renew/만료/재획득, 오래된 fence 실패; 원자적 롤백·재시작; 완료로 오인 0 |
 | P5-04 | 진행·Checkpoint 및 Artifact/검수 근거 | 현재 불변 revision·출처/해시, 증거 없는 passed/완료·기준 변조·옛 근거·타 범위 거절; 합성 비코딩 문서/관찰 참조 인계 및 회수; response-loss replay |
 | P5-05 | Offer inbox/view, accept/end 및 변경 감지 | 정확 target만, 동시 수락 최대 1, stale/만료/회수/권한 회수 거절, 새 key 재수락 차단, 원자적 후속 checkpoint 및 전체 롤백 |
-| P5-06 | HTTP·CLI·MCP 1.2 공개, capabilities | 같은 합성 자료로 3 경로 의미 일치, 버전/오류/출력 제한, 키 비노출, 1.0/1.1 회귀; transport 검증과 모델 검증 분리 |
+| P5-06 | HTTP·CLI·MCP 1.2 공개, capabilities | 같은 합성 자료로 3 경로 의미 일치, 필요 시 허가된 제한 artifact 조회 계약 검증, 버전/오류/출력 제한, 키 비노출, 1.0/1.1 회귀; transport 검증과 모델 검증 분리 |
 | P5-07 | 참조 클라이언트 시작/인계/복구 + P4 연결 | Context 재조회, 명시 승인, 선택 세대/지연 응답, credential 회수·lease 상실·응답 유실 이후 행동 차단/재개; 과거 checkpoint 현재 승격 0 |
 | P5-08 | 로컬 Task·Handoff 운영 화면 | Chromium desktop/mobile; 명시적 승인 및 Receipt 표시, 검수 기준별 근거, race/reload/권한 오류 및 기존 UI 회귀 |
 | P5-09 | 실제 두 에이전트 PoC + ChatGPT 지원 경로 조사/실측 | 두 별도 모델 기반 제품/프로필에서 동일 Task 이어받아 commit/test 결과 남김; 지원되지 않는 제품은 제한과 재현 조건, 합성 전송만으로 PASS 금지 |
