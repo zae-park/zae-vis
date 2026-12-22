@@ -434,3 +434,9 @@
 - 사용자 설계 요청에 따라 [확장 경계](agent-observation-boundary.md)를 추가하고 [Phase 5 설계](phase5-design.md), [로드맵](roadmap.md), [아키텍처](architecture.md)와 [설계 원칙](README.md)을 일치시켰다. Computer Use는 수집 경로이며 실행 엔진/래퍼 또는 신규 지식 유형이 아니다. Observation→Event, Evidence→Artifact Version, 의미→기존 Knowledge Lifecycle로 매핑한다.
 - P5-01, P5-04 및 H08에 코드 외 합성 관찰/문서 근거와 동일 인계 계약 검증을 명시했다. 기존 P5-09/H11 실제 에이전트 PoC와 P4 종료 판정은 유지한다. P6는 공통 수집 포트/명시 제출, 권한·민감정보·선택 보존·계보·실패 검증, P7은 인증 원격 접근, P8은 멀티모달 locator/추출·검색 평가로 분리했다. 신규 API/DB/collector 및 실제 제품 자동 수집은 미구현이다.
 - 문서만 보완했다. 애플리케이션 테스트는 실행하지 않았으며 활성 P5 작업은 사용자 착수 승인 이후 지정한다. main 변경 없음.
+
+### Phase 5-00 선행 근거 검증 설계 (2026-12-22 KST)
+
+- [P5-00 상세 설계](phase5-00-design.md), E00–E08 및 [Phase 5 백로그](phase5-design.md) 갱신. 정적 검토에서 Agent/Context의 storage 메타데이터와 실제 관리 바이트 검증의 차이, Task/Checkpoint/Handoff의 현재 근거 검증 경계를 선행 보완 대상으로 기록했다. 실제 결함 재현 및 구현은 P5-00 착수 후 수행한다.
+- 기존 Phase 4 PASS와 P5-01~P5-10/H01~H12 유지. P5-00 구현 SHA의 전체 CI 및 별도 독립 PASS 후 P5-01 진입. 비코딩 합성 근거 검증 포함; Computer Use 수집 및 멀티모달은 기존 후속 범위 유지.
+- 문서 변경만 수행, 애플리케이션 테스트 미실행. 사용자 착수 승인 전 활성 작업 없음. main 변경 없음.
