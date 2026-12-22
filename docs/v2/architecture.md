@@ -26,6 +26,8 @@ flowchart TD
 | Repository | 저장소 독립적인 조회/변경 계약, transaction 및 멱등성 |
 | Infrastructure | DB, 파일, 검색 엔진, 모델 제공자, 배치 및 동기화 |
 
+외부 에이전트가 실행/추론/Computer Use를 직접 수행하며 zae-vis는 실행 래퍼가 아니다. Agent Interface의 수집 어댑터는 허용된 관찰 결과만 정규화하여 정본 명령 경계로 연결한다. 채널별 수집은 P6, 인증된 원격 접근은 P7, 멀티모달 추출/검색 확장은 P8이며 P5는 기존 참조를 재사용한 작업 유형 독립 인계를 검증한다. [관찰 자산화 확장 경계](agent-observation-boundary.md).
+
 의존성은 외부 계층에서 내부 계약 방향으로 흐른다. LLM과 검색 엔진은 application의 포트를 통해 사용하고 정본 저장소 직접 쓰기를 금지한다. 읽기 projection은 파생 데이터이며 정본과 불일치할 경우 재생성한다.
 
 ## 실행 흐름
