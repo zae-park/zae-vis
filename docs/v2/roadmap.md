@@ -9,10 +9,14 @@
 | 2 | 지식 생명주기 | extraction port, proposal, validator, conflict/approval, audit, Evolution Center 수동 검토 | 에이전트 직접 정본 쓰기 금지; 실패·재시도·중복·출처·승인·정정 테스트 |
 | 3 | 공통 에이전트 접근 | API/CLI/MCP 계약, 권한 및 client capability, import/export | 서로 다른 2개 이상 클라이언트가 동일 ID 조회/제안; 미허용 요청 거절; 실제 지원 범위 기록 |
 | 4 | [Context Assembly](phase4-design.md) | scope resolution, mandatory context, optional retrieval, budget, provenance | 검색 없이 필수 규칙과 작업 상태 보장, [시작·갱신·복원](phase4-client.md) 및 범위 누출 검증 |
-| 5 | 작업 인계 | checkpoint, offer/accept, lease/revision, artifact links, UI | 두 실제 에이전트가 동일 task 이어받아 결과 검증; ChatGPT는 지원되는 경로로 시험하고 제한 표기; 중복/실패/경합 테스트 |
-| 6 | 자동 자산화 | incremental collectors, event queue, extraction/consolidation, checkpoints, retry/monitoring, concept drift/자연어 질문 | 중단 후 재개, 재처리 멱등성, 사용자 승인 정책, 출처 유지; 실행 누락 표시 |
-| 7 | 원격 접근·동기화 | authenticated endpoint, transport, scope, sync, backup/restore | 여러 기기에서 일관된 정본 접근, 인증/충돌/오프라인/복구 테스트; 인터넷 노출 안전성 검증 |
-| 8 | 품질 고도화 | retrieval, graph, extraction, context optimization, eval datasets | 교체 가능한 처리 엔진; 추출 정확성, 근거 충실성, 검색/인계 품질 비교 실험 |
+| 5 | [작업 인계](phase5-design.md) | checkpoint, offer/accept, lease/revision, 입력 경로와 작업 유형에 독립적인 artifact links, UI | 두 실제 에이전트가 동일 task 이어받아 결과 검증; 비코딩 합성 근거로 동일 인계 계약 검증; ChatGPT는 지원되는 경로로 시험하고 제한 표기; 중복/실패/경합 테스트 |
+| 6 | 자동 자산화 | 공통 Collector Port, 명시 제출 및 incremental collectors (Computer Use 등 지원되는 관찰 결과), event queue, 선택 보존/민감정보 필터, extraction/consolidation, checkpoints, retry/monitoring, concept drift/자연어 질문 | 중단 후 재개, 재처리 멱등성, 사용자 승인 정책, 원본/파생 출처 유지, 수집 전 권한·민감정보 검증; 부분 성공과 실행 누락 표시 |
+| 7 | 원격 접근·동기화 | authenticated endpoint, transport, scope, sync, backup/restore, 기기·실행 환경 간 허가된 artifact 접근 | 여러 기기에서 일관된 정본 접근, 인증/충돌/오프라인/복구 테스트; 인터넷 노출 안전성 검증 |
+| 8 | 품질 고도화 | retrieval, graph, multimodal extraction/locator, OCR, context optimization, eval datasets | 교체 가능한 처리 엔진; 텍스트·이미지 근거 연결, 추출 정확성, 근거 충실성, 검색/인계 품질 비교 실험 |
+
+## 에이전트 실행과 수집의 확장 경계
+
+[확장 경계 설계](agent-observation-boundary.md): zae-vis는 에이전트 실행/Computer Use 래퍼가 아니라 지식·상태 정본 인프라다. Computer Use는 수집 경로이며 신규 지식 유형이 아니다. P5는 기존 Event/Artifact의 명시적 참조와 작업 유형 독립성을 검증하고, P6는 공통 수집/검증 및 가능한 외부 관찰 어댑터를, P7은 인증된 원격 접근을, P8은 멀티모달 지식 처리 품질을 다룬다. 외부 제품의 자동화 지원 여부는 실측하며 미지원은 수동 제출로 대체한다.
 
 ## 의존성 및 MVP
 Phase 1→2→3→4→5가 핵심 가치 경로. Phase 0에서 capability와 인터페이스 위험을 먼저 작은 실험으로 확인한다. Phase 6~8은 기본 인계 이후 고도화이며 원격 ChatGPT 검증에 필요한 경우 제한된 보안 연결 실험을 앞당긴다. 기존 UI/기능을 재현하는 작업은 핵심 경로에 강제하지 않는다.
