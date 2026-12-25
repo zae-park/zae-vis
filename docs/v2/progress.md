@@ -446,3 +446,5 @@
 - P5-00 [469f6c4 독립 검수 FAIL](../handoff/reviews/P5-00-469f6c4.md) 후 artifact_version_source와 knowledge_source의 순번 검사를 공유했다. 누락 시 필수 규칙 차단, 선택 근거 제외, 완료 명령 전체 롤백 회귀를 추가했다. 동일 SHA 재검증 대기.
 
 - [P5-00 보완 결과](../handoff/results/P5-00-41e29bd.md) · 41e29bd Python 3.12 및 3.13 각 367건, 서버 203건, 양 CI 성공. 독립 재검수 기록 대기.
+
+- [P5-00 독립 재검수 PASS](../handoff/reviews/P5-00-41e29bd.md) · 41e29bd에서 계보 누락 반례와 회귀 107건이 통과했다. 동일 SHA의 양 CI 성공을 확인했다. P5-01 미착수.
