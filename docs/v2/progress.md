@@ -444,3 +444,5 @@
 - P5-00 E00 · 50c0b19에서 신규 test_current_evidence.py와 기존 test_extraction.py를 함께 실행했다. 기존 추출 검사 15건 통과. 수정 전 신규 9건 실패. 같은 크기로 바꾼 원본이 Context에 남았고 누락·동일 크기 변경·범위 해시 불일치·미지원 locator·외부 참조·redaction·철회·링크가 파생 작업에 허용됐다. 기존 verify_sources는 메타데이터, _validate_artifacts는 범위와 READ만 확인하며 offer는 checkpoint의 판만 대조했다.
 - P5-00 · SQLite 현재 근거 검증과 관리 파일 범위 해시를 Context·Agent·Task·Checkpoint·Offer·Accept에 적용했다. 신규 legacy import의 관찰 범위를 whole로 명시하고 기존 재시도와 이력을 보존했다. 수정 전 재현 9건과 인계·HTTP·Chromium 대상 검증 통과. 동일 SHA 전체 검증 및 독립 검수 대기.
 - P5-00 [469f6c4 독립 검수 FAIL](../handoff/reviews/P5-00-469f6c4.md) 후 artifact_version_source와 knowledge_source의 순번 검사를 공유했다. 누락 시 필수 규칙 차단, 선택 근거 제외, 완료 명령 전체 롤백 회귀를 추가했다. 동일 SHA 재검증 대기.
+
+- [P5-00 보완 결과](../handoff/results/P5-00-41e29bd.md) · 41e29bd Python 3.12 및 3.13 각 367건, 서버 203건, 양 CI 성공. 독립 재검수 기록 대기.
