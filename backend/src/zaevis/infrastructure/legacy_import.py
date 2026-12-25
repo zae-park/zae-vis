@@ -154,7 +154,7 @@ class LegacyImportService:
         event_id = plan.identity(item, "event")
         artifact_id = plan.identity(item, "artifact")
         version_id = plan.identity(item, "version")
-        source = SourceRef(item.path, item.digest, event_id=event_id)
+        source = SourceRef("whole", item.digest, event_id=event_id)
         version = ArtifactVersion(version_id, artifact_id, item.digest, item.media_type, reference, (source,))
         prior = session.evidence.get_event(event_id, scope)
         stored = session.evidence.ingest_event(Event(
@@ -164,7 +164,10 @@ class LegacyImportService:
         if stored.id != event_id or stored.payload_ref != reference:
             raise EventConflict("legacy identity belongs to another original")
         if prior is not None:
-            if session.evidence.get_version(version_id, scope) != version:
+            # Prior importers recorded the original path as an opaque locator.
+            # Recognize exact historical replays without promoting them to current evidence.
+            old = replace(version, provenance=(replace(source, locator=item.path),))
+            if session.evidence.get_version(version_id, scope) not in (version, old):
                 raise EventConflict("legacy identity has inconsistent stored provenance")
             return CommandResult(event_id, Outcome.REPLAYED, result_ref=version_id)
         owner = session.evidence.validate_source(source, scope)

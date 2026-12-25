@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
 from hashlib import sha256
 from pathlib import Path
@@ -10,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from zaevis.domain.core import Actor, Scope, require_source_read
 from zaevis.domain.evidence import SourceRef, SourceStatus, SourceTarget
+from zaevis.infrastructure.current_evidence import observation_range
 from zaevis.infrastructure.managed_files import (
     MANAGED_PREFIX,
     managed_path,
@@ -117,15 +117,11 @@ def verified_managed_bytes(root: Path, reference: str, digest: str, max_bytes: i
 
 
 def verify_observation(ref: SourceRef, data: bytes) -> bytes:
-    locator = ref.locator
-    if locator != "whole":
-        match = re.fullmatch(r"bytes:(0|[1-9][0-9]{0,6}):(0|[1-9][0-9]{0,6})", locator)
-        if match is None:
-            raise ExtractionSourceError(IssueCode.INVALID_LOCATOR, SourceStatus.ACTIVE)
-        start, end = map(int, match.groups())
-        if not 0 <= start < end <= len(data):
-            raise ExtractionSourceError(IssueCode.INVALID_LOCATOR, SourceStatus.ACTIVE)
-        data = data[start:end]
+    try:
+        start, end = observation_range(ref.locator, len(data))
+    except ValueError:
+        raise ExtractionSourceError(IssueCode.INVALID_LOCATOR, SourceStatus.ACTIVE) from None
+    data = data[start:end]
     if sha256(data).hexdigest() != ref.observed_hash:
         raise ExtractionSourceError(IssueCode.INTEGRITY_MISMATCH, SourceStatus.ACTIVE)
     return data

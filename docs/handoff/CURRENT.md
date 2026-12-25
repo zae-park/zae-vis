@@ -1,9 +1,9 @@
-# Phase 4 · 로컬 맥락 조립 종료 검수 완료
+# P5-00 · 현재 근거 무결성과 인계 기반 보강
 
-기준 21a4900554528f16940761834bc90e4135dfd8fb · [P4-09 검수](reviews/P4-09-21a4900.md) · [설계](../v2/phase4-design.md) · [클라이언트](../v2/phase4-client.md)
+기준 dev `50c0b194d489bea63ca62635deb9851a8a2f369a` · [설계 검토 기록](tasks/P5-planning.md) · [상세 설계와 E00–E08](../v2/phase5-00-design.md) · [Phase 5 작업 순서](../v2/phase5-design.md)
 
-MCP Inspector와 MCPorter에서 명시적 호출을 확인했다. 외부 AI 제품 자동 복원은 미검증이며 POSIX 전용 저장을 사용한다. dev 검수 완료. main 배포와 Phase 5는 착수하지 않았다.
+사용자 착수 승인과 설계 검토에 따라 P5-00만 활성화한다. [Phase 4 종료 판정](reviews/P4-09-21a4900.md)은 유지한다.
 
-## 다음 Phase 설계 검토 대기 (2026-12-22 KST)
+먼저 E00에서 Agent·Context, 관리 원본 검증, Task·Checkpoint·Handoff 경계별로 수정 전 실패 또는 기존 충족 근거를 기록한다. E01–E06에 따라 실제 관리 바이트·관찰 범위·계보·현재 효력과 권한을 검증한다. 과거 이력 조회와 무효 근거 교체를 보존하고, 두 연결의 경합·실패 롤백·재시작·비코딩 합성 자료 인계를 시험한다. 외부 파일 변경과 SQLite 트랜잭션의 원자성 한계를 명시한다.
 
-[Phase 5 설계 초안 및 작업 순서](../v2/phase5-design.md)와 [Phase 4 블로그 제출 #14](https://github.com/zae-park/zae-park.github.io/issues/14)를 등록했다. 현재는 설계 검토 상태이며 구현 가능한 활성 task가 없다. [P5-00 선행 보완 상세 설계](../v2/phase5-00-design.md)를 추가했다. 사용자 착수 승인 후 리뷰어가 P5-00을 첫 활성 작업으로 지정한다. E00–E08 구현 및 정확 SHA CI, 별도 독립 PASS 이후에만 기존 P5-01~P5-10으로 진행한다. Phase 4 종료 판정은 유지한다. 자동화 및 구현 에이전트는 이 문서만 보고 Phase 5를 시작하지 않는다.
+기존 공개 계약과 migration을 보존한다. Agent 1.2, 신규 수집·외부 접근은 제외한다. 구조 변경이 불가피하면 별도 설계 검토를 요청한다. E07–E08 및 [인계 규칙](README.md)에 따라 구현 결과와 독립 검수를 분리한다. 동일 구현 SHA의 전체 CI 성공과 독립 PASS 전까지 P5-01에 착수하지 않는다.

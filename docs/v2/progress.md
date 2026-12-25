@@ -440,3 +440,6 @@
 - [P5-00 상세 설계](phase5-00-design.md), E00–E08 및 [Phase 5 백로그](phase5-design.md) 갱신. 정적 검토에서 Agent/Context의 storage 메타데이터와 실제 관리 바이트 검증의 차이, Task/Checkpoint/Handoff의 현재 근거 검증 경계를 선행 보완 대상으로 기록했다. 실제 결함 재현 및 구현은 P5-00 착수 후 수행한다.
 - 기존 Phase 4 PASS와 P5-01~P5-10/H01~H12 유지. P5-00 구현 SHA의 전체 CI 및 별도 독립 PASS 후 P5-01 진입. 비코딩 합성 근거 검증 포함; Computer Use 수집 및 멀티모달은 기존 후속 범위 유지.
 - 문서 변경만 수행, 애플리케이션 테스트 미실행. 사용자 착수 승인 전 활성 작업 없음. main 변경 없음.
+
+- P5-00 E00 · 50c0b19에서 신규 test_current_evidence.py와 기존 test_extraction.py를 함께 실행했다. 기존 추출 검사 15건 통과. 수정 전 신규 9건 실패. 같은 크기로 바꾼 원본이 Context에 남았고 누락·동일 크기 변경·범위 해시 불일치·미지원 locator·외부 참조·redaction·철회·링크가 파생 작업에 허용됐다. 기존 verify_sources는 메타데이터, _validate_artifacts는 범위와 READ만 확인하며 offer는 checkpoint의 판만 대조했다.
+- P5-00 · SQLite 현재 근거 검증과 관리 파일 범위 해시를 Context·Agent·Task·Checkpoint·Offer·Accept에 적용했다. 신규 legacy import의 관찰 범위를 whole로 명시하고 기존 재시도와 이력을 보존했다. 수정 전 재현 9건과 인계·HTTP·Chromium 대상 검증 통과. 동일 SHA 전체 검증 및 독립 검수 대기.

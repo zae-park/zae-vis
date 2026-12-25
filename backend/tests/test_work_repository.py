@@ -2,6 +2,8 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from threading import Barrier
 from uuid import UUID
@@ -33,6 +35,7 @@ from zaevis.domain.work import (
 )
 from zaevis.infrastructure.evidence import SQLiteEvidenceRepository
 from zaevis.infrastructure.knowledge import SQLiteKnowledgeRepository
+from zaevis.infrastructure.managed_files import ManagedFiles
 from zaevis.infrastructure.schema import JsonSchemaValidator
 from zaevis.infrastructure.sqlite import MIGRATIONS, migrate, transaction
 from zaevis.infrastructure.work import SQLiteWorkRepository
@@ -40,7 +43,7 @@ from zaevis.ports.work import TaskChange, WorkAccess, WorkRepository
 
 _NOW = datetime(2026, 11, 30, tzinfo=UTC)
 _LEASE = timedelta(minutes=30)
-_HASH = "a" * 64
+_HASH = sha256(b"synthetic").hexdigest()
 
 
 @dataclass
@@ -78,7 +81,8 @@ class Setup:
         evidence = SQLiteEvidenceRepository(self.path)
         artifact = Artifact(new_id(), scope)
         evidence.create_artifact(artifact)
-        version = ArtifactVersion(new_id(), artifact.id, _HASH, "text/plain", "synthetic")
+        storage = ManagedFiles(self.path.parent).publish(BytesIO(b"synthetic"), _HASH)
+        version = ArtifactVersion(new_id(), artifact.id, _HASH, "text/plain", storage)
         evidence.append_version(version, scope)
         return version.id
 
@@ -181,7 +185,7 @@ def test_checkpoint_revision_and_parent_scope(setup: Setup) -> None:
         wrong = Scope(project.workspace_id, project.project_id, s.scope.task_id)
         assert s.repo.get_task(wrong) is None
         assert s.repo.get_checkpoint(wrong, point.id) is None
-        with pytest.raises(PermissionError, match="outside consumer scope"):
+        with pytest.raises(PermissionError, match="unavailable"):
             s.repo.checkpoint(s.scope, task.revision, task.fence,
                               replace(notes, artifacts=(s.artifact(project),)), s.owner)
     with transaction(s.path) as connection:
@@ -208,7 +212,8 @@ def test_checkpoint_decisions_are_revisioned_and_scoped(setup: Setup) -> None:
     evidence = SQLiteEvidenceRepository(s.path)
     scope = Scope(s.scope.workspace_id)
     event = evidence.ingest_event(Event(
-        new_id(), scope, "synthetic", "decision", "note", _NOW, _NOW, "blob", _HASH,
+        new_id(), scope, "synthetic", "decision", "note", _NOW, _NOW,
+        ManagedFiles(s.path.parent).publish(BytesIO(b"synthetic"), _HASH), _HASH,
     ))
     knowledge = SQLiteKnowledgeRepository(s.path, Registry(JsonSchemaValidator(), BUILTIN_TYPES))
     actor = s.owner.principal

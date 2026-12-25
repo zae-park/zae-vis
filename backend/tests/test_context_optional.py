@@ -20,6 +20,7 @@ from zaevis.domain.work import (
     TaskDetails,
     TaskStatus,
 )
+from zaevis.infrastructure.managed_files import managed_path
 from zaevis.interfaces.context_access import Snapshot, read_context
 from zaevis.ports.command import CommandSession
 from zaevis.ports.work import TaskChange
@@ -84,6 +85,11 @@ def test_optional(client: Client) -> None:
     assert isinstance(package, ContextPackage) and package.warnings == (
         "SEARCH_UNAVAILABLE",
     )
+    path = r.root / managed_path(ref.observed_hash)
+    path.write_bytes(b"other")
+    damaged = read_context(*args, req, search=search)
+    assert isinstance(damaged, Snapshot) and not damaged.ranked and damaged.rules == local.rules
+    path.write_bytes(b"proof")
     r.retract(ref)
     result = read_context(*args, req, search=search)
     assert isinstance(result, Snapshot) and not result.ranked

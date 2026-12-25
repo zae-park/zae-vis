@@ -1,6 +1,6 @@
 # P5-00 — 현재 근거 무결성과 인계 기반 보강
 
-설계 (2026-12-22 KST). 선행 작업/독립 검수 게이트. Phase 4의 기존 로컬 범위 PASS를 변경하지 않는다. 구현 미착수; CURRENT의 명시적 착수 지시가 필요하다.
+설계 (2026-12-22 KST). 선행 작업/독립 검수 게이트. Phase 4의 기존 로컬 범위 PASS를 변경하지 않는다. 착수 기준과 이력은 [인계 문서](../handoff/CURRENT.md)를 따른다.
 
 [Phase 5](phase5-design.md) · [관찰 자산화 확장 경계](agent-observation-boundary.md) · [출처 효력 ADR-0011](adr/0011-evidence-current-validity.md) · [Task ADR-0006](adr/0006-task-revision-handoff.md) · [Command ADR-0007](adr/0007-command-transaction.md) · [Context ADR-0023](adr/0023-context.md)
 
@@ -62,3 +62,10 @@ P5-01은 이 기준을 Agent 1.2에 맞는 근거 참조/제한 조회 계약 �
 P5-00 범위 밖: 새로운 Task capability/Agent 1.2 구현, API 변경, 자동 에이전트 실행, Computer Use/외부 모델 통합, screenshot/OCR/신규 locator, collector, 멀티모달, 동기화, 운영 restore, purge. 새 테이블/type 및 migration은 기본적으로 추가하지 않으며 불가피한 구조 변경은 별도 설계 검토를 요청한다. 실제 개인정보나 외부 계정 없이 합성 데이터만 사용한다.
 
 구현자는 context-handoff skill을 따르고 결과를 `docs/handoff/results/P5-00-<implementation-short-sha>.md`에 기록한다. 리뷰어는 별도 리뷰와 PASS/FAIL/BLOCKED를 기록한다. 사용자 착수 승인 및 CURRENT 활성화 이후에만 구현하며, P5-00 독립 PASS 전 P5-01을 시작하지 않는다. Phase 5 전체 완료 후 기존 블로그 인계 및 Phase 6 별도 승인 규칙을 유지한다.
+
+## 5. 구현 시 선택한 경계
+
+- 현재 근거는 기존 관리 파일 열기와 추출의 locator 해석을 공유한다. 파일을 열었을 때의 크기만큼 최대 1 MiB씩 읽고 조기 EOF와 뒤에 추가된 바이트를 검사한다. 추출 입력 상한 1 MiB와 Context 기본 8192바이트는 원본 파일 상한으로 사용하지 않는다. 기존 8 MiB 텍스트·128 MiB 오디오도 전체 읽기가 가능하다. bytes의 양 끝은 기존 7자리 무부호 정수 표현이고 끝은 제외한다.
+- 검증 호출당 경로 깊이 32, 중복 포함 256개 참조까지 허용한다. 각 소유 범위의 READ를 확인하고 각 노드의 직접 정정·철회 판정을 검사해 상위 무효화를 전파한다. 더 큰 파일과 중복 계보는 읽기 시간과 쓰기 잠금 시간을 늘릴 수 있다. 파일 시스템의 동시 외부 수정까지 SQLite가 원자적으로 보호하지 않는다.
+- 신규 legacy import는 원본 전체를 관찰하므로 whole을 기록한다. 기존 경로 locator의 동일 항목 재시도와 이력은 보존한다. 기존 경로·package-event처럼 관찰 범위를 확인할 수 없는 메타데이터는 현재 증거로 승격하지 않는다. 새 근거로 다시 등록해야 한다. 해시 일치는 주장이나 문서 내용의 사실성 판정에 쓰지 않는다.
+- 새 작업 상태에 남는 근거와 체크포인트가 고정하는 근거, 제안과 수락 시점의 근거를 검사한다. 과거 판에만 있는 무효 근거는 교체를 막지 않는다. 기존 권한과 영수증 재생 경계를 유지한다.

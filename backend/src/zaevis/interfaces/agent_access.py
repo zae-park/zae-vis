@@ -9,7 +9,7 @@ from uuid import UUID
 from zaevis.application.commands import CommandService
 from zaevis.domain.command import CommandEnvelope, Operation
 from zaevis.domain.core import Action, Actor, Grant, Scope, authorize
-from zaevis.domain.evidence import SourceRef, SourceStatus, SourceTarget
+from zaevis.domain.evidence import SourceRef, SourceTarget
 from zaevis.domain.registry import Registry
 from zaevis.infrastructure.command import Clock, SQLiteCommandExecutor
 from zaevis.infrastructure.extraction import source_storage
@@ -38,6 +38,12 @@ def require_access(ok: bool) -> None:
 def verify_sources(
     session: CommandSession, scope: Scope, roots: tuple[SourceRef | SourceTarget, ...]
 ) -> None:
+    session.evidence.verify_current(scope, roots, session.access)
+
+
+def _historical_sources(
+    session: CommandSession, scope: Scope, roots: tuple[SourceRef | SourceTarget, ...]
+) -> None:
     access = session.access
     remaining = 256
 
@@ -53,7 +59,7 @@ def verify_sources(
             SourceTarget.from_ref(source) if isinstance(source, SourceRef) else source
         )
         require_access(
-            session.evidence.current_status(target, consumer) == SourceStatus.ACTIVE
+            session.evidence.source_decision(target, consumer) is None
         )
         _, digest, parents = source_storage(
             session, consumer, target, provenance_limit=remaining
@@ -104,12 +110,14 @@ def _read(session: CommandSession, request: Request, scope: Scope) -> object:
             )
         )
         if item is not None:
-            verify_sources(session, scope, item.candidate.sources)
+            verify = _historical_sources if request.revision else verify_sources
+            verify(session, asset.scope, item.candidate.sources)
             return item
     if isinstance(request, GetTask):
         task = session.work.get_task(scope, request.revision)
         if task is not None:
-            verify_sources(
+            verify = _historical_sources if request.revision else verify_sources
+            verify(
                 session,
                 scope,
                 tuple(
@@ -207,6 +215,8 @@ class AgentAccess:
             result = reader.read(
                 actor, scope, lambda session: _read(session, req, scope)
             )
+            if isinstance(req, (GetKnowledge, GetTask)) and req.revision is None:
+                require_access(reader.read(actor, scope, lambda session: _read(session, req, scope)) == result)
         with self.identities.access(proof) as current:
             require_access(active_grants(current, self.clock()) == initial)
             return result

@@ -438,3 +438,33 @@ def test_source_disposition_rolls_back_with_command_metadata(api: Api) -> None:
                     "INSERT OR REPLACE INTO source_decision SELECT * FROM source_decision"):
             with pytest.raises(sqlite3.IntegrityError, match="immutable"):
                 connection.execute(sql)
+
+
+def test_task_rejects_unverified_evidence(api: Api) -> None:
+    from zaevis.domain.evidence import Artifact, ArtifactVersion
+    from zaevis.infrastructure.evidence import SQLiteEvidenceRepository
+
+    repo = SQLiteEvidenceRepository(api.path)
+    scope = Scope(api.workspace, api.project)
+    artifact = Artifact(new_id(), scope)
+    repo.create_artifact(artifact)
+    version = ArtifactVersion(new_id(), artifact.id, "a"*64, "text/plain", "opaque")
+    repo.append_version(version, scope)
+    parent = f"{api.base}/projects/{api.project}/tasks"
+    task = str(new_id())
+    criterion = {"id": "a", "description": "review"}
+    details = {"objective": "Synthetic", "criteria": [criterion]}
+    assert api.post(parent, "task", {"task_id": task, "details": details}).status_code == 200
+    root = f"{parent}/{task}"
+    change = {"expected_revision": 1, "fence": 0, "details": details}
+    assert api.post(f"{root}/commands", "ready", {**change, "status": "ready"}).status_code == 200
+    assert api.post(f"{root}/commands", "start", {
+        **change, "expected_revision": 2, "status": "in_progress", "lease_seconds": 200,
+    }).status_code == 200
+    invalid = {**criterion, "result": "passed", "evidence": [str(version.id)]}
+    finish = {"expected_revision": 3, "fence": 1, "status": "completed",
+              "details": {**details, "criteria": [invalid]}}
+    notes = {"task_revision": 3, "fence": 1, "summary": "test", "artifacts": [str(version.id)]}
+    for route, body in (("commands", finish), ("checkpoints", notes)):
+        response = api.post(f"{root}/{route}", route, body)
+        assert response.status_code == 404 and str(version.id) not in response.text

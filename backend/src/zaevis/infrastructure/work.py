@@ -19,6 +19,7 @@ from zaevis.domain.core import (
     require_revision,
     require_source_read,
 )
+from zaevis.domain.evidence import SourceTarget
 from zaevis.domain.knowledge import utc
 from zaevis.domain.work import (
     Checkpoint,
@@ -35,10 +36,11 @@ from zaevis.domain.work import (
     lease_expiration,
 )
 from zaevis.infrastructure.evidence import (
+    SQLiteEvidenceRepository,
     optional_uuid,
-    resolve_artifact_version_scope,
     stored_scope,
 )
+from zaevis.infrastructure.knowledge import current_revision
 from zaevis.infrastructure.sqlite import write_transaction
 from zaevis.infrastructure.work_codec import (
     decode_decisions,
@@ -122,7 +124,8 @@ def _write_revision(connection: sqlite3.Connection, task: TaskState) -> None:
 
 def _validate_decisions(
     connection: sqlite3.Connection, scope: Scope, refs: tuple[DecisionRef, ...], access: WorkAccess,
-) -> None:
+) -> dict[UUID, Scope]:
+    owners: dict[UUID, Scope] = {}
     for ref in refs:
         row = cast(tuple[str, str | None] | None, connection.execute("""
             SELECT a.workspace_id, a.project_id
@@ -135,21 +138,25 @@ def _validate_decisions(
         if not owner.contains(scope):
             raise PermissionError("decision outside consumer scope")
         require_source_read(access.principal, access.grants, owner, access.now)
+        owners[ref.asset_id] = owner
+    return owners
 
 
-def _validate_artifacts(
-    connection: sqlite3.Connection, scope: Scope, refs: tuple[UUID, ...], access: WorkAccess,
+def _validate_evidence(
+    path: Path, connection: sqlite3.Connection, scope: Scope, details: TaskDetails,
+    access: WorkAccess, notes: CheckpointNotes | None = None,
 ) -> None:
-    for ref in refs:
-        owner = resolve_artifact_version_scope(connection, ref, scope)
-        require_source_read(access.principal, access.grants, owner, access.now)
-
-
-def _validate_criteria(
-    connection: sqlite3.Connection, scope: Scope, details: TaskDetails, access: WorkAccess,
-) -> None:
-    for criterion in details.criteria:
-        _validate_artifacts(connection, scope, criterion.evidence, access)
+    repo = SQLiteEvidenceRepository(path, connection=connection)
+    ids = [v for criterion in details.criteria for v in criterion.evidence]
+    if notes:
+        ids.extend(notes.artifacts)
+        owners = _validate_decisions(connection, scope, notes.decisions, access)
+        for ref in notes.decisions:
+            item = current_revision(connection, ref.asset_id, scope, access.now)
+            if item is None or item.revision != ref.revision:
+                raise PermissionError("unavailable")
+            repo.verify_current(owners[ref.asset_id], item.candidate.sources, access)
+    repo.verify_current(scope, tuple(SourceTarget(artifact_version_id=v) for v in ids), access)
 
 
 def _checkpoint(
@@ -167,11 +174,9 @@ def _checkpoint(
 
 
 def _write_checkpoint(
-    connection: sqlite3.Connection, task: TaskState, notes: CheckpointNotes, access: WorkAccess,
+    path: Path, connection: sqlite3.Connection, task: TaskState, notes: CheckpointNotes, access: WorkAccess,
 ) -> Checkpoint:
-    _validate_artifacts(connection, task.scope, notes.artifacts, access)
-    _validate_decisions(connection, task.scope, notes.decisions, access)
-    _validate_criteria(connection, task.scope, task.details, access)
+    _validate_evidence(path, connection, task.scope, task.details, access, notes)
     checkpoint = Checkpoint(new_id(), task, notes, access.principal.id)
     connection.execute("INSERT INTO task_checkpoint VALUES (?, ?, ?, ?, ?)", (
         str(checkpoint.id), _task_ids(task.scope)[2], task.revision, str(checkpoint.created_by),
@@ -284,10 +289,10 @@ class SQLiteWorkRepository:
             project = _project(connection, parent)
             if project is None or project.status != ProjectStatus.ACTIVE:
                 raise ValueError("task requires active project")
-            _validate_criteria(connection, scope, details, access)
             connection.execute("""
                 INSERT INTO work_task (workspace_id, project_id, id, current_revision) VALUES (?, ?, ?, 1)
             """, ids)
+            _validate_evidence(self._path, connection, scope, details, access)
             _write_revision(connection, task)
         return task
 
@@ -298,7 +303,7 @@ class SQLiteWorkRepository:
             task.require_current(change.revision)
             updated = advance(task, change.status, change.details, access.principal.id, access.now,
                               change.fence, change.lease_duration)
-            _validate_criteria(connection, scope, updated.details, access)
+            _validate_evidence(self._path, connection, scope, updated.details, access)
             _write_revision(connection, updated)
         return updated
 
@@ -319,7 +324,7 @@ class SQLiteWorkRepository:
             snapshot = _task(connection, scope, revision)
             if snapshot is None:
                 raise ValueError("task revision does not exist")
-            return _write_checkpoint(connection, snapshot, notes, access)
+            return _write_checkpoint(self._path, connection, snapshot, notes, access)
 
     def get_checkpoint(self, scope: Scope, checkpoint_id: UUID) -> Checkpoint | None:
         with self._reader() as connection:
@@ -342,6 +347,7 @@ class SQLiteWorkRepository:
             checkpoint = _checkpoint(connection, scope, checkpoint_id)
             if checkpoint is None or checkpoint.task.revision != task.revision:
                 raise ValueError("handoff requires a checkpoint at the current revision")
+            _validate_evidence(self._path, connection, scope, task.details, access, checkpoint.notes)
             offer = Handoff(new_id(), scope, checkpoint_id, revision, access.principal.id,
                             target.id, task.fence, expires_at)
             connection.execute("""
@@ -379,7 +385,7 @@ class SQLiteWorkRepository:
             next_task = replace(task, owner_id=access.principal.id, revision=task.revision + 1,
                                 fence=task.fence + 1, lease_until=lease_expiration(access.now, duration))
             _write_revision(connection, next_task)
-            accepted = _write_checkpoint(connection, next_task, checkpoint.notes, access)
+            accepted = _write_checkpoint(self._path, connection, next_task, checkpoint.notes, access)
             return _close(connection, offer, HandoffStatus.ACCEPTED, accepted)
 
     def close_offer(

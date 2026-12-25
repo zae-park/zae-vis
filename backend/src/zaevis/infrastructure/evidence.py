@@ -28,8 +28,10 @@ from zaevis.domain.evidence import (
     SourceStatus,
     SourceTarget,
 )
+from zaevis.infrastructure.current_evidence import verify
 from zaevis.infrastructure.sqlite import write_transaction
 from zaevis.ports.evidence import EventConflict, ProvenanceLimit
+from zaevis.ports.work import WorkAccess
 
 type _EventRow = tuple[str, str, str | None, str, str, str, str, str, str, str, str | None]
 
@@ -259,6 +261,9 @@ class SQLiteEvidenceRepository:
             SourceRef(locator, digest, optional_uuid(event_id), optional_uuid(source_version_id))
             for locator, digest, event_id, source_version_id in sources
         ))
+
+    def verify_current(self, scope: Scope, sources: tuple[SourceRef | SourceTarget, ...], access: WorkAccess) -> None:
+        verify(self, self._path.parent, scope, sources, access)
 
     def validate_source(self, source: SourceRef | SourceTarget, consumer_scope: Scope) -> Scope:
         with self._reader() as connection:

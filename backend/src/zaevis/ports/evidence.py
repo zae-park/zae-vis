@@ -15,6 +15,7 @@ from zaevis.domain.evidence import (
     SourceStatus,
     SourceTarget,
 )
+from zaevis.ports.work import WorkAccess
 
 
 class EventConflict(ValueError):
@@ -37,6 +38,8 @@ class EvidenceRepository(Protocol):
     def append_version(self, version: ArtifactVersion, scope: Scope) -> None: ...
 
     def get_version(self, version_id: UUID, consumer_scope: Scope, *, provenance_limit: int | None = None) -> ArtifactVersion | None: ...
+    def verify_current(self, scope: Scope, sources: tuple[SourceRef | SourceTarget, ...], access: WorkAccess) -> None: ...
+
     def validate_source(self, source: SourceRef | SourceTarget, consumer_scope: Scope) -> Scope:
         """Check target existence and scope only. Bytes and claims are reviewed separately."""
         ...

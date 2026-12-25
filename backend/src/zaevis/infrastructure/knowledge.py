@@ -192,6 +192,17 @@ def _revision_periods(
     return [(number, ValidityPeriod(_date(start), _date(end))) for number, start, end in rows]
 
 
+def current_revision(
+    connection: sqlite3.Connection, asset_id: UUID, scope: Scope, at: datetime,
+) -> AssetRevision | None:
+    asset = _asset(connection, asset_id)
+    if asset is None or not asset.scope.contains(scope) or asset.lifecycle != LifecycleState.ACTIVE:
+        return None
+    for number, validity in _revision_periods(connection, asset_id, asset.current_revision):
+        if validity.contains(at):
+            return _revision(connection, asset_id, number)
+    return None
+
 def _effective_revisions(
     periods: list[tuple[int, ValidityPeriod]], window: ValidityPeriod,
 ) -> tuple[int, ...]:
@@ -449,13 +460,7 @@ class SQLiteKnowledgeRepository:
     def get_current(self, asset_id: UUID, scope: Scope, at: datetime) -> AssetRevision | None:
         at = utc(at)
         with self._reader(scope) as connection:
-            asset = _asset(connection, asset_id)
-            if asset is None or not asset.scope.contains(scope) or asset.lifecycle != LifecycleState.ACTIVE:
-                return None
-            for number, validity in _revision_periods(connection, asset_id, asset.current_revision):
-                if validity.contains(at):
-                    return _revision(connection, asset_id, number)
-            return None
+            return current_revision(connection, asset_id, scope, at)
 
     def get_latest(self, asset_id: UUID, scope: Scope) -> AssetRevision | None:
         with self._reader(scope) as connection:
