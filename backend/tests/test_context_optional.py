@@ -1,10 +1,11 @@
 import sqlite3
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from test_agent_access import Client
 from test_context_access import allow
-from test_context_required import approve
+from test_context_required import approve, remove_first_source
 from test_validation import _approve, _candidate  # pyright: ignore[reportPrivateUsage]
 
 from zaevis.application.context import (
@@ -126,3 +127,19 @@ def test_checkpoint(client: Client) -> None:
     )
     assert isinstance(snap, Snapshot) and isinstance(snap.ranked[0], History)
     assert snap.ranked[0].untrusted and snap.ranked[0].task_revision == 3
+
+
+def test_incomplete_optional_lineage(client: Client) -> None:
+    allow(client)
+    r = client.runtime
+    approve(client, r.scope, "mandatory")
+    source = r.event(b"one")
+    candidate = _candidate(source, {"subject": "test", "predicate": "note", "value": "extra"})
+    key = _approve(r, replace(candidate, sources=(source, r.event(b"two"))))
+    request = ContextRequest(workspace_id=r.scope.workspace_id, project_id=r.scope.project_id, query="extra")
+    args = (client.api, client.profile.id, client.key, request)
+    initial = read_context(*args)
+    assert isinstance(initial, Snapshot) and len(initial.ranked) == 1
+    remove_first_source(client, key, 1)
+    current = read_context(*args)
+    assert isinstance(current, Snapshot) and not current.ranked and current.rules == initial.rules

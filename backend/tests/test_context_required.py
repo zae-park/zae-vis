@@ -165,3 +165,32 @@ def test_missing_rule_revision(client: Client) -> None:
         for _, ddl in triggers:
             db.execute(ddl)
     assert read(client, scope) == DENIED
+
+
+def test_missing_rule_source(client: Client) -> None:
+    allow(client)
+    r = client.runtime
+    key = approve(client, r.scope, "first")
+    approve(client, r.scope, "second", target=key)
+    initial = read(client, r.scope)
+    assert isinstance(initial, access.Snapshot)
+    r.retract(initial.rules[0].sources[0])
+    assert read(client, r.scope) == DENIED
+    remove_first_source(client, key, 2)
+    assert read(client, r.scope) == DENIED
+
+
+def remove_first_source(client: Client, key: UUID, revision: int) -> None:
+    with closing(sqlite3.connect(client.api.path)) as db, db:
+        triggers = db.execute(
+            "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND tbl_name='knowledge_source'"
+        ).fetchall()
+        for name, _ in triggers:
+            db.execute(f"DROP TRIGGER {name}")
+        db.execute(
+            "DELETE FROM knowledge_source WHERE position=0 AND proposal_id IN "
+            "(SELECT proposal_id FROM knowledge_revision WHERE asset_id=? AND revision=?)",
+            (str(key), revision),
+        )
+        for _, ddl in triggers:
+            db.execute(ddl)

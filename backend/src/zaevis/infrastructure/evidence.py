@@ -41,6 +41,18 @@ _EVENT_FIELDS = """
 """
 
 
+type SourceRow = tuple[int, str, str, str | None, str | None]
+
+
+def ordered_sources(rows: list[SourceRow]) -> tuple[SourceRef, ...]:
+    if any(row[0] != expected for expected, row in enumerate(rows)):
+        raise ValueError("incomplete evidence lineage")
+    return tuple(
+        SourceRef(locator, digest, optional_uuid(event), optional_uuid(version))
+        for _, locator, digest, event, version in rows
+    )
+
+
 def optional_uuid(value: str | None) -> UUID | None:
     return None if value is None else UUID(value)
 
@@ -250,17 +262,14 @@ class SQLiteEvidenceRepository:
             """, (str(version_id),)).fetchone())
             if row is None or not stored_scope(row[4], row[5]).contains(consumer_scope):
                 return None
-            sources = cast(list[tuple[str, str, str | None, str | None]], connection.execute("""
-                SELECT locator, observed_hash, event_id, artifact_version_id
+            sources = cast(list[SourceRow], connection.execute("""
+                SELECT position, locator, observed_hash, event_id, artifact_version_id
                 FROM artifact_version_source WHERE version_id = ? ORDER BY position LIMIT ?
             """, (str(version_id), -1 if provenance_limit is None else provenance_limit + 1)).fetchall())
             if provenance_limit is not None and len(sources) > provenance_limit:
                 raise ProvenanceLimit("artifact provenance exceeds limit")
         artifact_id, digest, media_type, storage_ref, _, _ = row
-        return ArtifactVersion(version_id, UUID(artifact_id), digest, media_type, storage_ref, tuple(
-            SourceRef(locator, digest, optional_uuid(event_id), optional_uuid(source_version_id))
-            for locator, digest, event_id, source_version_id in sources
-        ))
+        return ArtifactVersion(version_id, UUID(artifact_id), digest, media_type, storage_ref, ordered_sources(sources))
 
     def verify_current(self, scope: Scope, sources: tuple[SourceRef | SourceTarget, ...], access: WorkAccess) -> None:
         verify(self, self._path.parent, scope, sources, access)

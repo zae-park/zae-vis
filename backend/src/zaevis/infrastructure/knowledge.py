@@ -20,7 +20,7 @@ from zaevis.domain.core import (
     require_revision,
     require_source_read,
 )
-from zaevis.domain.evidence import SourceInactive, SourceRef, SourceStatus, SourceTarget
+from zaevis.domain.evidence import SourceInactive, SourceStatus, SourceTarget
 from zaevis.domain.knowledge import (
     AssetRevision,
     Candidate,
@@ -44,8 +44,10 @@ from zaevis.domain.knowledge import (
 )
 from zaevis.domain.registry import Registry
 from zaevis.infrastructure.evidence import (
+    SourceRow,
     check_scope_parent,
     optional_uuid,
+    ordered_sources,
     resolve_source_scope,
     scope_values,
     source_status,
@@ -96,14 +98,13 @@ def _proposal(connection: sqlite3.Connection, proposal_id: UUID) -> ProposalReco
      payload, epistemic, valid_from, valid_until, reliability, confidence, evidence_change) = row
     candidate = None
     if type_id is not None and schema_version is not None and payload is not None and epistemic is not None:
-        sources = cast(list[tuple[str, str, str | None, str | None]], connection.execute("""
-            SELECT locator, observed_hash, event_id, artifact_version_id
+        sources = cast(list[SourceRow], connection.execute("""
+            SELECT position, locator, observed_hash, event_id, artifact_version_id
             FROM knowledge_source WHERE proposal_id = ? ORDER BY position
         """, (str(proposal_id),)).fetchall())
         candidate = Candidate(
             TypedContent(type_id, schema_version, payload),
-            tuple(SourceRef(locator, digest, optional_uuid(event), optional_uuid(version))
-                  for locator, digest, event, version in sources),
+            ordered_sources(sources),
             EpistemicState(epistemic), ValidityPeriod(_date(valid_from), _date(valid_until)),
             reliability, confidence,
         )

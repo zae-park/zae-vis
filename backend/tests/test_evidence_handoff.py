@@ -220,3 +220,39 @@ def test_concurrent_withdrawal(setup: Setup) -> None:
             pending.result(timeout=5)
     with pytest.raises(PermissionError):
         finish()
+
+
+def test_missing_parent_blocks_finish(setup: Setup) -> None:
+    s = setup
+    t, doc, _ = prepare(s)
+    other = register(s, s.scope, b"second")
+    combo = register(
+        s,
+        s.scope,
+        b"combined",
+        tuple(
+            SourceRef("whole", v.digest, artifact_version_id=v.id) for v in (doc, other)
+        ),
+    )
+    (s.path.parent / managed_path(doc.digest)).write_bytes(b"damaged")
+    with transaction(s.path) as db:
+        triggers = db.execute(
+            "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name='artifact_version_source'"
+        ).fetchall()
+        for name, _ in triggers:
+            db.execute(f"DROP TRIGGER {name}")
+        db.execute(
+            "DELETE FROM artifact_version_source WHERE version_id=? AND position=0",
+            (str(combo.id),),
+        )
+        for _, sql in triggers:
+            db.execute(sql)
+    before = dump(s.path)
+    with pytest.raises(PermissionError):
+        s.service().change_task(
+            s.actor,
+            "finish",
+            t,
+            TaskChange(3, 1, TaskStatus.COMPLETED, details(combo.id)),
+        )
+    assert dump(s.path) == before
