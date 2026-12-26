@@ -448,3 +448,8 @@
 - [P5-00 보완 결과](../handoff/results/P5-00-41e29bd.md) · 41e29bd Python 3.12 및 3.13 각 367건, 서버 203건, 양 CI 성공. 독립 재검수 기록 대기.
 
 - [P5-00 독립 재검수 PASS](../handoff/reviews/P5-00-41e29bd.md) · 41e29bd에서 계보 누락 반례와 회귀 107건이 통과했다. 동일 SHA의 양 CI 성공을 확인했다. P5-01 미착수.
+
+### P5-01 상세 설계 확정 (2026-12-26 KST)
+
+- 기준 dev `29dd37ec43b645a3b700bba336d9bb9621033d1b`, [P5-00 독립 PASS](../handoff/reviews/P5-00-41e29bd.md) 및 구현 동일 SHA의 양 CI 성공 확인. [P5-01 상세 계약](phase5-01-design.md): Agent 1.2 신규 13개 연산, 기존 7개 상속, strict 요청/결과 스키마, task 정확 범위 6개 권한, versioned evidence 및 제한 조회, owner/lease/fence/USER 복구, receipt/실패 정책과 A01–A12 수용 기준. 정본 migration v1–11 보존; 별도 private profile DB의 additive task_permissions는 P5-02 범위.
+- 사용자 승인에 따라 P5-01 계약/fixture/합성 테스트 구현만 활성화한다. 현재 공개 1.0/1.1 및 Command/HTTP/CLI/MCP 실행 경로, Grant·DB와 cap 광고 변경 금지. P5-02는 독립 PASS 이후, 실제 1.2 공개는 P5-06. 기존 Phase 5 목표/범위와 H01–H12 유지. 이번 등록은 문서만 변경; 새로운 애플리케이션 테스트는 미실행. main 변경 없음.
