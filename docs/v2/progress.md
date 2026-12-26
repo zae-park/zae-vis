@@ -487,3 +487,5 @@ F01–F03 반례 15개가 기존 구현에서 실패하는 것을 확인했다. 
 [재검수 반례](../handoff/reviews/P5-02-89daa5d.md)의 요청 역할 검사와 명시적 만료 시각 검사를 분리했다. 고정 UTC와 실제 SQLite 등록부를 사용한 18개 조합에서 수정 전 4개 실패를 재현했고 수정 후 18개가 통과했다. 실제 신규 전이는 계속 차단한다. 전체 회귀와 CI는 별도 인계에 기록하며 P5-03은 독립 재검수까지 대기한다.
 
 [F02a 개발 인계](../handoff/results/P5-02-70e4ae6.md) — 구현 `70e4ae6`에서 Python 3.12·3.13 각 570개, Node 203개와 양 CI가 통과했다. 독립 재검수 대기.
+
+- [P5-02 최종 독립 재검수 PASS](../handoff/reviews/P5-02-70e4ae6.md) · 70e4ae6 정확 SHA 양 CI 성공. 독립 SQLite/profile 18개 만료 경계 모두 통과(기존 4개 반례 차단, 거부 8개 dump 불변, 허용 10개 replay 및 회수 검증), 기존 F01–F03 재현 통과. 독립 전체 locked suite는 환경 제약으로 미실행. 공개 1.2 미개방. P5-03 내부 claim/renew/reacquire/own lease 및 명시 USER recovery/repair 착수 가능; P5-04 이후 실제 진행/인계 및 공개는 기존 계획대로 대기.
