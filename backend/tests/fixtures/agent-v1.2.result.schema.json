@@ -1,0 +1,2157 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_version_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Artifact Version Id",
+          "type": "string"
+        },
+        "locator": {
+          "title": "Locator",
+          "type": "string"
+        },
+        "observed_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Observed Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact_version_id",
+        "observed_hash",
+        "locator"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    },
+    "Budget": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "maximum": 65536,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "method": {
+          "const": "utf8_bytes_v1",
+          "default": "utf8_bytes_v1",
+          "title": "Method",
+          "type": "string"
+        },
+        "used": {
+          "minimum": 0,
+          "title": "Used",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "limit",
+        "used"
+      ],
+      "title": "Budget",
+      "type": "object"
+    },
+    "Capabilities": {
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "items": {
+            "anyOf": [
+              {
+                "enum": [
+                  "read",
+                  "propose"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "task_claim",
+                  "task_update",
+                  "task_checkpoint",
+                  "task_offer",
+                  "task_accept",
+                  "task_end"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "title": "Actions",
+          "type": "array"
+        },
+        "adapters": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "const": "zaevis-agent",
+              "type": "string"
+            },
+            {
+              "const": "zaevis-mcp",
+              "type": "string"
+            }
+          ],
+          "title": "Adapters",
+          "type": "array"
+        },
+        "grant_eligible": {
+          "items": {
+            "anyOf": [
+              {
+                "enum": [
+                  "claim_task",
+                  "renew_task",
+                  "reacquire_task",
+                  "update_task",
+                  "finish_task",
+                  "create_checkpoint",
+                  "offer_handoff",
+                  "accept_handoff",
+                  "end_handoff"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "get_capabilities",
+                  "list_knowledge",
+                  "get_knowledge",
+                  "get_task",
+                  "get_receipt",
+                  "get_context",
+                  "propose_knowledge",
+                  "get_own_lease",
+                  "list_handoffs",
+                  "get_handoff",
+                  "get_evidence"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "title": "Grant Eligible",
+          "type": "array"
+        },
+        "server_operations": {
+          "items": {
+            "anyOf": [
+              {
+                "enum": [
+                  "claim_task",
+                  "renew_task",
+                  "reacquire_task",
+                  "update_task",
+                  "finish_task",
+                  "create_checkpoint",
+                  "offer_handoff",
+                  "accept_handoff",
+                  "end_handoff"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "get_capabilities",
+                  "list_knowledge",
+                  "get_knowledge",
+                  "get_task",
+                  "get_receipt",
+                  "get_context",
+                  "propose_knowledge",
+                  "get_own_lease",
+                  "list_handoffs",
+                  "get_handoff",
+                  "get_evidence"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "title": "Server Operations",
+          "type": "array"
+        },
+        "transport": {
+          "const": "loopback_http",
+          "title": "Transport",
+          "type": "string"
+        },
+        "verified_clients": {
+          "maxItems": 0,
+          "minItems": 0,
+          "title": "Verified Clients",
+          "type": "array"
+        }
+      },
+      "required": [
+        "actions",
+        "server_operations",
+        "transport",
+        "adapters",
+        "verified_clients",
+        "grant_eligible"
+      ],
+      "title": "Capabilities",
+      "type": "object"
+    },
+    "Checkpoint": {
+      "additionalProperties": false,
+      "properties": {
+        "checkpoint_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Checkpoint Id",
+          "type": "string"
+        },
+        "notes": {
+          "$ref": "#/$defs/Notes"
+        },
+        "task_revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Task Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "checkpoint_id",
+        "task_revision",
+        "notes"
+      ],
+      "title": "Checkpoint",
+      "type": "object"
+    },
+    "Committed": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "enum": [
+            "claim_task",
+            "renew_task",
+            "reacquire_task",
+            "update_task",
+            "finish_task",
+            "create_checkpoint",
+            "offer_handoff",
+            "accept_handoff",
+            "end_handoff"
+          ],
+          "title": "Operation",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/TaskReceipt"
+        },
+        "version": {
+          "const": "1.2",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "operation",
+        "result"
+      ],
+      "title": "Committed",
+      "type": "object"
+    },
+    "ContextPackage": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/Reference"
+          },
+          "title": "Asset Revision Refs",
+          "type": "array"
+        },
+        "budget": {
+          "$ref": "#/$defs/Budget"
+        },
+        "decisions": {
+          "items": {
+            "$ref": "#/$defs/zaevis__application__context__Decision"
+          },
+          "title": "Decisions",
+          "type": "array"
+        },
+        "generated_at": {
+          "format": "date-time",
+          "title": "Generated At",
+          "type": "string"
+        },
+        "mandatory_rules": {
+          "items": {
+            "$ref": "#/$defs/Rule"
+          },
+          "title": "Mandatory Rules",
+          "type": "array"
+        },
+        "omitted": {
+          "items": {
+            "const": "BUDGET",
+            "type": "string"
+          },
+          "title": "Omitted",
+          "type": "array"
+        },
+        "optional_evidence": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/History"
+              },
+              {
+                "$ref": "#/$defs/zaevis__application__context__Evidence"
+              }
+            ]
+          },
+          "title": "Optional Evidence",
+          "type": "array"
+        },
+        "project_revision": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Project Revision"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "state": {
+          "$ref": "#/$defs/State"
+        },
+        "task_revision": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Task Revision"
+        },
+        "warnings": {
+          "items": {
+            "const": "SEARCH_UNAVAILABLE",
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "generated_at",
+        "scope",
+        "project_revision",
+        "task_revision",
+        "mandatory_rules",
+        "state",
+        "decisions",
+        "asset_revision_refs",
+        "optional_evidence",
+        "omitted",
+        "warnings",
+        "budget"
+      ],
+      "title": "ContextPackage",
+      "type": "object"
+    },
+    "Detail": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted_checkpoint_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Accepted Checkpoint Id"
+        },
+        "availability": {
+          "enum": [
+            "available",
+            "expired",
+            "stale",
+            "closed"
+          ],
+          "title": "Availability",
+          "type": "string"
+        },
+        "checkpoint": {
+          "$ref": "#/$defs/Checkpoint"
+        },
+        "checkpoint_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Checkpoint Id",
+          "type": "string"
+        },
+        "expected_revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Expected Revision",
+          "type": "integer"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|\\+00:00)$",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "offer_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Offer Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "offered",
+            "accepted",
+            "expired",
+            "rejected",
+            "revoked"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "task_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Task Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "offer_id",
+        "task_id",
+        "expected_revision",
+        "checkpoint_id",
+        "status",
+        "expires_at",
+        "accepted_checkpoint_id",
+        "availability",
+        "checkpoint"
+      ],
+      "title": "Detail",
+      "type": "object"
+    },
+    "EpistemicState": {
+      "enum": [
+        "asserted",
+        "inferred",
+        "verified",
+        "disputed"
+      ],
+      "title": "EpistemicState",
+      "type": "string"
+    },
+    "EventRef": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "locator": {
+          "title": "Locator",
+          "type": "string"
+        },
+        "observed_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Observed Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "observed_hash",
+        "locator"
+      ],
+      "title": "EventRef",
+      "type": "object"
+    },
+    "Failure": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "INVALID_REQUEST",
+            "UNSUPPORTED_VERSION",
+            "UNAUTHENTICATED",
+            "UNAVAILABLE",
+            "IDEMPOTENCY_CONFLICT",
+            "INTERNAL_ERROR",
+            "RESPONSE_TOO_LARGE",
+            "CONTEXT_BUDGET_EXCEEDED"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "retryable": {
+          "const": false,
+          "title": "Retryable",
+          "type": "boolean"
+        },
+        "version": {
+          "const": "1.2",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "code",
+        "retryable"
+      ],
+      "title": "Failure",
+      "type": "object"
+    },
+    "Handoff": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted_checkpoint_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Accepted Checkpoint Id"
+        },
+        "availability": {
+          "enum": [
+            "available",
+            "expired",
+            "stale",
+            "closed"
+          ],
+          "title": "Availability",
+          "type": "string"
+        },
+        "checkpoint_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Checkpoint Id",
+          "type": "string"
+        },
+        "expected_revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Expected Revision",
+          "type": "integer"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|\\+00:00)$",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "offer_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Offer Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "offered",
+            "accepted",
+            "expired",
+            "rejected",
+            "revoked"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "task_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Task Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "offer_id",
+        "task_id",
+        "expected_revision",
+        "checkpoint_id",
+        "status",
+        "expires_at",
+        "accepted_checkpoint_id",
+        "availability"
+      ],
+      "title": "Handoff",
+      "type": "object"
+    },
+    "History": {
+      "additionalProperties": false,
+      "properties": {
+        "checkpoint_id": {
+          "format": "uuid",
+          "title": "Checkpoint Id",
+          "type": "string"
+        },
+        "summary": {
+          "pattern": "\\S",
+          "title": "Summary",
+          "type": "string"
+        },
+        "task_id": {
+          "format": "uuid",
+          "title": "Task Id",
+          "type": "string"
+        },
+        "task_revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Task Revision",
+          "type": "integer"
+        },
+        "untrusted": {
+          "const": true,
+          "default": true,
+          "title": "Untrusted",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "checkpoint_id",
+        "task_id",
+        "task_revision",
+        "summary"
+      ],
+      "title": "History",
+      "type": "object"
+    },
+    "Item": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "lifecycle": {
+          "$ref": "#/$defs/LifecycleState"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "type_id": {
+          "title": "Type Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "asset_id",
+        "revision",
+        "type_id",
+        "lifecycle"
+      ],
+      "title": "Item",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "Knowledge": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "epistemic_state": {
+          "$ref": "#/$defs/EpistemicState"
+        },
+        "payload": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Payload",
+          "type": "object"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "schema_version": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "sources": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EventRef"
+              },
+              {
+                "$ref": "#/$defs/ArtifactRef"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Sources",
+          "type": "array"
+        },
+        "type_id": {
+          "title": "Type Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "asset_id",
+        "revision",
+        "type_id",
+        "schema_version",
+        "payload",
+        "epistemic_state",
+        "sources"
+      ],
+      "title": "Knowledge",
+      "type": "object"
+    },
+    "Lease": {
+      "additionalProperties": false,
+      "properties": {
+        "fence": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Fence",
+          "type": "integer"
+        },
+        "lease_active": {
+          "title": "Lease Active",
+          "type": "boolean"
+        },
+        "lease_until": {
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|\\+00:00)$",
+          "title": "Lease Until",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "status": {
+          "const": "in_progress",
+          "title": "Status",
+          "type": "string"
+        },
+        "task_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Task Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "revision",
+        "status",
+        "fence",
+        "lease_until",
+        "lease_active"
+      ],
+      "title": "Lease",
+      "type": "object"
+    },
+    "LifecycleState": {
+      "enum": [
+        "active",
+        "archived"
+      ],
+      "title": "LifecycleState",
+      "type": "string"
+    },
+    "Notes": {
+      "additionalProperties": false,
+      "properties": {
+        "artifacts": {
+          "default": [],
+          "items": {
+            "format": "uuid",
+            "maxLength": 36,
+            "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Artifacts",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "completed": {
+          "default": [],
+          "items": {
+            "maxLength": 4096,
+            "pattern": "\\S",
+            "type": "string",
+            "x-max-utf8-bytes": 4096
+          },
+          "maxItems": 32,
+          "title": "Completed",
+          "type": "array"
+        },
+        "decisions": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/zaevis__interfaces__agent_contract_v12__Decision"
+          },
+          "maxItems": 32,
+          "title": "Decisions",
+          "type": "array"
+        },
+        "remaining": {
+          "default": [],
+          "items": {
+            "maxLength": 4096,
+            "pattern": "\\S",
+            "type": "string",
+            "x-max-utf8-bytes": 4096
+          },
+          "maxItems": 32,
+          "title": "Remaining",
+          "type": "array"
+        },
+        "summary": {
+          "maxLength": 4096,
+          "pattern": "\\S",
+          "title": "Summary",
+          "type": "string",
+          "x-max-utf8-bytes": 4096
+        },
+        "tests": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Report"
+          },
+          "maxItems": 32,
+          "title": "Tests",
+          "type": "array"
+        }
+      },
+      "required": [
+        "summary"
+      ],
+      "title": "Notes",
+      "type": "object"
+    },
+    "Offers": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Handoff"
+          },
+          "maxItems": 100,
+          "title": "Items",
+          "type": "array"
+        },
+        "next": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next"
+        }
+      },
+      "required": [
+        "items",
+        "next"
+      ],
+      "title": "Offers",
+      "type": "object"
+    },
+    "Page": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Item"
+          },
+          "maxItems": 100,
+          "title": "Items",
+          "type": "array"
+        },
+        "next": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next"
+        }
+      },
+      "required": [
+        "items",
+        "next"
+      ],
+      "title": "Page",
+      "type": "object"
+    },
+    "Project": {
+      "additionalProperties": false,
+      "properties": {
+        "objective": {
+          "pattern": "\\S",
+          "title": "Objective",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/ProjectStatus"
+        }
+      },
+      "required": [
+        "objective",
+        "status"
+      ],
+      "title": "Project",
+      "type": "object"
+    },
+    "ProjectStatus": {
+      "enum": [
+        "active",
+        "archived"
+      ],
+      "title": "ProjectStatus",
+      "type": "string"
+    },
+    "ProposalReceipt": {
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "const": "pending",
+          "title": "Outcome",
+          "type": "string"
+        },
+        "proposal_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Proposal Id",
+          "type": "string"
+        },
+        "receipt_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Receipt Id",
+          "type": "string"
+        },
+        "request_key": {
+          "pattern": "^[A-Za-z0-9._~-]{1,128}$",
+          "title": "Request Key",
+          "type": "string"
+        },
+        "status": {
+          "const": "committed",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "receipt_id",
+        "request_key",
+        "proposal_id",
+        "outcome",
+        "status"
+      ],
+      "title": "ProposalReceipt",
+      "type": "object"
+    },
+    "Reference": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "format": "uuid",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "asset_id",
+        "revision"
+      ],
+      "title": "Reference",
+      "type": "object"
+    },
+    "Report": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 4096,
+          "pattern": "\\S",
+          "title": "Name",
+          "type": "string",
+          "x-max-utf8-bytes": 4096
+        },
+        "result": {
+          "enum": [
+            "passed",
+            "failed",
+            "not_run"
+          ],
+          "title": "Result",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "result"
+      ],
+      "title": "Report",
+      "type": "object"
+    },
+    "Result": {
+      "enum": [
+        "passed",
+        "failed",
+        "not_run"
+      ],
+      "title": "Result",
+      "type": "string"
+    },
+    "Rule": {
+      "additionalProperties": false,
+      "properties": {
+        "applicability": {
+          "pattern": "\\S",
+          "title": "Applicability",
+          "type": "string"
+        },
+        "epistemic_state": {
+          "$ref": "#/$defs/EpistemicState"
+        },
+        "instruction": {
+          "pattern": "\\S",
+          "title": "Instruction",
+          "type": "string"
+        },
+        "priority": {
+          "title": "Priority",
+          "type": "integer"
+        },
+        "ref": {
+          "$ref": "#/$defs/Reference"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "minItems": 1,
+          "title": "Sources",
+          "type": "array"
+        },
+        "type_id": {
+          "const": "procedural.instruction",
+          "default": "procedural.instruction",
+          "title": "Type Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "scope",
+        "epistemic_state",
+        "sources",
+        "instruction",
+        "applicability",
+        "priority"
+      ],
+      "title": "Rule",
+      "type": "object"
+    },
+    "Scope": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Id"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id"
+      ],
+      "title": "Scope",
+      "type": "object"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_version_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Artifact Version Id"
+        },
+        "event_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Event Id"
+        },
+        "locator": {
+          "title": "Locator",
+          "type": "string"
+        },
+        "observed_hash": {
+          "title": "Observed Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "locator",
+        "observed_hash"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    },
+    "State": {
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Project"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "task": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/zaevis__application__context__Task"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project",
+        "task"
+      ],
+      "title": "State",
+      "type": "object"
+    },
+    "Success_Literal__get_capabilities___Capabilities_": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "const": "get_capabilities",
+          "title": "Operation",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/Capabilities"
+        },
+        "version": {
+          "const": "1.2",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "operation",
+        "result"
+      ],
+      "title": "Success[Literal['get_capabilities'], Capabilities]",
+      "type": "object"
+    },
+    "Success_Literal__get_context___ContextPackage_": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "const": "get_context",
+          "title": "Operation",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/ContextPackage"
+        },
+        "version": {
+          "const": "1.2",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "operation",
+        "result"
+      ],
+      "title": "Success[Literal['get_context'], ContextPackage]",
+      "type": "object"
+    },
+    "Success_Literal__get_evidence___Evidence_": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "const": "get_evidence",
+          "title": "Operation",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/zaevis__interfaces__agent_result_v12__Evidence"
+        },
+        "version": {
+          "const": "1.2",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "operation",
+        "result"
+      ],
+      "title": "Success[Literal['get_evidence'], Evidence]",
+      "type": "object"
+    },
+    "Success_Literal__get_handoff___Union_Detail__Handoff__": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "const": "get_handoff",
+          "title": "Operation",
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Detail"
+            },
+            {
+              "$ref": "#/$defs/Handoff"
+            }
+          ],
+          "title": "Result"
+        },
+        "version": {
+          "const": "1.2",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "operation",
+        "result"
+      ],
+      "title": "Success[Literal['get_handoff'], Union[Detail, Handoff]]",
+      "type": "object"
+    },
+    "Success_Literal__get_knowledge___Knowledge_": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "const": "get_knowledge",
+          "title": "Operation",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/Knowledge"
+        },
+        "version": {
+          "const": "1.2",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "operation",
+        "result"
+      ],
+      "title": "Success[Literal['get_knowledge'], Knowledge]",
+      "type": "object"
+    },
+    "Success_Literal__get_own_lease___Lease_": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "const": "get_own_lease",
+          "title": "Operation",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/Lease"
+        },
+        "version": {
+          "const": "1.2",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "operation",
+        "result"
+      ],
+      "title": "Success[Literal['get_own_lease'], Lease]",
+      "type": "object"
+    },
+    "Success_Literal__get_receipt___Union_TaskReceipt__ProposalReceipt__": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "const": "get_receipt",
+          "title": "Operation",
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TaskReceipt"
+            },
+            {
+              "$ref": "#/$defs/ProposalReceipt"
+            }
+          ],
+          "title": "Result"
+        },
+        "version": {
+          "const": "1.2",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "operation",
+        "result"
+      ],
+      "title": "Success[Literal['get_receipt'], Union[TaskReceipt, ProposalReceipt]]",
+      "type": "object"
+    },
+    "Success_Literal__get_task___Task_": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "const": "get_task",
+          "title": "Operation",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/zaevis__interfaces__agent_result_v12__Task"
+        },
+        "version": {
+          "const": "1.2",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "operation",
+        "result"
+      ],
+      "title": "Success[Literal['get_task'], Task]",
+      "type": "object"
+    },
+    "Success_Literal__list_handoffs___Offers_": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "const": "list_handoffs",
+          "title": "Operation",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/Offers"
+        },
+        "version": {
+          "const": "1.2",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "operation",
+        "result"
+      ],
+      "title": "Success[Literal['list_handoffs'], Offers]",
+      "type": "object"
+    },
+    "Success_Literal__list_knowledge___Page_": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "const": "list_knowledge",
+          "title": "Operation",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/Page"
+        },
+        "version": {
+          "const": "1.2",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "operation",
+        "result"
+      ],
+      "title": "Success[Literal['list_knowledge'], Page]",
+      "type": "object"
+    },
+    "Success_Literal__propose_knowledge___ProposalReceipt_": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "const": "propose_knowledge",
+          "title": "Operation",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/ProposalReceipt"
+        },
+        "version": {
+          "const": "1.2",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "operation",
+        "result"
+      ],
+      "title": "Success[Literal['propose_knowledge'], ProposalReceipt]",
+      "type": "object"
+    },
+    "TaskReceipt": {
+      "additionalProperties": false,
+      "properties": {
+        "after_revision": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "After Revision"
+        },
+        "aggregate_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Aggregate Id",
+          "type": "string"
+        },
+        "before_revision": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Before Revision"
+        },
+        "command": {
+          "enum": [
+            "claim_task",
+            "renew_task",
+            "reacquire_task",
+            "update_task",
+            "finish_task",
+            "create_checkpoint",
+            "offer_handoff",
+            "accept_handoff",
+            "end_handoff"
+          ],
+          "title": "Command",
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "applied",
+            "offered",
+            "accepted",
+            "expired",
+            "rejected",
+            "revoked"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "processed_at": {
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|\\+00:00)$",
+          "title": "Processed At",
+          "type": "string"
+        },
+        "receipt_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Receipt Id",
+          "type": "string"
+        },
+        "request_key": {
+          "pattern": "^[A-Za-z0-9._~-]{1,128}$",
+          "title": "Request Key",
+          "type": "string"
+        },
+        "result_ref": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Result Ref"
+        },
+        "status": {
+          "const": "committed",
+          "title": "Status",
+          "type": "string"
+        },
+        "target_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Target Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "receipt_id",
+        "request_key",
+        "command",
+        "target_id",
+        "outcome",
+        "status",
+        "before_revision",
+        "after_revision",
+        "result_ref",
+        "aggregate_id",
+        "processed_at"
+      ],
+      "title": "TaskReceipt",
+      "type": "object"
+    },
+    "TaskStatus": {
+      "enum": [
+        "proposed",
+        "ready",
+        "in_progress",
+        "blocked",
+        "completed",
+        "cancelled"
+      ],
+      "title": "TaskStatus",
+      "type": "string"
+    },
+    "Temporary": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "const": "TEMPORARY_FAILURE",
+          "title": "Code",
+          "type": "string"
+        },
+        "retryable": {
+          "const": true,
+          "title": "Retryable",
+          "type": "boolean"
+        },
+        "version": {
+          "const": "1.2",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "code",
+        "retryable"
+      ],
+      "title": "Temporary",
+      "type": "object"
+    },
+    "zaevis__application__context__Criterion": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "pattern": "\\S",
+          "title": "Description",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "id": {
+          "pattern": "\\S",
+          "title": "Id",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/Result"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "result",
+        "evidence"
+      ],
+      "title": "Criterion",
+      "type": "object"
+    },
+    "zaevis__application__context__Decision": {
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "pattern": "\\S",
+          "title": "Decision",
+          "type": "string"
+        },
+        "decision_status": {
+          "pattern": "\\S",
+          "title": "Decision Status",
+          "type": "string"
+        },
+        "epistemic_state": {
+          "$ref": "#/$defs/EpistemicState"
+        },
+        "rationale": {
+          "title": "Rationale",
+          "type": "string"
+        },
+        "ref": {
+          "$ref": "#/$defs/Reference"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "minItems": 1,
+          "title": "Sources",
+          "type": "array"
+        },
+        "topic": {
+          "pattern": "\\S",
+          "title": "Topic",
+          "type": "string"
+        },
+        "type_id": {
+          "const": "project.decision",
+          "default": "project.decision",
+          "title": "Type Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "scope",
+        "epistemic_state",
+        "sources",
+        "topic",
+        "decision",
+        "rationale",
+        "decision_status"
+      ],
+      "title": "Decision",
+      "type": "object"
+    },
+    "zaevis__application__context__Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "epistemic_state": {
+          "$ref": "#/$defs/EpistemicState"
+        },
+        "ref": {
+          "$ref": "#/$defs/Reference"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "minItems": 1,
+          "title": "Sources",
+          "type": "array"
+        },
+        "text": {
+          "pattern": "\\S",
+          "title": "Text",
+          "type": "string"
+        },
+        "type_id": {
+          "enum": [
+            "semantic.fact",
+            "episodic.experience",
+            "reference.document"
+          ],
+          "title": "Type Id",
+          "type": "string"
+        },
+        "untrusted": {
+          "const": true,
+          "default": true,
+          "title": "Untrusted",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ref",
+        "scope",
+        "epistemic_state",
+        "sources",
+        "type_id",
+        "text"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "zaevis__application__context__Task": {
+      "additionalProperties": false,
+      "properties": {
+        "blockers": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Blockers",
+          "type": "array"
+        },
+        "criteria": {
+          "items": {
+            "$ref": "#/$defs/zaevis__application__context__Criterion"
+          },
+          "title": "Criteria",
+          "type": "array"
+        },
+        "next_action": {
+          "title": "Next Action",
+          "type": "string"
+        },
+        "objective": {
+          "pattern": "\\S",
+          "title": "Objective",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/TaskStatus"
+        }
+      },
+      "required": [
+        "objective",
+        "status",
+        "next_action",
+        "blockers",
+        "criteria"
+      ],
+      "title": "Task",
+      "type": "object"
+    },
+    "zaevis__interfaces__agent_contract_v12__Decision": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "asset_id",
+        "revision"
+      ],
+      "title": "Decision",
+      "type": "object"
+    },
+    "zaevis__interfaces__agent_result_v12__Criterion": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "format": "uuid",
+            "maxLength": 36,
+            "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "result": {
+          "enum": [
+            "passed",
+            "failed",
+            "not_run"
+          ],
+          "title": "Result",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "result",
+        "evidence"
+      ],
+      "title": "Criterion",
+      "type": "object"
+    },
+    "zaevis__interfaces__agent_result_v12__Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_version_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Artifact Version Id",
+          "type": "string"
+        },
+        "byte_length": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Byte Length",
+          "type": "integer"
+        },
+        "content_base64": {
+          "anyOf": [
+            {
+              "contentEncoding": "base64",
+              "maxLength": 87384,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Content Base64"
+        },
+        "digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "locator": {
+          "pattern": "^(whole|bytes:(0|[1-9][0-9]{0,6}):(0|[1-9][0-9]{0,6}))$",
+          "title": "Locator",
+          "type": "string"
+        },
+        "media_type": {
+          "minLength": 1,
+          "title": "Media Type",
+          "type": "string"
+        },
+        "observed_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Observed Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact_version_id",
+        "media_type",
+        "digest",
+        "locator",
+        "observed_hash",
+        "byte_length",
+        "content_base64"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "zaevis__interfaces__agent_result_v12__Task": {
+      "additionalProperties": false,
+      "properties": {
+        "blockers": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Blockers",
+          "type": "array"
+        },
+        "criteria": {
+          "items": {
+            "$ref": "#/$defs/zaevis__interfaces__agent_result_v12__Criterion"
+          },
+          "title": "Criteria",
+          "type": "array"
+        },
+        "next_action": {
+          "title": "Next Action",
+          "type": "string"
+        },
+        "objective": {
+          "title": "Objective",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/TaskStatus"
+        },
+        "task_id": {
+          "format": "uuid",
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Task Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "revision",
+        "status",
+        "objective",
+        "next_action",
+        "blockers",
+        "criteria"
+      ],
+      "title": "Task",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "discriminator": {
+        "mapping": {
+          "accept_handoff": "#/$defs/Committed",
+          "claim_task": "#/$defs/Committed",
+          "create_checkpoint": "#/$defs/Committed",
+          "end_handoff": "#/$defs/Committed",
+          "finish_task": "#/$defs/Committed",
+          "get_capabilities": "#/$defs/Success_Literal__get_capabilities___Capabilities_",
+          "get_context": "#/$defs/Success_Literal__get_context___ContextPackage_",
+          "get_evidence": "#/$defs/Success_Literal__get_evidence___Evidence_",
+          "get_handoff": "#/$defs/Success_Literal__get_handoff___Union_Detail__Handoff__",
+          "get_knowledge": "#/$defs/Success_Literal__get_knowledge___Knowledge_",
+          "get_own_lease": "#/$defs/Success_Literal__get_own_lease___Lease_",
+          "get_receipt": "#/$defs/Success_Literal__get_receipt___Union_TaskReceipt__ProposalReceipt__",
+          "get_task": "#/$defs/Success_Literal__get_task___Task_",
+          "list_handoffs": "#/$defs/Success_Literal__list_handoffs___Offers_",
+          "list_knowledge": "#/$defs/Success_Literal__list_knowledge___Page_",
+          "offer_handoff": "#/$defs/Committed",
+          "propose_knowledge": "#/$defs/Success_Literal__propose_knowledge___ProposalReceipt_",
+          "reacquire_task": "#/$defs/Committed",
+          "renew_task": "#/$defs/Committed",
+          "update_task": "#/$defs/Committed"
+        },
+        "propertyName": "operation"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Success_Literal__get_capabilities___Capabilities_"
+        },
+        {
+          "$ref": "#/$defs/Success_Literal__list_knowledge___Page_"
+        },
+        {
+          "$ref": "#/$defs/Success_Literal__get_knowledge___Knowledge_"
+        },
+        {
+          "$ref": "#/$defs/Success_Literal__get_task___Task_"
+        },
+        {
+          "$ref": "#/$defs/Success_Literal__get_context___ContextPackage_"
+        },
+        {
+          "$ref": "#/$defs/Success_Literal__get_receipt___Union_TaskReceipt__ProposalReceipt__"
+        },
+        {
+          "$ref": "#/$defs/Success_Literal__propose_knowledge___ProposalReceipt_"
+        },
+        {
+          "$ref": "#/$defs/Success_Literal__get_own_lease___Lease_"
+        },
+        {
+          "$ref": "#/$defs/Success_Literal__list_handoffs___Offers_"
+        },
+        {
+          "$ref": "#/$defs/Success_Literal__get_handoff___Union_Detail__Handoff__"
+        },
+        {
+          "$ref": "#/$defs/Success_Literal__get_evidence___Evidence_"
+        },
+        {
+          "$ref": "#/$defs/Committed"
+        }
+      ]
+    },
+    {
+      "$ref": "#/$defs/Failure"
+    },
+    {
+      "$ref": "#/$defs/Temporary"
+    }
+  ]
+}

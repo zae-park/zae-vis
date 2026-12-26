@@ -1,0 +1,114 @@
+{
+  "commands": {
+    "accept_handoff": "task.accept",
+    "claim_task": "task.claim",
+    "create_checkpoint": "task.checkpoint",
+    "end_handoff": "task.end",
+    "finish_task": "task.finish",
+    "offer_handoff": "task.offer",
+    "reacquire_task": "task.reacquire",
+    "renew_task": "task.renew",
+    "update_task": "task.progress"
+  },
+  "matrix": {
+    "accept_handoff": [
+      "task_accept"
+    ],
+    "claim_task": [
+      "task_claim"
+    ],
+    "create_checkpoint": [
+      "task_checkpoint"
+    ],
+    "end_handoff": [
+      "task_end"
+    ],
+    "finish_task": [
+      "task_update"
+    ],
+    "get_evidence": [],
+    "get_handoff": [
+      "task_accept",
+      "task_offer"
+    ],
+    "get_own_lease": [
+      "task_claim",
+      "task_update",
+      "task_checkpoint",
+      "task_offer",
+      "task_accept",
+      "task_end"
+    ],
+    "list_handoffs": [
+      "task_accept"
+    ],
+    "offer_handoff": [
+      "task_offer"
+    ],
+    "reacquire_task": [
+      "task_claim"
+    ],
+    "renew_task": [
+      "task_claim"
+    ],
+    "update_task": [
+      "task_update"
+    ]
+  },
+  "owner": {
+    "claim_task": "ready",
+    "create_checkpoint": "active",
+    "finish_task": "active",
+    "get_own_lease": "active_or_expired",
+    "offer_handoff": "active",
+    "reacquire_task": "expired",
+    "renew_task": "active",
+    "update_task": "active"
+  },
+  "replay": {
+    "changed_hash": "IDEMPOTENCY_CONFLICT",
+    "expired_accept": "expired_without_transfer",
+    "lost_response": "lookup_same_identity",
+    "missing": "UNAVAILABLE",
+    "same_hash": "same_receipt",
+    "terminal_new_key": "UNAVAILABLE",
+    "unauthorized": "UNAVAILABLE"
+  },
+  "roles": {
+    "accept_handoff": [
+      "target"
+    ],
+    "end_handoff": {
+      "expired": [
+        "source",
+        "target"
+      ],
+      "rejected": [
+        "target"
+      ],
+      "revoked": [
+        "source"
+      ]
+    },
+    "get_handoff": [
+      "source",
+      "target"
+    ],
+    "list_handoffs": [
+      "target"
+    ],
+    "offer_handoff": [
+      "owner"
+    ]
+  },
+  "user_only": [
+    "create_task",
+    "cancel_task",
+    "recover_task",
+    "repair_task",
+    "change_objective",
+    "change_criteria",
+    "replace_grants",
+    "approve_knowledge"
+  ]
+}

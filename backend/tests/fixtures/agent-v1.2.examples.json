@@ -1,0 +1,687 @@
+[
+  {
+    "request": {
+      "operation": "get_capabilities",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_capabilities",
+      "result": {
+        "actions": [
+          "read"
+        ],
+        "adapters": [
+          "zaevis-agent",
+          "zaevis-mcp"
+        ],
+        "grant_eligible": [
+          "get_capabilities",
+          "get_knowledge",
+          "list_knowledge",
+          "get_context"
+        ],
+        "server_operations": [
+          "get_capabilities",
+          "list_knowledge",
+          "get_knowledge",
+          "get_task",
+          "get_context",
+          "get_receipt",
+          "propose_knowledge"
+        ],
+        "transport": "loopback_http",
+        "verified_clients": []
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "operation": "list_knowledge",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "list_knowledge",
+      "result": {
+        "items": [
+          {
+            "asset_id": "00000000-0000-0000-0000-000000000014",
+            "lifecycle": "active",
+            "revision": 1,
+            "type_id": "semantic.fact"
+          }
+        ],
+        "next": null
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "asset_id": "00000000-0000-0000-0000-000000000014",
+      "operation": "get_knowledge",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_knowledge",
+      "result": {
+        "asset_id": "00000000-0000-0000-0000-000000000014",
+        "epistemic_state": "asserted",
+        "payload": {
+          "predicate": "수량",
+          "subject": "보고서",
+          "value": 5
+        },
+        "revision": 1,
+        "schema_version": 2,
+        "sources": [
+          {
+            "artifact_version_id": "00000000-0000-0000-0000-00000000000d",
+            "locator": "whole",
+            "observed_hash": "a7b59f14220279bf034e35863bb5c8f0e489b130e214b6eead2d04fe26f2ea8b"
+          }
+        ],
+        "type_id": "semantic.fact"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "operation": "get_task",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_task",
+      "result": {
+        "blockers": [],
+        "criteria": [
+          {
+            "description": "검토",
+            "evidence": [],
+            "id": "document-reviewed",
+            "result": "not_run"
+          }
+        ],
+        "next_action": "수량 검토",
+        "objective": "보고서 확인",
+        "revision": 3,
+        "status": "in_progress",
+        "task_id": "00000000-0000-0000-0000-00000000000c"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "fact": {
+        "predicate": "수량",
+        "subject": "보고서",
+        "value": 5
+      },
+      "operation": "propose_knowledge",
+      "proposal_id": "00000000-0000-0000-0000-000000000013",
+      "request_key": "demo",
+      "source": {
+        "artifact_version_id": "00000000-0000-0000-0000-00000000000d",
+        "observed_hash": "a7b59f14220279bf034e35863bb5c8f0e489b130e214b6eead2d04fe26f2ea8b"
+      },
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "propose_knowledge",
+      "result": {
+        "outcome": "pending",
+        "proposal_id": "00000000-0000-0000-0000-000000000013",
+        "receipt_id": "00000000-0000-0000-0000-000000000012",
+        "request_key": "demo",
+        "status": "committed"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "operation": "get_receipt",
+      "request_key": "demo",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_receipt",
+      "result": {
+        "outcome": "pending",
+        "proposal_id": "00000000-0000-0000-0000-000000000013",
+        "receipt_id": "00000000-0000-0000-0000-000000000012",
+        "request_key": "demo",
+        "status": "committed"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "operation": "get_context",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_context",
+      "result": {
+        "asset_revision_refs": [],
+        "budget": {
+          "limit": 8192,
+          "method": "utf8_bytes_v1",
+          "used": 122
+        },
+        "decisions": [],
+        "generated_at": "2026-01-01T00:00:00Z",
+        "mandatory_rules": [],
+        "omitted": [],
+        "optional_evidence": [],
+        "project_revision": null,
+        "schema_version": "1.0",
+        "scope": {
+          "project_id": null,
+          "task_id": null,
+          "workspace_id": "00000000-0000-0000-0000-00000000000a"
+        },
+        "state": {
+          "project": null,
+          "task": null
+        },
+        "task_revision": null,
+        "warnings": []
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "operation": "get_own_lease",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_own_lease",
+      "result": {
+        "fence": 1,
+        "lease_active": false,
+        "lease_until": "2026-01-01T00:00:00Z",
+        "revision": 3,
+        "status": "in_progress",
+        "task_id": "00000000-0000-0000-0000-00000000000c"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "hash": "21e524497c8bb8994bc515f84d4f406df62d1270bcae90ed1f1c3a0ed9d5fe50",
+    "request": {
+      "expected_fence": 0,
+      "expected_revision": 2,
+      "lease_seconds": 900,
+      "operation": "claim_task",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "request_key": "demo",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "claim_task",
+      "result": {
+        "after_revision": 3,
+        "aggregate_id": "00000000-0000-0000-0000-00000000000c",
+        "before_revision": 2,
+        "command": "claim_task",
+        "outcome": "applied",
+        "processed_at": "2026-01-01T00:00:00Z",
+        "receipt_id": "00000000-0000-0000-0000-000000000012",
+        "request_key": "demo",
+        "result_ref": null,
+        "status": "committed",
+        "target_id": "00000000-0000-0000-0000-00000000000c"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "command": "claim_task",
+      "operation": "get_receipt",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "request_key": "demo",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_receipt",
+      "result": {
+        "after_revision": 3,
+        "aggregate_id": "00000000-0000-0000-0000-00000000000c",
+        "before_revision": 2,
+        "command": "claim_task",
+        "outcome": "applied",
+        "processed_at": "2026-01-01T00:00:00Z",
+        "receipt_id": "00000000-0000-0000-0000-000000000012",
+        "request_key": "demo",
+        "result_ref": null,
+        "status": "committed",
+        "target_id": "00000000-0000-0000-0000-00000000000c"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "hash": "d8e1f2cf5002e78cded6d4def5a3f24df9b9b7a92a83542b5372ffa2b54d3f2e",
+    "request": {
+      "expected_fence": 1,
+      "expected_revision": 3,
+      "lease_seconds": 900,
+      "operation": "renew_task",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "request_key": "demo",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "renew_task",
+      "result": {
+        "after_revision": 4,
+        "aggregate_id": "00000000-0000-0000-0000-00000000000c",
+        "before_revision": 3,
+        "command": "renew_task",
+        "outcome": "applied",
+        "processed_at": "2026-01-01T00:00:00Z",
+        "receipt_id": "00000000-0000-0000-0000-000000000012",
+        "request_key": "demo",
+        "result_ref": null,
+        "status": "committed",
+        "target_id": "00000000-0000-0000-0000-00000000000c"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "hash": "bad33d46befa5d61e77b52f2e64d972eeee4e53d3133fcaf3157b6b839e2caac",
+    "request": {
+      "expected_fence": 1,
+      "expected_revision": 3,
+      "lease_seconds": 900,
+      "operation": "reacquire_task",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "request_key": "demo",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "reacquire_task",
+      "result": {
+        "after_revision": 4,
+        "aggregate_id": "00000000-0000-0000-0000-00000000000c",
+        "before_revision": 3,
+        "command": "reacquire_task",
+        "outcome": "applied",
+        "processed_at": "2026-01-01T00:00:00Z",
+        "receipt_id": "00000000-0000-0000-0000-000000000012",
+        "request_key": "demo",
+        "result_ref": null,
+        "status": "committed",
+        "target_id": "00000000-0000-0000-0000-00000000000c"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "hash": "8f4d7695ca194715b0fcf04ddd8b4723f504a7b11227703e50c52ea4ec794b3e",
+    "request": {
+      "blockers": [],
+      "criterion_results": [
+        {
+          "criterion_id": "document-reviewed",
+          "evidence_artifact_version_ids": [
+            "00000000-0000-0000-0000-00000000000d"
+          ],
+          "result": "passed"
+        }
+      ],
+      "expected_fence": 1,
+      "expected_revision": 3,
+      "next_action": "수량 검토",
+      "operation": "update_task",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "request_key": "demo",
+      "status": "in_progress",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "update_task",
+      "result": {
+        "after_revision": 4,
+        "aggregate_id": "00000000-0000-0000-0000-00000000000c",
+        "before_revision": 3,
+        "command": "update_task",
+        "outcome": "applied",
+        "processed_at": "2026-01-01T00:00:00Z",
+        "receipt_id": "00000000-0000-0000-0000-000000000012",
+        "request_key": "demo",
+        "result_ref": null,
+        "status": "committed",
+        "target_id": "00000000-0000-0000-0000-00000000000c"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "hash": "e8fabd5d043c8d6ed05cab7b702e9e1453f28f586c1f47e9b357f036a4de98cd",
+    "request": {
+      "expected_fence": 1,
+      "expected_revision": 3,
+      "operation": "finish_task",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "request_key": "demo",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "finish_task",
+      "result": {
+        "after_revision": 4,
+        "aggregate_id": "00000000-0000-0000-0000-00000000000c",
+        "before_revision": 3,
+        "command": "finish_task",
+        "outcome": "applied",
+        "processed_at": "2026-01-01T00:00:00Z",
+        "receipt_id": "00000000-0000-0000-0000-000000000012",
+        "request_key": "demo",
+        "result_ref": null,
+        "status": "committed",
+        "target_id": "00000000-0000-0000-0000-00000000000c"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "hash": "2a03bd305169ef66bc92eaeffcb52b13a3688cd1a8f808ceff3d43d0d52558a5",
+    "request": {
+      "expected_fence": 1,
+      "expected_revision": 3,
+      "notes": {
+        "artifacts": [
+          "00000000-0000-0000-0000-00000000000d"
+        ],
+        "decisions": [
+          {
+            "asset_id": "00000000-0000-0000-0000-000000000014",
+            "revision": 1
+          }
+        ],
+        "summary": "보고서 수량 확인",
+        "tests": [
+          {
+            "name": "검토",
+            "result": "passed"
+          }
+        ]
+      },
+      "operation": "create_checkpoint",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "request_key": "demo",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "create_checkpoint",
+      "result": {
+        "after_revision": 3,
+        "aggregate_id": "00000000-0000-0000-0000-00000000000c",
+        "before_revision": null,
+        "command": "create_checkpoint",
+        "outcome": "applied",
+        "processed_at": "2026-01-01T00:00:00Z",
+        "receipt_id": "00000000-0000-0000-0000-000000000012",
+        "request_key": "demo",
+        "result_ref": null,
+        "status": "committed",
+        "target_id": "00000000-0000-0000-0000-00000000000f"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "hash": "5f8610d77a52e49a3c55d423082c9cec47ca4e4391093c1142419962eb72cbc2",
+    "request": {
+      "checkpoint_id": "00000000-0000-0000-0000-00000000000f",
+      "expected_fence": 1,
+      "expected_revision": 3,
+      "offer_seconds": 300,
+      "operation": "offer_handoff",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "request_key": "demo",
+      "target_profile_id": "00000000-0000-0000-0000-000000000011",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "offer_handoff",
+      "result": {
+        "after_revision": null,
+        "aggregate_id": "00000000-0000-0000-0000-00000000000c",
+        "before_revision": null,
+        "command": "offer_handoff",
+        "outcome": "offered",
+        "processed_at": "2026-01-01T00:00:00Z",
+        "receipt_id": "00000000-0000-0000-0000-000000000012",
+        "request_key": "demo",
+        "result_ref": "00000000-0000-0000-0000-00000000000f",
+        "status": "committed",
+        "target_id": "00000000-0000-0000-0000-000000000010"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "hash": "5ad5cfb0ea2da358ea5a6a520b2d200f35c257879ef7fb5dfec5e59de2ef9423",
+    "request": {
+      "expected_revision": 3,
+      "lease_seconds": 900,
+      "offer_id": "00000000-0000-0000-0000-000000000010",
+      "operation": "accept_handoff",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "request_key": "demo",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "accept_handoff",
+      "result": {
+        "after_revision": 4,
+        "aggregate_id": "00000000-0000-0000-0000-00000000000c",
+        "before_revision": 3,
+        "command": "accept_handoff",
+        "outcome": "accepted",
+        "processed_at": "2026-01-01T00:00:00Z",
+        "receipt_id": "00000000-0000-0000-0000-000000000012",
+        "request_key": "demo",
+        "result_ref": "00000000-0000-0000-0000-00000000000e",
+        "status": "committed",
+        "target_id": "00000000-0000-0000-0000-000000000010"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "hash": "5f6c867139185ca1079a1e0525a4e3a4697b391f0bc4172e1ff01a1961dc2be2",
+    "request": {
+      "expected_revision": 3,
+      "offer_id": "00000000-0000-0000-0000-000000000010",
+      "operation": "end_handoff",
+      "outcome": "rejected",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "request_key": "demo",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "end_handoff",
+      "result": {
+        "after_revision": null,
+        "aggregate_id": "00000000-0000-0000-0000-00000000000c",
+        "before_revision": null,
+        "command": "end_handoff",
+        "outcome": "rejected",
+        "processed_at": "2026-01-01T00:00:00Z",
+        "receipt_id": "00000000-0000-0000-0000-000000000012",
+        "request_key": "demo",
+        "result_ref": null,
+        "status": "committed",
+        "target_id": "00000000-0000-0000-0000-000000000010"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "operation": "list_handoffs",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "list_handoffs",
+      "result": {
+        "items": [
+          {
+            "accepted_checkpoint_id": null,
+            "availability": "available",
+            "checkpoint_id": "00000000-0000-0000-0000-00000000000f",
+            "expected_revision": 3,
+            "expires_at": "2026-01-01T00:00:00Z",
+            "offer_id": "00000000-0000-0000-0000-000000000010",
+            "status": "offered",
+            "task_id": "00000000-0000-0000-0000-00000000000c"
+          }
+        ],
+        "next": null
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "offer_id": "00000000-0000-0000-0000-000000000010",
+      "operation": "get_handoff",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_handoff",
+      "result": {
+        "accepted_checkpoint_id": null,
+        "availability": "available",
+        "checkpoint": {
+          "checkpoint_id": "00000000-0000-0000-0000-00000000000f",
+          "notes": {
+            "artifacts": [
+              "00000000-0000-0000-0000-00000000000d"
+            ],
+            "decisions": [
+              {
+                "asset_id": "00000000-0000-0000-0000-000000000014",
+                "revision": 1
+              }
+            ],
+            "summary": "보고서 수량 확인",
+            "tests": [
+              {
+                "name": "검토",
+                "result": "passed"
+              }
+            ]
+          },
+          "task_revision": 3
+        },
+        "checkpoint_id": "00000000-0000-0000-0000-00000000000f",
+        "expected_revision": 3,
+        "expires_at": "2026-01-01T00:00:00Z",
+        "offer_id": "00000000-0000-0000-0000-000000000010",
+        "status": "offered",
+        "task_id": "00000000-0000-0000-0000-00000000000c"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "artifact_version_id": "00000000-0000-0000-0000-00000000000d",
+      "locator": "whole",
+      "operation": "get_evidence",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_evidence",
+      "result": {
+        "artifact_version_id": "00000000-0000-0000-0000-00000000000d",
+        "byte_length": 11,
+        "content_base64": null,
+        "digest": "a7b59f14220279bf034e35863bb5c8f0e489b130e214b6eead2d04fe26f2ea8b",
+        "locator": "whole",
+        "media_type": "application/json",
+        "observed_hash": "a7b59f14220279bf034e35863bb5c8f0e489b130e214b6eead2d04fe26f2ea8b"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "artifact_version_id": "00000000-0000-0000-0000-00000000000d",
+      "locator": "whole",
+      "mode": "content",
+      "observed_hash": "a7b59f14220279bf034e35863bb5c8f0e489b130e214b6eead2d04fe26f2ea8b",
+      "operation": "get_evidence",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_evidence",
+      "result": {
+        "artifact_version_id": "00000000-0000-0000-0000-00000000000d",
+        "byte_length": 11,
+        "content_base64": "eyJjb3VudCI6NX0=",
+        "digest": "a7b59f14220279bf034e35863bb5c8f0e489b130e214b6eead2d04fe26f2ea8b",
+        "locator": "whole",
+        "media_type": "application/json",
+        "observed_hash": "a7b59f14220279bf034e35863bb5c8f0e489b130e214b6eead2d04fe26f2ea8b"
+      },
+      "version": "1.2"
+    }
+  }
+]
