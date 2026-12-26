@@ -171,7 +171,14 @@ def test_unrelated_revision(x: Case, monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-def offer(x: Case, target: bool, expired: bool, bad_current: bool) -> UUID:
+def offer(
+    x: Case,
+    target: bool,
+    expired: bool,
+    bad_current: bool,
+    *,
+    expires_at: datetime | None = None,
+) -> UUID:
     actor = x.p.actor.id
     source, dest = (uuid4(), actor) if target else (actor, uuid4())
     key, cp = uuid4(), uuid4()
@@ -192,7 +199,8 @@ def offer(x: Case, target: bool, expired: bool, bad_current: bool) -> UUID:
                 str(source),
                 str(dest),
                 (
-                    datetime.now(UTC) + timedelta(minutes=-1 if expired else 1)
+                    expires_at
+                    or datetime.now(UTC) + timedelta(minutes=-1 if expired else 1)
                 ).isoformat(),
             ),
         )
@@ -285,3 +293,70 @@ def test_strict(x: Case, monkeypatch: pytest.MonkeyPatch, bad_current: bool) -> 
         for op in ("renew_task", "finish_task", "create_checkpoint"):
             assert x.call(op, expected_revision=3) == DENIED
     assert dump(x.path) == before
+
+
+@pytest.mark.parametrize("offset", [-1, 0, 1], ids=["before", "at", "after"])
+@pytest.mark.parametrize(
+    ("role", "requested", "before", "expired"),
+    [
+        ("source", "rejected", None, None),
+        ("source", "revoked", "revoked", "expired"),
+        ("source", "expired", None, "expired"),
+        ("target", "rejected", "rejected", "expired"),
+        ("target", "revoked", None, None),
+        ("target", "expired", None, "expired"),
+    ],
+)
+def test_end_expiry_role(
+    x: Case,
+    monkeypatch: pytest.MonkeyPatch,
+    role: str,
+    requested: str,
+    before: str | None,
+    expired: str | None,
+    offset: int,
+) -> None:
+    boundary = datetime(2030, 1, 1, tzinfo=UTC)
+    now = boundary + timedelta(seconds=offset)
+    x.api = adapter.TaskAdapter(x.path, x.ids, lambda: now)
+    key = offer(x, role == "target", False, True, expires_at=boundary)
+    calls: list[str] = []
+
+    def apply(
+        db: sqlite3.Connection, req: draft.Mutation, access: WorkAccess
+    ) -> CommandResult:
+        assert isinstance(req, draft.End) and access.now == now
+        calls.append(req.outcome)
+        terminal = Outcome.EXPIRED if access.now >= boundary else Outcome(req.outcome)
+        db.execute(
+            "UPDATE task_handoff SET status=? WHERE id=?", (terminal, str(req.offer_id))
+        )
+        return CommandResult(req.offer_id, terminal, aggregate_id=req.task_id)
+
+    def end(request_key: str = "same") -> TaskReceipt | Failure:
+        return x.call(
+            "end_handoff",
+            request_key=request_key,
+            offer_id=str(key),
+            expected_revision=3,
+            outcome=requested,
+        )
+
+    monkeypatch.setattr(adapter, "_apply", apply)
+    initial = dump(x.path)
+    result = end()
+    expected = before if offset < 0 else expired
+    if expected is None:
+        assert calls == []
+        assert result == DENIED
+        assert dump(x.path) == initial
+        return
+    assert isinstance(result, TaskReceipt) and result.outcome == expected
+    assert result.target_id == key and result.result_ref is None
+    committed = dump(x.path)
+    assert result == end() == x.call("get_receipt", command="end_handoff")
+    assert end("another") == DENIED
+    x.c.allow()
+    assert end() == x.call("get_receipt", command="end_handoff") == DENIED
+    assert calls == [requested]
+    assert dump(x.path) == committed

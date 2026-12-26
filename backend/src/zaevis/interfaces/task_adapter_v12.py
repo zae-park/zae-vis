@@ -90,12 +90,12 @@ class TaskAdapter:
                 or access.principal.id not in (offer.source_id, offer.target_id)
             ):
                 raise PermissionError
-            if access.now < offer.expires_at and (
-                request.outcome == "expired"
-                or access.principal.id
-                != (
-                    offer.source_id if request.outcome == "revoked" else offer.target_id
-                )
+            # Expiry may change the recorded outcome, never the caller's role.
+            actor = access.principal.id
+            if (
+                (request.outcome == "rejected" and actor != offer.target_id)
+                or (request.outcome == "revoked" and actor != offer.source_id)
+                or (request.outcome == "expired" and access.now < offer.expires_at)
             ):
                 raise PermissionError
             return None
