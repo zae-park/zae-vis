@@ -1,6 +1,6 @@
 # Phase 5 — 에이전트 작업 인계와 검증 가능한 재개
 
-설계 초안 (2026-12-22 KST) · 기준 dev `43eafe31c85e99d3e5192135107cacb25c163d3e`, P4 구현 `21a4900554528f16940761834bc90e4135dfd8fb` · 구현 미착수. 사용자 설계 검토 후 CURRENT에 선행 보완 P5-00을 지정한다. P5-00 독립 PASS 후 기존 P5-01~P5-10을 진행한다.
+2026-12-26 KST 갱신 · 초기 설계 기준 dev `43eafe31c85e99d3e5192135107cacb25c163d3e`, P4 구현 `21a4900554528f16940761834bc90e4135dfd8fb`. [P5-00 독립 PASS](../handoff/reviews/P5-00-41e29bd.md), [P5-01 상세 계약 확정](phase5-01-design.md). P5-01은 비실행 계약과 합성 검증만; 실제 Agent 1.2 공개는 P5-06. 기존 P5-01~P5-10/H01–H12 유지.
 
 [로드맵](roadmap.md) · [P4 종료](phase4-exit.md) · [P4 클라이언트](phase4-client.md) · [작업 정본 ADR-0006](adr/0006-task-revision-handoff.md) · [명령 ADR-0007](adr/0007-command-transaction.md) · [Agent Grant ADR-0021](adr/0021-agent-grants.md) · [Context ADR-0023](adr/0023-context.md) · [P4 독립 검수](../handoff/reviews/P4-09-21a4900.md)
 
@@ -83,7 +83,7 @@ Artifact: 기존 관리 파일 digest·provenance·Scope 모델을 재사용한�
 | ID | 범위/출력 | 검수 기준 |
 |---|---|---|
 | P5-00 | 기존 근거 무결성/현재 효력, Context 및 Task/Checkpoint/Handoff 검증 보강 | E00–E08: 실제 파일·locator·권한·계보·철회·경합·롤백 및 비코딩 관찰 자료; 독립 PASS 후 P5-01 |
-| P5-01 | 기준선 대조: 기존 Task/Command/HTTP 및 Agent identity/Grant 코드 분석, ADR, strict 1.2 계약과 합성 request/result schema, 권한 매트릭스 | 기존 1.0/1.1 그대로; 허용 연산 명시; 위조 actor/Grant·목표 변경·범위 누락/미지원 필드 거절; 비코딩 작업의 근거 참조 및 허가된 제한 조회 계약 명시; P5-00 검증 재사용; 실행 경로 아직 열지 않음 |
+| P5-01 | [상세 설계 및 A01–A12](phase5-01-design.md), 기준선 대조: 기존 Task/Command/HTTP 및 Agent identity/Grant 코드 분석, ADR, strict 1.2 계약과 합성 request/result schema, 권한 매트릭스 | 기존 1.0/1.1 그대로; 허용 연산 명시; 위조 actor/Grant·목표 변경·범위 누락/미지원 필드 거절; 비코딩 작업의 근거 참조 및 허가된 제한 조회 계약 명시; P5-00 검증 재사용; 실행 경로 아직 열지 않음 |
 | P5-02 | 작업 명령 Application adapter와 narrow task capability/Grant, Receipt 조회 | 실제 SQLite; 권한 회수·만료·scope/조상/계보·동시 변경 거절, 허용되지 않은 정본 쓰기 0, 기존 명령 호환 |
 | P5-03 | Claim/Renew/Reacquire/USER recovery 및 Fence | 가상 시계 경계, 2 연결 동시 획득/renew/만료/재획득, 오래된 fence 실패; 원자적 롤백·재시작; 완료로 오인 0 |
 | P5-04 | 진행·Checkpoint 및 Artifact/검수 근거 | 현재 불변 revision·출처/해시, 증거 없는 passed/완료·기준 변조·옛 근거·타 범위 거절; 합성 비코딩 문서/관찰 참조 인계 및 회수; response-loss replay |
@@ -119,4 +119,4 @@ Artifact: 기존 관리 파일 digest·provenance·Scope 모델을 재사용한�
 
 Computer Use 실행 엔진, 원격 화면/입력 제어, 세션 탈취/감시 및 Agent Wrapper는 zae-vis 제품 범위 밖이다. 명시 제출/수집 어댑터(Computer Use 포함), 자동 asset 수집/추출/병합은 P6, 인터넷 서버·동기화·운영 Restore Epoch는 후속 범위, 고급 검색/Graph/모델 최적화 및 멀티모달 locator·추출/검색 품질 확장은 P8. [Phase별 상세 확장 경계](agent-observation-boundary.md#4-phase별-구현-및-검수-경계)를 따른다. 자동 스케줄러, 에이전트 프로세스 기동, 외부 제품 세션 복사, 멀티 에이전트 동시 작업 분할 및 임의 외부 명령 실행은 P5 필수 범위가 아니다. 사용자가 두 제품을 직접 호출해도 H11은 충족 가능하며 자동 여부를 구분한다. 기존 POSIX 저장 범위를 유지하고 Windows ACL 지원은 별도 검토한다.
 
-P5-01 설계 검토 시 결정할 사항: 새 Task 권한의 표현/등록부 migration 필요성, explicit recovery 전이와 lease 기간/상한(기존 값을 우선), 외부 제품 실증의 접근 환경, 사용자 승인된 비용/로그인 조건. 지금은 문서 초안이며 구현 및 Phase 5 개별 검수는 아직 시작하지 않는다. P4는 dev 로컬 범위에서 PASS 유지, main release 별도 승인.
+P5-01의 상세 설계가 신규 task 권한, 별도 프로필 DB additive table(P5-02), 기존 1일 lease 상한, 만료 복구, 엄격한 Agent 1.2 grammar/result, 제한 근거 조회를 확정한다. 외부 제품 실증의 접근 환경 및 사용자 승인 비용/로그인 조건은 P5-09 전에 확인한다. P5-00 독립 PASS 유지; P5-01 구현 및 검수는 별도이며 활성 작업은 CURRENT 기준. P4 dev 로컬 범위 PASS 유지, main release 별도 승인.
