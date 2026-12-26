@@ -457,3 +457,5 @@
 - P5-01 · [ADR-0024](adr/0024-agent-task-contract.md)와 비실행 1.2 parser·결과 DTO, 스키마 두 개, 합성 예제 및 권한·재시도 정책 표를 작성했다. 대상 pytest 101건과 locked Ruff/Pyright 통과. 공개 버전·실행 경로·DB·lock 변경 없음. 정확 SHA의 전체 테스트와 CI 확인 후 결과 등록 및 독립 검수 대기. P5-02 미착수.
 
 - [P5-01 구현 결과](../handoff/results/P5-01-ce74cf0.md) · ce74cf0의 locked Ruff·Pyright, Python 3.12·3.13 각 468건, 서버 203건과 동일 SHA 양 CI 성공. 독립 검수 대기. CURRENT 유지, P5-02 미착수.
+
+- [P5-01 독립 검수 FAIL](../handoff/reviews/P5-01-ce74cf0.md) · ce74cf0 동일 SHA 양 CI 성공, 독립 정상 22쌍 통과. 성공 receipt에서 revision 생략/불일치 허용 및 exact task 범위 없는 capability action 반례 확인. F01–F03 보완 후 재검수; 신규 실행 경로 미개방 유지. 독립 환경 pytest 미설치 및 Pydantic lock 버전 차이로 전체 독립 재실행하지 못했다. P5-02 착수 금지.
