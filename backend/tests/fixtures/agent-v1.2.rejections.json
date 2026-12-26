@@ -1,0 +1,10 @@
+[
+  {"operation":"claim_task","patch":{"before_revision":null,"after_revision":null},"reject":"schema"},
+  {"operation":"claim_task","patch":{"before_revision":null,"after_revision":99},"reject":"schema"},
+  {"operation":"renew_task","patch":{"after_revision":null},"reject":"schema"},
+  {"operation":"finish_task","patch":{"before_revision":null,"after_revision":null},"reject":"schema"},
+  {"operation":"accept_handoff","patch":{"before_revision":null,"after_revision":null},"reject":"schema"},
+  {"operation":"create_checkpoint","patch":{"after_revision":99},"reject":"pair"},
+  {"operation":"get_capabilities","patch":{"actions":["read","task_claim"],"grant_eligible":[]},"reject":"pair"},
+  {"operation":"get_handoff","remove":"checkpoint","reject":"schema"}
+]

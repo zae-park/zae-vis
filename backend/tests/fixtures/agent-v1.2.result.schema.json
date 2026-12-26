@@ -58,6 +58,437 @@
     },
     "Capabilities": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "actions": {
+                "contains": {
+                  "enum": [
+                    "task_accept",
+                    "task_checkpoint",
+                    "task_claim",
+                    "task_end",
+                    "task_offer",
+                    "task_update"
+                  ]
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actions": {
+                "contains": {
+                  "const": "read"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "grant_eligible": {
+                "contains": {
+                  "const": "get_own_lease"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actions": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "const": "read"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "enum": [
+                        "task_claim",
+                        "task_update",
+                        "task_checkpoint",
+                        "task_offer",
+                        "task_accept",
+                        "task_end"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "grant_eligible": {
+                "contains": {
+                  "const": "claim_task"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actions": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "const": "read"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "enum": [
+                        "task_claim"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "grant_eligible": {
+                "contains": {
+                  "const": "renew_task"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actions": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "const": "read"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "enum": [
+                        "task_claim"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "grant_eligible": {
+                "contains": {
+                  "const": "reacquire_task"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actions": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "const": "read"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "enum": [
+                        "task_claim"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "grant_eligible": {
+                "contains": {
+                  "const": "update_task"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actions": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "const": "read"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "enum": [
+                        "task_update"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "grant_eligible": {
+                "contains": {
+                  "const": "finish_task"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actions": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "const": "read"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "enum": [
+                        "task_update"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "grant_eligible": {
+                "contains": {
+                  "const": "create_checkpoint"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actions": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "const": "read"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "enum": [
+                        "task_checkpoint"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "grant_eligible": {
+                "contains": {
+                  "const": "offer_handoff"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actions": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "const": "read"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "enum": [
+                        "task_offer"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "grant_eligible": {
+                "contains": {
+                  "const": "list_handoffs"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actions": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "const": "read"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "enum": [
+                        "task_accept"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "grant_eligible": {
+                "contains": {
+                  "const": "get_handoff"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actions": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "const": "read"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "enum": [
+                        "task_accept",
+                        "task_offer"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "grant_eligible": {
+                "contains": {
+                  "const": "accept_handoff"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actions": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "const": "read"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "enum": [
+                        "task_accept"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "grant_eligible": {
+                "contains": {
+                  "const": "end_handoff"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actions": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "const": "read"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "enum": [
+                        "task_end"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "grant_eligible": {
+                "contains": {
+                  "const": "get_evidence"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actions": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "const": "read"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
       "properties": {
         "actions": {
           "items": {
@@ -383,6 +814,63 @@
     },
     "Detail": {
       "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "accepted_checkpoint_id": {
+              "type": "null"
+            },
+            "availability": {
+              "enum": [
+                "available",
+                "expired",
+                "stale"
+              ]
+            },
+            "status": {
+              "enum": [
+                "offered"
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "accepted_checkpoint_id": {
+              "type": "string"
+            },
+            "availability": {
+              "enum": [
+                "closed"
+              ]
+            },
+            "status": {
+              "enum": [
+                "accepted"
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "accepted_checkpoint_id": {
+              "type": "null"
+            },
+            "availability": {
+              "enum": [
+                "closed"
+              ]
+            },
+            "status": {
+              "enum": [
+                "expired",
+                "rejected",
+                "revoked"
+              ]
+            }
+          }
+        }
+      ],
       "properties": {
         "accepted_checkpoint_id": {
           "anyOf": [
@@ -546,6 +1034,63 @@
     },
     "Handoff": {
       "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "accepted_checkpoint_id": {
+              "type": "null"
+            },
+            "availability": {
+              "enum": [
+                "available",
+                "expired",
+                "stale"
+              ]
+            },
+            "status": {
+              "enum": [
+                "offered"
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "accepted_checkpoint_id": {
+              "type": "string"
+            },
+            "availability": {
+              "enum": [
+                "closed"
+              ]
+            },
+            "status": {
+              "enum": [
+                "accepted"
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "accepted_checkpoint_id": {
+              "type": "null"
+            },
+            "availability": {
+              "enum": [
+                "closed"
+              ]
+            },
+            "status": {
+              "enum": [
+                "expired",
+                "rejected",
+                "revoked"
+              ]
+            }
+          }
+        }
+      ],
       "properties": {
         "accepted_checkpoint_id": {
           "anyOf": [
@@ -1335,7 +1880,7 @@
       "title": "Success[Literal['get_evidence'], Evidence]",
       "type": "object"
     },
-    "Success_Literal__get_handoff___Union_Detail__Handoff__": {
+    "Success_Literal__get_handoff___Union_Detail__Annotated_Handoff__AfterValidator__FieldInfo_annotation_NoneType__required_True__json_schema_extra___properties_____availability_____enum___expired____stale____closed_________": {
       "additionalProperties": false,
       "properties": {
         "operation": {
@@ -1349,7 +1894,16 @@
               "$ref": "#/$defs/Detail"
             },
             {
-              "$ref": "#/$defs/Handoff"
+              "$ref": "#/$defs/Handoff",
+              "properties": {
+                "availability": {
+                  "enum": [
+                    "expired",
+                    "stale",
+                    "closed"
+                  ]
+                }
+              }
             }
           ],
           "title": "Result"
@@ -1365,7 +1919,7 @@
         "operation",
         "result"
       ],
-      "title": "Success[Literal['get_handoff'], Union[Detail, Handoff]]",
+      "title": "Success[Literal['get_handoff'], Union[Detail, Annotated[Handoff, AfterValidator, FieldInfo(annotation=NoneType, required=True, json_schema_extra={'properties': {'availability': {'enum': ['expired', 'stale', 'closed']}}})]]]",
       "type": "object"
     },
     "Success_Literal__get_knowledge___Knowledge_": {
@@ -1553,6 +2107,152 @@
     },
     "TaskReceipt": {
       "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "after_revision": {
+              "type": "integer"
+            },
+            "before_revision": {
+              "type": "integer"
+            },
+            "command": {
+              "enum": [
+                "claim_task",
+                "renew_task",
+                "reacquire_task",
+                "update_task",
+                "finish_task"
+              ]
+            },
+            "outcome": {
+              "enum": [
+                "applied"
+              ]
+            },
+            "result_ref": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "after_revision": {
+              "type": "integer"
+            },
+            "before_revision": {
+              "type": "integer"
+            },
+            "command": {
+              "enum": [
+                "accept_handoff"
+              ]
+            },
+            "outcome": {
+              "enum": [
+                "accepted"
+              ]
+            },
+            "result_ref": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "properties": {
+            "after_revision": {
+              "type": "integer"
+            },
+            "before_revision": {
+              "type": "null"
+            },
+            "command": {
+              "enum": [
+                "create_checkpoint"
+              ]
+            },
+            "outcome": {
+              "enum": [
+                "applied"
+              ]
+            },
+            "result_ref": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "after_revision": {
+              "type": "null"
+            },
+            "before_revision": {
+              "type": "null"
+            },
+            "command": {
+              "enum": [
+                "offer_handoff"
+              ]
+            },
+            "outcome": {
+              "enum": [
+                "offered"
+              ]
+            },
+            "result_ref": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "properties": {
+            "after_revision": {
+              "type": "null"
+            },
+            "before_revision": {
+              "type": "null"
+            },
+            "command": {
+              "enum": [
+                "accept_handoff"
+              ]
+            },
+            "outcome": {
+              "enum": [
+                "expired"
+              ]
+            },
+            "result_ref": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "after_revision": {
+              "type": "null"
+            },
+            "before_revision": {
+              "type": "null"
+            },
+            "command": {
+              "enum": [
+                "end_handoff"
+              ]
+            },
+            "outcome": {
+              "enum": [
+                "rejected",
+                "revoked",
+                "expired"
+              ]
+            },
+            "result_ref": {
+              "type": "null"
+            }
+          }
+        }
+      ],
       "properties": {
         "after_revision": {
           "anyOf": [
@@ -2093,7 +2793,7 @@
           "get_capabilities": "#/$defs/Success_Literal__get_capabilities___Capabilities_",
           "get_context": "#/$defs/Success_Literal__get_context___ContextPackage_",
           "get_evidence": "#/$defs/Success_Literal__get_evidence___Evidence_",
-          "get_handoff": "#/$defs/Success_Literal__get_handoff___Union_Detail__Handoff__",
+          "get_handoff": "#/$defs/Success_Literal__get_handoff___Union_Detail__Annotated_Handoff__AfterValidator__FieldInfo_annotation_NoneType__required_True__json_schema_extra___properties_____availability_____enum___expired____stale____closed_________",
           "get_knowledge": "#/$defs/Success_Literal__get_knowledge___Knowledge_",
           "get_own_lease": "#/$defs/Success_Literal__get_own_lease___Lease_",
           "get_receipt": "#/$defs/Success_Literal__get_receipt___Union_TaskReceipt__ProposalReceipt__",
@@ -2137,7 +2837,7 @@
           "$ref": "#/$defs/Success_Literal__list_handoffs___Offers_"
         },
         {
-          "$ref": "#/$defs/Success_Literal__get_handoff___Union_Detail__Handoff__"
+          "$ref": "#/$defs/Success_Literal__get_handoff___Union_Detail__Annotated_Handoff__AfterValidator__FieldInfo_annotation_NoneType__required_True__json_schema_extra___properties_____availability_____enum___expired____stale____closed_________"
         },
         {
           "$ref": "#/$defs/Success_Literal__get_evidence___Evidence_"

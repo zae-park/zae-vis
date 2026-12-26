@@ -577,3 +577,141 @@ def test_boundaries_and_user_only_policy() -> None:
             draft.parse_request(wire(request("get_handoff", offer_id=W))),
             results.parse_result(wire(result("get_handoff"))),
         )
+
+
+@pytest.mark.parametrize("case", fixture("rejections"))
+def test_review_counterexamples(case: Obj) -> None:
+    op = case["operation"]
+    answer = result(op, **case.get("patch", {}))
+    if "remove" in case:
+        del answer["result"][case["remove"]]
+    if case["reject"] == "schema":
+        with pytest.raises(ValueError):
+            results.parse_result(wire(answer))
+        assert not RES.is_valid(answer)
+    else:
+        assert RES.is_valid(answer)
+        parsed = results.parse_result(wire(answer))
+        with pytest.raises(ValueError):
+            results.check_pair(draft.parse_request(wire(request(op))), parsed)
+
+
+@pytest.mark.parametrize("op", sorted(draft.COMMANDS))
+def test_revision_policy_direct_and_lookup(op: str) -> None:
+    original = result(op)
+    receipt = original["result"]
+    before = receipt["before_revision"]
+    after = receipt["after_revision"]
+    for operation in (op, "get_receipt"):
+        answer = {**original, "operation": operation}
+        assert RES.is_valid(answer)
+        results.parse_result(wire(answer))
+        for field, number in (("before_revision", before), ("after_revision", after)):
+            bad = {
+                **answer,
+                "result": {**receipt, field: None if number is not None else 3},
+            }
+            assert not RES.is_valid(bad)
+            with pytest.raises(ValueError):
+                results.parse_result(wire(bad))
+        if before is not None:
+            with pytest.raises(ValueError):
+                results.parse_result(
+                    wire(
+                        {**answer, "result": {**receipt, "after_revision": before + 2}}
+                    )
+                )
+    if after is not None:
+        with pytest.raises(ValueError):
+            results.check_pair(
+                draft.parse_request(wire(request(op, expected_revision=99))),
+                results.parse_result(wire(original)),
+            )
+
+
+def test_expired_accept_is_not_a_transition() -> None:
+    expired = result(
+        "accept_handoff",
+        outcome="expired",
+        result_ref=None,
+        before_revision=None,
+        after_revision=None,
+    )
+    assert RES.is_valid(expired)
+    results.check_pair(
+        draft.parse_request(wire(request("accept_handoff"))),
+        results.parse_result(wire(expired)),
+    )
+    for field in ("before_revision", "after_revision"):
+        bad = {**expired, "result": {**expired["result"], field: 3}}
+        assert not RES.is_valid(bad)
+        with pytest.raises(ValueError):
+            results.parse_result(wire(bad))
+
+
+@pytest.mark.parametrize("action", get_args(draft.Permission))
+def test_task_actions_need_exact_scope_and_read(action: str) -> None:
+    def caps(actions: list[str]) -> Obj:
+        return result("get_capabilities", actions=actions, grant_eligible=[])
+
+    answer = caps(["read", action])
+    assert RES.is_valid(answer)
+    parsed = results.parse_result(wire(answer))
+    for scope in (
+        request("get_capabilities"),
+        request("get_capabilities", project_id=P),
+    ):
+        with pytest.raises(ValueError):
+            results.check_pair(draft.parse_request(wire(scope)), parsed)
+    exact = draft.parse_request(
+        wire(request("get_capabilities", project_id=P, task_id=T))
+    )
+    results.check_pair(exact, parsed)
+    assert not RES.is_valid(caps([action]))
+    with pytest.raises(ValueError):
+        results.parse_result(wire(caps([action])))
+
+
+@pytest.mark.parametrize("op", sorted(draft.MATRIX))
+def test_eligibility_is_not_server_support(op: str) -> None:
+    def caps(actions: list[str], eligible: bool) -> Obj:
+        return result(
+            "get_capabilities",
+            actions=actions,
+            server_operations=[op],
+            grant_eligible=[op] if eligible else [],
+        )
+
+    workspace = draft.parse_request(wire(request("get_capabilities")))
+    exact = draft.parse_request(
+        wire(request("get_capabilities", project_id=P, task_id=T))
+    )
+    results.check_pair(workspace, results.parse_result(wire(caps(["read"], False))))
+    valid = caps(["read", *draft.MATRIX[op][:1]], True)
+    assert RES.is_valid(valid)
+    results.check_pair(exact, results.parse_result(wire(valid)))
+    with pytest.raises(ValueError):
+        results.check_pair(workspace, results.parse_result(wire(valid)))
+    wrong = caps(["read", "propose"] if draft.MATRIX[op] else ["propose"], True)
+    assert not RES.is_valid(wrong)
+    with pytest.raises(ValueError):
+        results.parse_result(wire(wrong))
+
+
+def test_unavailable_handoff_and_detail_binding() -> None:
+    req = draft.parse_request(wire(request("get_handoff")))
+    denied = {"version": "1.2", "code": "UNAVAILABLE", "retryable": False}
+    results.check_pair(req, results.parse_result(wire(denied)))
+    with pytest.raises(ValueError):
+        results.parse_result(wire({**denied, "checkpoint_id": T}))
+    detail = result("get_handoff")["result"]["checkpoint"]
+    for change in ({"task_revision": 99}, {"checkpoint_id": W}):
+        with pytest.raises(ValueError):
+            results.parse_result(
+                wire(result("get_handoff", checkpoint={**detail, **change}))
+            )
+    metadata = result("get_handoff", availability="closed")
+    del metadata["result"]["checkpoint"]
+    assert not RES.is_valid(metadata)
+    with pytest.raises(ValueError):
+        results.parse_result(wire(metadata))

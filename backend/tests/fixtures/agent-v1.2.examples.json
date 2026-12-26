@@ -683,5 +683,222 @@
       },
       "version": "1.2"
     }
+  },
+  {
+    "request": {
+      "offer_id": "00000000-0000-0000-0000-000000000010",
+      "operation": "get_handoff",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_handoff",
+      "result": {
+        "accepted_checkpoint_id": null,
+        "availability": "stale",
+        "checkpoint_id": "00000000-0000-0000-0000-00000000000f",
+        "expected_revision": 3,
+        "expires_at": "2026-01-01T00:00:00Z",
+        "offer_id": "00000000-0000-0000-0000-000000000010",
+        "status": "offered",
+        "task_id": "00000000-0000-0000-0000-00000000000c"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "offer_id": "00000000-0000-0000-0000-000000000010",
+      "operation": "get_handoff",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_handoff",
+      "result": {
+        "accepted_checkpoint_id": null,
+        "availability": "expired",
+        "checkpoint_id": "00000000-0000-0000-0000-00000000000f",
+        "expected_revision": 3,
+        "expires_at": "2026-01-01T00:00:00Z",
+        "offer_id": "00000000-0000-0000-0000-000000000010",
+        "status": "offered",
+        "task_id": "00000000-0000-0000-0000-00000000000c"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "offer_id": "00000000-0000-0000-0000-000000000010",
+      "operation": "get_handoff",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_handoff",
+      "result": {
+        "accepted_checkpoint_id": null,
+        "availability": "closed",
+        "checkpoint_id": "00000000-0000-0000-0000-00000000000f",
+        "expected_revision": 3,
+        "expires_at": "2026-01-01T00:00:00Z",
+        "offer_id": "00000000-0000-0000-0000-000000000010",
+        "status": "rejected",
+        "task_id": "00000000-0000-0000-0000-00000000000c"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "operation": "get_capabilities",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_capabilities",
+      "result": {
+        "actions": [
+          "read",
+          "task_claim"
+        ],
+        "adapters": [
+          "zaevis-agent",
+          "zaevis-mcp"
+        ],
+        "grant_eligible": [
+          "get_capabilities",
+          "claim_task"
+        ],
+        "server_operations": [
+          "get_capabilities",
+          "claim_task"
+        ],
+        "transport": "loopback_http",
+        "verified_clients": []
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "command": "create_checkpoint",
+      "operation": "get_receipt",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "request_key": "demo",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_receipt",
+      "result": {
+        "after_revision": 3,
+        "aggregate_id": "00000000-0000-0000-0000-00000000000c",
+        "before_revision": null,
+        "command": "create_checkpoint",
+        "outcome": "applied",
+        "processed_at": "2026-01-01T00:00:00Z",
+        "receipt_id": "00000000-0000-0000-0000-000000000012",
+        "request_key": "demo",
+        "result_ref": null,
+        "status": "committed",
+        "target_id": "00000000-0000-0000-0000-00000000000f"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "command": "offer_handoff",
+      "operation": "get_receipt",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "request_key": "demo",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_receipt",
+      "result": {
+        "after_revision": null,
+        "aggregate_id": "00000000-0000-0000-0000-00000000000c",
+        "before_revision": null,
+        "command": "offer_handoff",
+        "outcome": "offered",
+        "processed_at": "2026-01-01T00:00:00Z",
+        "receipt_id": "00000000-0000-0000-0000-000000000012",
+        "request_key": "demo",
+        "result_ref": "00000000-0000-0000-0000-00000000000f",
+        "status": "committed",
+        "target_id": "00000000-0000-0000-0000-000000000010"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "command": "accept_handoff",
+      "operation": "get_receipt",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "request_key": "demo",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_receipt",
+      "result": {
+        "after_revision": 4,
+        "aggregate_id": "00000000-0000-0000-0000-00000000000c",
+        "before_revision": 3,
+        "command": "accept_handoff",
+        "outcome": "accepted",
+        "processed_at": "2026-01-01T00:00:00Z",
+        "receipt_id": "00000000-0000-0000-0000-000000000012",
+        "request_key": "demo",
+        "result_ref": "00000000-0000-0000-0000-00000000000e",
+        "status": "committed",
+        "target_id": "00000000-0000-0000-0000-000000000010"
+      },
+      "version": "1.2"
+    }
+  },
+  {
+    "request": {
+      "command": "end_handoff",
+      "operation": "get_receipt",
+      "project_id": "00000000-0000-0000-0000-00000000000b",
+      "request_key": "demo",
+      "task_id": "00000000-0000-0000-0000-00000000000c",
+      "version": "1.2",
+      "workspace_id": "00000000-0000-0000-0000-00000000000a"
+    },
+    "response": {
+      "operation": "get_receipt",
+      "result": {
+        "after_revision": null,
+        "aggregate_id": "00000000-0000-0000-0000-00000000000c",
+        "before_revision": null,
+        "command": "end_handoff",
+        "outcome": "rejected",
+        "processed_at": "2026-01-01T00:00:00Z",
+        "receipt_id": "00000000-0000-0000-0000-000000000012",
+        "request_key": "demo",
+        "result_ref": null,
+        "status": "committed",
+        "target_id": "00000000-0000-0000-0000-000000000010"
+      },
+      "version": "1.2"
+    }
   }
 ]

@@ -24,3 +24,27 @@
 정본 v6의 revision·lease·fence와 checkpoint·handoff, v7의 TEXT operation 및 영수증을 활용한다. v1–11 SQL과 체크섬 및 의존성은 변경하지 않는다. agent_identity의 별도 permissions CHECK가 read/propose만 허용하므로 P5-02에서 설계 §5의 task_permissions를 USER 명시 관리 시에만 추가한다. 테이블 부재는 권한 0개다. 기존 비어 있지 않은 권한 교체로 task 권한이 숨겨지지 않도록 전체 CAS를 요구하고, 빈 교체·프로필 회수는 전체 효력을 없앤다. 이전 버전으로 되돌리면 신규 권한은 사용되지 않는다. 재승인과 관리 표시를 후속 단계에서 시험한다.
 
 P5-01은 DB 접근·DDL·권한 등록·명령·제품 실행을 제공하지 않는다. P5-02–05에서 실행 정책을 구현하고 P5-06에서 공개 여부를 검증한다. H01–H12와 실제 두 모델 실증은 후속 범위다.
+
+## P5-01 독립 검수 후 결과 계약 보완
+
+[검수 반례 F01–F03](../../handoff/reviews/P5-01-ce74cf0.md)를 반영한다. [정상 예제](../../../backend/tests/fixtures/agent-v1.2.examples.json)와 [거절 예제](../../../backend/tests/fixtures/agent-v1.2.rejections.json)는 합성 자료다.
+
+### F01 · 작업 영수증
+
+| 명령과 결과 | before_revision | after_revision | result_ref |
+| --- | --- | --- | --- |
+| claim, renew, reacquire, update, finish의 applied | 요청 판 | 요청 판 + 1 | null |
+| accept의 accepted | 요청 판 | 요청 판 + 1 | 수락 후 체크포인트 |
+| create_checkpoint의 applied | null | 고정한 요청 판 | null |
+| offer의 offered | null | null | 제안한 체크포인트 |
+| accept의 expired, end의 rejected·revoked·expired | null | null | null |
+
+모든 필드를 명시한다. 판은 양의 안전 정수다. 결과 스키마가 명령과 outcome별 필드 타입 및 null 여부를 제한한다. 결과 파서는 두 판 사이의 +1 관계를 직접 응답과 get_receipt 모두에서 검사한다. 원래 쓰기 요청이 있을 때 check_pair가 expected_revision과 대조한다. 체크포인트 생성은 after_revision만 요청 판과 비교한다. 재조회 자체에는 원래 요청 판이 없으므로 그 대조까지 보장하지 않는다.
+
+### F02 · 권한 표시
+
+server_operations는 서버의 지원 목록이다. workspace 또는 project 조회에는 task 권한과 신규 task 연산의 grant_eligible을 표시하지 않는다. 정확한 작업 범위에서도 task 권한 표시는 read를 요구한다. 신규 연산의 grant_eligible은 read와 행렬에 지정된 대안 중 하나를 요구한다. get_evidence는 read만 필요하다. 스키마와 파서가 응답 내부 권한 조건을 확인하고 check_pair가 요청 범위를 확인한다. 다른 주체의 권한이나 실제 실행 가능성을 추론하지 않는다.
+
+### F03 · 수락 전 검토
+
+list_handoffs는 목록 항목만 제공한다. get_handoff에서 available이면 checkpoint 상세가 필수이며 그 ID와 작업 판이 제안과 일치해야 한다. stale·expired·closed는 권한과 현재 근거를 확인할 수 있을 때만 상세 생략을 허용한다. 상세가 있다면 같은 연결 조건을 적용한다. 과거 정보만으로 수락을 승인하지 않는다. 읽기 권한이나 근거 검증이 부족하면 단건은 UNAVAILABLE, 목록은 해당 항목 제외로 처리한다. 상세 생략으로 실패를 숨기지 않는다. 실제 판정과 조회는 P5-05에서 연결한다.

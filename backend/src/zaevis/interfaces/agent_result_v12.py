@@ -4,7 +4,7 @@ import base64
 from datetime import datetime
 from decimal import DecimalException
 from hashlib import sha256
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 
 from pydantic import (
     AfterValidator,
@@ -93,6 +93,9 @@ Read = Literal[
 Operation = Command | Read
 
 
+TASK_ACTIONS = frozenset(get_args(Permission))
+
+
 class Capabilities(Model):
     actions: tuple[Literal["read", "propose"] | Permission, ...]
     server_operations: tuple[Operation, ...]
@@ -108,6 +111,14 @@ class Capabilities(Model):
         distinct(self.grant_eligible)
         if not set(self.grant_eligible) <= set(self.server_operations):
             raise ValueError
+        if TASK_ACTIONS.intersection(self.actions) and "read" not in self.actions:
+            raise ValueError
+        for op in self.grant_eligible:
+            if op in MATRIX and (
+                "read" not in self.actions
+                or (MATRIX[op] and not set(MATRIX[op]).intersection(self.actions))
+            ):
+                raise ValueError
         return self
 
 
@@ -202,16 +213,16 @@ class TaskReceipt(Model):
             and self.target_id != self.aggregate_id
         ):
             raise ValueError
-        if (
-            self.outcome in ("expired", "rejected", "revoked", "offered")
-            and self.after_revision is not None
-        ):
-            raise ValueError
-        if (
-            self.before_revision
-            and self.after_revision
-            and self.after_revision != self.before_revision + 1
-        ):
+        if self.command == "create_checkpoint":
+            if self.before_revision is not None or self.after_revision is None:
+                raise ValueError
+        elif self.outcome in ("applied", "accepted"):
+            if (
+                self.before_revision is None
+                or self.after_revision != self.before_revision + 1
+            ):
+                raise ValueError
+        elif self.before_revision is not None or self.after_revision is not None:
             raise ValueError
         return self
 
@@ -242,6 +253,24 @@ class Handoff(Model):
         if (self.status == "offered") == (self.availability == "closed"):
             raise ValueError
         return self
+
+
+def historical(item: Handoff) -> Handoff:
+    if item.availability == "available":
+        raise ValueError
+    return item
+
+
+# A list item can be available without details. A single offer cannot.
+Historical = Annotated[
+    Handoff,
+    AfterValidator(historical),
+    Field(
+        json_schema_extra={
+            "properties": {"availability": {"enum": ["expired", "stale", "closed"]}}
+        }
+    ),
+]
 
 
 class Checkpoint(Model):
@@ -364,7 +393,7 @@ SuccessResult = Annotated[
     | Success[Literal["propose_knowledge"], ProposalReceipt]
     | Success[Literal["get_own_lease"], Lease]
     | Success[Literal["list_handoffs"], Offers]
-    | Success[Literal["get_handoff"], Detail | Handoff]
+    | Success[Literal["get_handoff"], Detail | Historical]
     | Success[Literal["get_evidence"], Evidence]
     | Committed,
     Field(discriminator="operation"),
@@ -376,6 +405,80 @@ _RESPONSE: TypeAdapter[Response] = TypeAdapter(Response)
 def result_schema() -> dict[str, object]:
     schema = _RESPONSE.json_schema()
     schema["$schema"] = DRAFT
+    defs = schema["$defs"]
+    # Refinements of the shared nullable fields apply to direct responses and lookups.
+    defs["TaskReceipt"]["oneOf"] = [
+        {
+            "properties": {
+                "command": {"enum": commands},
+                "outcome": {"enum": outcomes},
+                "before_revision": {"type": before},
+                "after_revision": {"type": after},
+                "result_ref": {"type": reference},
+            }
+        }
+        for commands, outcomes, before, after, reference in (
+            (
+                [
+                    "claim_task",
+                    "renew_task",
+                    "reacquire_task",
+                    "update_task",
+                    "finish_task",
+                ],
+                ["applied"],
+                "integer",
+                "integer",
+                "null",
+            ),
+            (["accept_handoff"], ["accepted"], "integer", "integer", "string"),
+            (["create_checkpoint"], ["applied"], "null", "integer", "null"),
+            (["offer_handoff"], ["offered"], "null", "null", "string"),
+            (["accept_handoff"], ["expired"], "null", "null", "null"),
+            (
+                ["end_handoff"],
+                ["rejected", "revoked", "expired"],
+                "null",
+                "null",
+                "null",
+            ),
+        )
+    ]
+    for name in ("Handoff", "Detail"):
+        defs[name]["oneOf"] = [
+            {
+                "properties": {
+                    "status": {"enum": states},
+                    "availability": {"enum": availability},
+                    "accepted_checkpoint_id": {"type": reference},
+                }
+            }
+            for states, availability, reference in (
+                (["offered"], ["available", "expired", "stale"], "null"),
+                (["accepted"], ["closed"], "string"),
+                (["expired", "rejected", "revoked"], ["closed"], "null"),
+            )
+        ]
+    read: dict[str, object] = {"contains": {"const": "read"}}
+    conditions: list[dict[str, object]] = [
+        {
+            "if": {
+                "properties": {"actions": {"contains": {"enum": sorted(TASK_ACTIONS)}}}
+            },
+            "then": {"properties": {"actions": read}},
+        }
+    ]
+    for op, actions in MATRIX.items():
+        checks: list[dict[str, object]] = [read]
+        if actions:
+            checks.append({"contains": {"enum": list(actions)}})
+        conditions.append(
+            {
+                "if": {"properties": {"grant_eligible": {"contains": {"const": op}}}},
+                "then": {"properties": {"actions": {"allOf": checks}}},
+            }
+        )
+    defs["Capabilities"]["allOf"] = conditions
     return schema
 
 
@@ -466,10 +569,14 @@ def check_pair(request: Request, response: Response) -> None:
                 or value.request_key != request.request_key
             ):
                 raise ValueError
-            if (
-                value.before_revision is not None
+            if value.command == "create_checkpoint":
+                if value.after_revision != request.expected_revision:
+                    raise ValueError
+            elif (
+                value.outcome in ("applied", "accepted")
                 and value.before_revision != request.expected_revision
             ):
+                # TaskReceipt also enforces after == before + 1 for lookups.
                 raise ValueError
             if isinstance(request, End) and value.outcome not in (
                 request.outcome,
@@ -507,11 +614,13 @@ def check_pair(request: Request, response: Response) -> None:
         )
     ):
         raise ValueError
-    if isinstance(request, CapabilityQuery) and isinstance(value, Capabilities):
-        for op in value.grant_eligible:
-            if op in MATRIX and (
-                not request.task_id
-                or "read" not in value.actions
-                or (MATRIX[op] and not set(MATRIX[op]).intersection(value.actions))
-            ):
-                raise ValueError
+    if (
+        isinstance(request, CapabilityQuery)
+        and isinstance(value, Capabilities)
+        and request.task_id is None
+        and (
+            TASK_ACTIONS.intersection(value.actions)
+            or MATRIX.keys() & set(value.grant_eligible)
+        )
+    ):
+        raise ValueError
