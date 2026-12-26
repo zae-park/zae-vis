@@ -3,6 +3,7 @@
 import sqlite3
 from collections.abc import Callable
 from contextlib import ExitStack
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
@@ -11,6 +12,7 @@ from zaevis.domain.command import CommandEnvelope, CommandResult, Outcome, Recei
 from zaevis.domain.core import Scope, new_id
 from zaevis.domain.knowledge import utc
 from zaevis.domain.task_access import TaskOperation
+from zaevis.domain.work import AcceptanceCriterion, HandoffStatus, Result, TaskDetails
 from zaevis.infrastructure.command import _lookup, _record  # pyright: ignore[reportPrivateUsage]
 from zaevis.infrastructure.evidence import check_scope_parent
 from zaevis.infrastructure.settings import require_runtime_database
@@ -67,6 +69,70 @@ class TaskAdapter:
         self.identities = identities
         self.clock = clock
 
+    def _admit(
+        self,
+        db: sqlite3.Connection,
+        work: SQLiteWorkRepository,
+        request: draft.Mutation,
+        access: WorkAccess,
+    ) -> TaskDetails | None:
+        """Only for fresh requests. Return the evidence projection to bind to UPDATE."""
+        scope = Scope(request.workspace_id, request.project_id, request.task_id)
+        current = work.get_task(scope)
+        if current is None:
+            raise PermissionError
+        if isinstance(request, draft.End):
+            offer = work.get_handoff(scope, request.offer_id)
+            if (
+                offer is None
+                or offer.status is not HandoffStatus.OFFERED
+                or request.expected_revision != offer.expected_revision
+                or access.principal.id not in (offer.source_id, offer.target_id)
+            ):
+                raise PermissionError
+            if access.now < offer.expires_at and (
+                request.outcome == "expired"
+                or access.principal.id
+                != (
+                    offer.source_id if request.outcome == "revoked" else offer.target_id
+                )
+            ):
+                raise PermissionError
+            return None
+
+        details = current.details
+        if isinstance(request, draft.Update):
+            if current.revision != request.expected_revision:
+                raise PermissionError
+            criteria: list[AcceptanceCriterion] = []
+            for old, supplied in zip(
+                details.criteria, request.criterion_results, strict=True
+            ):
+                if old.id != supplied.criterion_id:
+                    raise PermissionError
+                criteria.append(
+                    replace(
+                        old,
+                        result=Result(supplied.result),
+                        evidence=supplied.evidence_artifact_version_ids,
+                    )
+                )
+            details = replace(details, criteria=tuple(criteria))
+        _validate_evidence(self.path, db, scope, details, access)
+        if isinstance(request, (draft.Offer, draft.Accept)):
+            if isinstance(request, draft.Accept):
+                handoff = work.get_handoff(scope, request.offer_id)
+                if handoff is None:
+                    raise PermissionError
+                key = handoff.checkpoint_id
+            else:
+                key = request.checkpoint_id
+            cp = work.get_checkpoint(scope, key)
+            if cp is None:
+                raise PermissionError
+            _validate_evidence(self.path, db, scope, cp.task.details, access, cp.notes)
+        return details if isinstance(request, draft.Update) else None
+
     def _visible(
         self,
         db: sqlite3.Connection,
@@ -84,13 +150,19 @@ class TaskAdapter:
                 task = work.get_task(scope, revision)
                 if task is None:
                     raise PermissionError
-                _validate_evidence(self.path, db, scope, task.details, access)
+                # UPDATE binds all retained and new evidence to the after revision.
+                # The before revision must exist but removed evidence may be invalid.
+                if op is not TaskOperation.UPDATE or revision == item.after_revision:
+                    _validate_evidence(self.path, db, scope, task.details, access)
 
         def checkpoint(key: UUID, creator: UUID, revision: int | None) -> None:
             cp = work.get_checkpoint(scope, key)
             if cp is None or cp.created_by != creator or cp.task.revision != revision:
                 raise PermissionError
-            _validate_evidence(self.path, db, scope, cp.task.details, access, cp.notes)
+            if op is not TaskOperation.END:
+                _validate_evidence(
+                    self.path, db, scope, cp.task.details, access, cp.notes
+                )
 
         if op is TaskOperation.CHECKPOINT:
             checkpoint(item.target_id, actor, item.after_revision)
@@ -103,6 +175,11 @@ class TaskAdapter:
                 if actor != offer.source_id or item.result_ref != offer.checkpoint_id:
                     raise PermissionError
                 return
+            if op is TaskOperation.END and (
+                (receipt.processed_at >= offer.expires_at)
+                != (item.outcome is Outcome.EXPIRED)
+            ):
+                raise PermissionError
             if item.outcome.value != offer.status.value:
                 raise PermissionError
             if (
@@ -159,21 +236,27 @@ class TaskAdapter:
                     is None
                 ):
                     raise PermissionError
-                current = work.get_task(scope)
-                if current is None:
-                    raise PermissionError
-                _validate_evidence(self.path, db, scope, current.details, access)
+                check_scope_parent(db, scope)
                 receipt = _lookup(db, actor, scope, op, request.request_key)
                 fresh = receipt is None
                 if receipt is None:
                     if isinstance(request, draft.Receipt):
                         raise PermissionError
+                    proposed = self._admit(db, work, request, access)
                     envelope = CommandEnvelope(
                         request.request_key, scope, op, draft.request_hash(request)
                     )
                     receipt = Receipt(
                         new_id(), actor.id, envelope, _apply(db, request, access), now
                     )
+                    if proposed is not None:
+                        after = work.get_task(scope, receipt.result.after_revision)
+                        if (
+                            after is None
+                            or after.details.criteria != proposed.criteria
+                            or after.details.objective != proposed.objective
+                        ):
+                            raise PermissionError
                 dto = _project(receipt, command)
                 self._visible(db, work, receipt, access)
                 if not isinstance(request, draft.Receipt):

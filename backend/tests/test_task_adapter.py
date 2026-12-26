@@ -24,6 +24,7 @@ from zaevis.domain.work import (
     TaskStatus,
 )
 from zaevis.infrastructure.sqlite import transaction
+from zaevis.infrastructure.work import SQLiteWorkRepository
 from zaevis.infrastructure.work_codec import dump_notes
 from zaevis.interfaces import agent_contract_v12 as draft
 from zaevis.interfaces import task_adapter_v12 as adapter
@@ -152,13 +153,18 @@ def test_matrix(case: Case, op: draft.Command, monkeypatch: pytest.MonkeyPatch) 
     assert x.call(op) == DENIED
     seen: list[str] = []
 
+    # Measure exact grant admission independently of command-specific evidence.
     def probe(
-        db: sqlite3.Connection, req: draft.Mutation, access: WorkAccess
-    ) -> CommandResult:
+        self: adapter.TaskAdapter,
+        db: sqlite3.Connection,
+        work: SQLiteWorkRepository,
+        req: draft.Mutation,
+        access: WorkAccess,
+    ) -> None:
         seen.append(req.operation)
         raise PermissionError
 
-    monkeypatch.setattr(adapter, "_apply", probe)
+    monkeypatch.setattr(adapter.TaskAdapter, "_admit", probe)
     for g in x.all.tasks:
         x.approve(Permissions((x.read,), (g,)))
         assert x.call(op) == DENIED
