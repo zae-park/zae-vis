@@ -461,3 +461,5 @@
 - [P5-01 독립 검수 FAIL](../handoff/reviews/P5-01-ce74cf0.md) · ce74cf0 동일 SHA 양 CI 성공, 독립 정상 22쌍 통과. 성공 receipt에서 revision 생략/불일치 허용 및 exact task 범위 없는 capability action 반례 확인. F01–F03 보완 후 재검수; 신규 실행 경로 미개방 유지. 독립 환경 pytest 미설치 및 Pydantic lock 버전 차이로 전체 독립 재실행하지 못했다. P5-02 착수 금지.
 
 - P5-01 보완 · [F01–F03](../handoff/reviews/P5-01-ce74cf0.md) 수정 전 반례 8건 재현. 작업 영수증 판 결합, 작업 범위별 권한 표시, 수락 가능 인계의 체크포인트 상세를 보완했다. [ADR-0024](adr/0024-agent-task-contract.md)와 스키마·예제를 갱신했다. 계약 147건 및 locked Ruff·Pyright 성공. 동일 SHA 전체 검증과 독립 재검수 대기.
+
+- [P5-01 보완 개발 결과](../handoff/results/P5-01-e271a42.md) · e271a42에서 F01–F03 반례 8건 차단, Python 3.12·3.13 각 514건, 서버 203건, 양 CI 성공. 공개 실행 경로 변경 없음. 독립 재검수 대기, P5-02 미착수.
