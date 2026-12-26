@@ -212,6 +212,8 @@ class ReceiptResponse(Body):
 
     @classmethod
     def from_domain(cls, record: Receipt) -> "ReceiptResponse":
+        if not isinstance(record.envelope.operation, Operation):
+            raise PermissionError
         result = record.result
         return cls(
             id=record.id, scope=record.envelope.scope, operation=record.envelope.operation,

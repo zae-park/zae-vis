@@ -21,6 +21,7 @@ from zaevis.domain.command import (
 from zaevis.domain.core import Action, Actor, Grant, Scope, authorize, new_id
 from zaevis.domain.knowledge import utc
 from zaevis.domain.registry import Registry
+from zaevis.domain.task_access import TaskOperation
 from zaevis.infrastructure.activation import SQLiteActivationStore
 from zaevis.infrastructure.evidence import (
     SQLiteEvidenceRepository,
@@ -62,6 +63,8 @@ def _scope_key(scope: Scope) -> tuple[str, str, str]:
 
 
 def _permit(access: WorkAccess, scope: Scope, operation: Operation) -> None:
+    if type(operation) is not Operation:
+        raise PermissionError("unsupported operation")
     action = Action.WRITE
     if operation in {Operation.LEGACY_IMPORT, Operation.LEGACY_PLAN, Operation.PACKAGE_IMPORT}:
         authorize(access.principal, access.grants, Action.READ, scope, access.now)
@@ -90,7 +93,7 @@ def _permit(access: WorkAccess, scope: Scope, operation: Operation) -> None:
 
 
 def _lookup(
-    connection: sqlite3.Connection, actor: Actor, scope: Scope, operation: Operation, key: str,
+    connection: sqlite3.Connection, actor: Actor, scope: Scope, operation: Operation | TaskOperation, key: str,
 ) -> Receipt | None:
     row = cast(_ReceiptRow | None, connection.execute("""
         SELECT id, request_hash, target_id, outcome, before_revision, after_revision,
@@ -216,6 +219,8 @@ class SQLiteCommandExecutor:
         self.check_ready()
         with transaction(self._path) as connection:
             access = WorkAccess(actor, self._grants(connection, actor), utc(self._clock()))
+            if not isinstance(envelope.operation, Operation):
+                raise PermissionError("unsupported operation")
             _permit(access, envelope.scope, envelope.operation)
             prior = _lookup(connection, actor, envelope.scope, envelope.operation, envelope.request_key)
             if prior is not None:

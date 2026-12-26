@@ -81,7 +81,7 @@ def _historical_sources(
 def _read(session: CommandSession, request: Request, scope: Scope) -> object:
     if isinstance(request, GetCapabilities):
         actions = {
-            str(g.action) for g in session.access.grants if g.scope.contains(scope)
+            str(g.action) for g in session.access.grants if g.action in (Action.READ, Action.PROPOSE) and g.scope.contains(scope)
         }
         if request.version == "1.1" and any(
             g.action == Action.READ and g.scope == Scope(scope.workspace_id)
