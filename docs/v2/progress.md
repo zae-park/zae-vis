@@ -495,3 +495,5 @@ F01–F03 반례 15개가 기존 구현에서 실패하는 것을 확인했다. 
 [ADR-0026](adr/0026-task-lease-recovery.md)에 내부 획득·갱신·재획득과 본인 조회, 만료 후 담당자 재배정 및 무효 근거 제거 정책을 기록했다. 실제 SQLite와 사설 등록부를 사용하는 전용 테스트 41개와 레거시 Node 203개가 통과했다. 전체 회귀와 구현 SHA의 두 CI는 별도 인계에 기록한다. 독립 검수 전 P5-04는 대기한다.
 
 [P5-03 개발 결과](../handoff/results/P5-03-b73f067.md) — 구현 `b73f067`의 Python 3.12·3.13 각 611개, Node 203개 및 양 CI 통과. C01–C10 독립 검수 대기.
+
+- [P5-03 독립 검수 PASS](../handoff/reviews/P5-03-b73f067.md) · b73f067 정확 SHA 양 CI 성공. 독립 실제 SQLite Claim 경쟁, Lease 만료 경계, USER recovery/repair·receipt·권한 회수·강제 rollback 통과. Linux 별도 child의 Claim record 후 COMMIT 전 강제 종료에서도 dump 동일 및 같은 key 재시도 성공(단일 경계). 기존 F01–F03/F02a 18개 회귀 통과. 전체 locked suite는 독립 환경 제약으로 미실행. P5-04 내부 progress/finish/checkpoint/get_evidence 착수 가능; P5-05 인계 및 P5-06 공개 대기.
