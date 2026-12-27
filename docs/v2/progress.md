@@ -523,3 +523,7 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 [P5-06 개발 결과](../handoff/results/P5-06-cc10441.md) — 구현 `cc10441`에서 Python 3.12·3.13 각각 743개, Node 203개 및 양 CI가 통과했다. macOS 3.12 실행기 배정 실패는 해당 작업 재실행으로 해소했다. F01–F10 독립 검수 대기.
 
 - [P5-06 독립 검수 FAIL](../handoff/reviews/P5-06-cc10441.md) — 정확 구현 SHA 양 CI 성공 및 별도 실제 SQLite/localhost HTTP/CLI/MCP 정상 인계·완료·동일 영수증 재생, 3개 버전/권한/근거 조회 통과. 실제 부정 응답 서버에서 Context 예산(8192 한도, 선언 1, 실제 10516 bytes), 다른 checkpoint ID, list_knowledge limit/cursor 위반을 CLI exit 0 및 MCP isError=false로 수용하는 3개 반례 확인. F06/F07 차단 결함, 공통 1.2 응답 검증 보완 후 재검수. 전체 locked 독립 재실행은 환경 제약으로 미수행. P5-07 미착수.
+
+### P5-06 응답 검증 보완 F01–F03
+
+[독립 검수 반례](../handoff/reviews/P5-06-cc10441.md)를 수정 전 실제 CLI·MCP에서 재현했다. 1.2 공통 응답 검사에서 P4 content_bytes로 사용량을 다시 계산하고, History를 요청한 체크포인트 최대 한 건으로 제한했다. 지식·인계 목록은 정렬, 중복, 요청 범위와 다음 페이지 커서를 함께 검증한다. 실제 서버의 이력 생략과 잘못된 결과 거절, CLI·MCP 부정 응답 회귀를 추가했다. 기존 producer, 1.0·1.1과 권한·저장 경계는 유지한다. 독립 재검수 대기.

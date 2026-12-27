@@ -5,6 +5,7 @@ from datetime import datetime
 from decimal import DecimalException
 from hashlib import sha256
 from typing import Annotated, Literal, Self, get_args
+from uuid import UUID
 
 from pydantic import (
     AfterValidator,
@@ -15,7 +16,8 @@ from pydantic import (
     model_validator,
 )
 
-from zaevis.application.context import ContextPackage
+from zaevis.application.context import ContextPackage, History
+from zaevis.application.context_budget import content_bytes
 from zaevis.domain.knowledge import EpistemicState, LifecycleState
 from zaevis.domain.work import TaskStatus
 from zaevis.interfaces.agent_contract import (
@@ -36,6 +38,7 @@ from zaevis.interfaces.agent_contract_v12 import (
     End,
     GetOffer,
     GetTask,
+    ListKnowledge,
     ListOffers,
     Locator,
     Model,
@@ -129,9 +132,21 @@ class Item(Model):
     lifecycle: LifecycleState
 
 
+def _check_cursor(ids: tuple[UUID, ...], cursor: UUID | None) -> None:
+    if tuple(sorted(set(ids))) != ids:
+        raise ValueError
+    if cursor is not None and (not ids or ids[-1] != cursor):
+        raise ValueError
+
+
 class Page(Model):
     items: tuple[Item, ...] = Field(max_length=100)
     next: AgentID | None
+
+    @model_validator(mode="after")
+    def cursor(self) -> Self:
+        _check_cursor(tuple(item.asset_id for item in self.items), self.next)
+        return self
 
 
 class EventRef(EventSource):
@@ -298,10 +313,8 @@ class Offers(Model):
 
     @model_validator(mode="after")
     def cursor(self) -> Self:
-        ids = tuple(item.offer_id for item in self.items)
-        if tuple(sorted(set(ids))) != ids or len({i.task_id for i in self.items}) > 1:
-            raise ValueError
-        if self.next and (not ids or ids[-1] != self.next):
+        _check_cursor(tuple(item.offer_id for item in self.items), self.next)
+        if len({i.task_id for i in self.items}) > 1:
             raise ValueError
         return self
 
@@ -531,17 +544,36 @@ def check_pair(request: Request, response: Response) -> None:
         )
     ):
         raise ValueError
-    if (
-        isinstance(request, Context)
-        and isinstance(value, ContextPackage)
-        and (
+    if isinstance(request, Context) and isinstance(value, ContextPackage):
+        used = len(content_bytes(value))
+        history = tuple(
+            item.checkpoint_id
+            for item in value.optional_evidence
+            if isinstance(item, History)
+        )
+        if (
             (request.workspace_id, request.project_id, request.task_id)
             != (value.scope.workspace_id, value.scope.project_id, value.scope.task_id)
             or request.expected_task_revision not in (None, value.task_revision)
             or request.budget_bytes != value.budget.limit
-        )
+            or used != value.budget.used
+            or used > value.budget.limit
+            or (history and history != (request.checkpoint_id,))
+        ):
+            raise ValueError
+    if isinstance(request, (ListKnowledge, ListOffers)) and isinstance(
+        value, (Page, Offers)
     ):
-        raise ValueError
+        if len(value.items) > request.limit or (
+            value.next is not None and len(value.items) != request.limit
+        ):
+            raise ValueError
+        if request.after is not None and value.items:
+            # DTO validation already guarantees strictly ascending IDs.
+            first = value.items[0]
+            key = first.asset_id if isinstance(first, Item) else first.offer_id
+            if key <= request.after:
+                raise ValueError
     if isinstance(request, Receipt):
         if (
             not isinstance(value, (ProposalReceipt, TaskReceipt))
@@ -593,14 +625,7 @@ def check_pair(request: Request, response: Response) -> None:
         if (
             isinstance(request, ListOffers)
             and isinstance(value, Offers)
-            and (
-                len(value.items) > request.limit
-                or any(
-                    item.task_id != request.task_id
-                    or (request.after is not None and item.offer_id <= request.after)
-                    for item in value.items
-                )
-            )
+            and any(item.task_id != request.task_id for item in value.items)
         ):
             raise ValueError
     if (
