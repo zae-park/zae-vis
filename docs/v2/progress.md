@@ -529,3 +529,5 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 [독립 검수 반례](../handoff/reviews/P5-06-cc10441.md)를 수정 전 실제 CLI·MCP에서 재현했다. 1.2 공통 응답 검사에서 P4 content_bytes로 사용량을 다시 계산하고, History를 요청한 체크포인트 최대 한 건으로 제한했다. 지식·인계 목록은 정렬, 중복, 요청 범위와 다음 페이지 커서를 함께 검증한다. 실제 서버의 이력 생략과 잘못된 결과 거절, CLI·MCP 부정 응답 회귀를 추가했다. 기존 producer, 1.0·1.1과 권한·저장 경계는 유지한다. 독립 재검수 대기.
 
 [P5-06 보완 결과](../handoff/results/P5-06-85e7820.md) — `85e7820`에서 수정 전 세 반례 재현 후 거절 확인. 신규 70건 포함 Python 3.12·3.13 각 813개, Node 203개와 양 CI 통과. 독립 재검수 대기.
+
+- [P5-06 최종 독립 재검수 PASS](../handoff/reviews/P5-06-85e7820.md) — 정확 보완 SHA 양 CI 성공. 기존 세 부정 응답의 CLI exit 5/INVALID_RESPONSE 및 MCP isError=true 직접 확인, Context 예산/History와 지식·인계 cursor 추가 경계 및 정상 실제 HTTP/CLI/MCP 인계·완료·영수증 재생 통과. 전체 locked suite 독립 재실행은 환경 제약으로 미수행. P5-07 참조 client/Context 연결 착수 가능, UI·실제 모델·원격 접근은 후속 단계.
