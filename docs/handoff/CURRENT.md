@@ -1,6 +1,6 @@
 # P5-07 — 참조 클라이언트의 작업 시작·인계·복구와 Context 연결
 
-상태: ACTIVE / 구현 대기. 기준 구현 `85e782088c16a792e71cc5b42f98894d9476ba2a` · 인계 기준 dev `4666048906c0bc2a21a9cc1c0388601afb78ae9b` · [P5-06 최종 PASS](reviews/P5-06-85e7820.md) · [보완 결과](results/P5-06-85e7820.md) · [선행 FAIL 및 보완 포함 지시](tasks/P5-06.md).
+상태: ACTIVE / 독립 검수 FAIL, F01 보완 대기. [검수 보고서](reviews/P5-07-36d4c06.md) · 검수 구현 `36d4c06ead23ec35cc4c664ed21c0380cdd38fd8`. 기준 구현 `85e782088c16a792e71cc5b42f98894d9476ba2a` · 인계 기준 dev `4666048906c0bc2a21a9cc1c0388601afb78ae9b` · [P5-06 최종 PASS](reviews/P5-06-85e7820.md) · [보완 결과](results/P5-06-85e7820.md) · [선행 FAIL 및 보완 포함 지시](tasks/P5-06.md).
 
 [Phase 5 목표/H01–H12](../v2/phase5-design.md) · [P5-01 확정 계약 §2–6](../v2/phase5-01-design.md) · [Phase 4 참조 client 계약](../v2/phase4-client.md) · ADR-0023~0029. P5-07은 로컬 Python 참조 호출자의 workflow만 구현한다. 기존 Context/Task/Handoff/Application/HTTP/CLI/MCP 계약과 권한 보존. 새 도메인 migration/lock, UI(P5-08), 실제 모델(P5-09), 원격 연결/외부 실행/Computer Use 없음.
 
@@ -28,3 +28,12 @@
 - G10: locked Ruff, Pyright Strict, Python 3.12/3.13 전체 pytest, Chromium, Node, 정확 구현 SHA python-v2/ci 성공. 실제 수행 구분, `results/P5-07-<implementation-short-sha>.md` 등록. 독립 PASS 전 P5-08 미착수.
 
 [인계 규칙](README.md).
+
+## 독립 검수 F01 보완 지시 (2026-12-28 KST)
+
+[독립 검수 FAIL 및 재현](reviews/P5-07-36d4c06.md). 원 G01–G10 및 기존 미개방 범위 유지. P5-08 착수 금지.
+
+- 실제 mutation receipt 확보 직후 _settle이 pending/sent를 제거하므로 후속 관찰 await 중 select/unbind가 결과를 폐기하면서 manual_check=False로 남긴다. 이전 commit 호출은 SUPERSEDED지만 정본은 이미 변경되었다. claim 및 같은 revision의 checkpoint 두 반례를 수정 전에 재현한다.
+- 전송 중, receipt 확인 후 아직 호출자에게 완료가 반환되지 않은 구간 및 COMMITTED_BUT_UNCONFIRMED를 구분해 scope/profile/credential/선택 전환·해제 시 비민감 수동 확인 경고를 보존한다. 새 선택에는 이전 receipt·본문·권한·소유권을 반환하지 않는다. 실제 커밋/현재 준비 상태 구분 유지. 수동 원 actor/scope/op/key lookup과 사용자 확인 절차 안내, 원문 추정이나 자동 신규키·재전송 금지. 기존 POSIX 최소 저장 정책 유지. 경고가 소실되는 경우와 해제 절차 명문화.
+- 별도 실제 SQLite/HTTP claim 및 checkpoint regression: post-receipt get_task/get_context/get_own_lease 지연 중 same/different profile/task select 또는 unbind, recover의 receipt 확인 직후 후속 조회 지연, cancel/후속 관찰 실패 후 해제. 기존 pre-response pending·receipt-first·동일 bytes/key·stale confirmation·late read·새 범위 비노출 그대로. 새 키의 명시적 작업은 자동 재시도와 구분한다. 이전 명령은 DB 단일 효과 및 origin receipt 수동 확인 가능. 동일 task revision에서 checkpoint가 달라지는 반례를 특히 확인한다.
+- ADR-0030/사용 예 및 테스트 보완, 정확 SHA 양 CI와 독립 검수 대기. 기존 결과 및 CURRENT 보존, 신규 결과 파일 등록. P5-08 UI, P5-09 모델, migration/lock/API 변경 없음.
