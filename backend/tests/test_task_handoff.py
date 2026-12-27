@@ -602,8 +602,9 @@ def test_recovery_race(x: Pair) -> None:
     )
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="Linux fork crash simulation")
 def test_crash(x: Pair, monkeypatch: pytest.MonkeyPatch) -> None:
+    if sys.platform != "linux":
+        pytest.skip("Linux fork crash simulation")
     key = x.sent()
     before = dump(x.path)
     original = adapter._record  # pyright: ignore[reportPrivateUsage]
