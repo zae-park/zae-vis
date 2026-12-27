@@ -513,3 +513,5 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 [ADR-0028](adr/0028-task-handoff.md)에 따라 제안·수락·종료 및 목록·단건을 내부 TaskAdapter에 연결했다. 동일 등록부 잠금에서 양측 권한을 확인하고 수락 시 후속 판과 체크포인트를 원자적으로 기록한다. 공개 1.2와 복구본 실행 제한은 유지한다. E01–E10 독립 검수 대기.
 
 [P5-05 개발 결과](../handoff/results/P5-05-94127ee.md) — 최종 구현 `94127ee`에서 Python 3.12·3.13 각각 731개, Node 203개 및 양 CI 통과. 독립 검수 대기.
+
+- [P5-05 독립 검수 PASS](../handoff/reviews/P5-05-94127ee.md) — 정확 구현 SHA 양 CI 성공. 별도 SQLite/사설 등록부/관리 자료에서 두 수신자 동시 수락 단일 성공, Outbox 강제 rollback, source 권한 회수, 만료 경계 및 F02a 18개 실제 종료(원본 누락 포함), 가시 페이지/cursor, 완료 및 receipt replay 검증 통과. 전체 locked suite 및 강제 프로세스 종료 독립 재실행은 미수행(개발 기록/정확 SHA CI 확인). P5-06 opt-in loopback Agent 1.2 HTTP/CLI/MCP 공개 착수 가능; 실제 모델/client/UI 및 외부 실행은 기존 계획 대기.
