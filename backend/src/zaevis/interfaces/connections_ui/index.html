@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>연결 관리 · zae-vis</title><link rel="stylesheet" href="style.css"><script defer src="connections.js"></script></head>
 <body><main>
-<header><strong>zae-vis</strong><span>로컬 작업공간</span></header>
+<header><strong>zae-vis</strong><span>로컬 작업공간</span><a href="/tasks/">작업 운영</a></header>
 <h1>외부 AI에서 내 자료 사용하기</h1>
 <p>Codex와 Claude Code의 자료 접근을 관리합니다. 질문·정리에 사용할 AI는 데스크톱 설정에서 선택하세요.</p>
 <form id="login" autocomplete="off">
@@ -14,15 +14,16 @@
 <p role="status" tabindex="-1" id="status"></p>
 <section id="desk" hidden>
 <div class="heading"><h2>프로필</h2><button id="add">새 프로필 발급</button></div>
-<p>새 프로필에는 권한이 없습니다. 키는 로컬 비밀 저장소에만 기록됩니다.</p>
+<p>서버 재시작 후 작업 권한은 전체 내용을 검토하고 다시 승인해야 합니다. 새 프로필에는 권한이 없습니다. 키는 로컬 비밀 저장소에만 기록됩니다.</p>
 <div id="cards"></div>
 </section>
 <template id="row"><fieldset>
 <legend>권한</legend>
 <div class="fields">
-<label>동작<select class="action"><option value="read">조회</option><option value="propose">제안</option></select></label>
-<label>범위<select class="scope"><option value="project">프로젝트</option><option value="all">작업공간 전체</option></select></label>
+<label>동작<select class="action"><option value="read">조회</option><option value="propose">제안</option><option value="task_claim">작업 · 점유 및 연장</option><option value="task_update">작업 · 진행 및 완료</option><option value="task_checkpoint">작업 · 체크포인트</option><option value="task_offer">작업 · 인계</option><option value="task_accept">작업 · 수락</option><option value="task_end">작업 · 종료</option></select></label>
+<label>범위<select class="scope"><option value="project">프로젝트</option><option value="all">작업공간 전체</option><option value="task">특정 작업 조회</option></select></label>
 <label>프로젝트 ID<input class="project" required spellcheck="false"></label>
+<label hidden>작업 ID<input class="task" spellcheck="false"></label>
 <label>만료 시각 (현지 시간 · 비우면 무기한)<input type="datetime-local" step="any" class="expires"></label>
 </div><button class="delete secondary">이 권한 삭제</button>
 </fieldset></template>

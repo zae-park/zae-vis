@@ -548,3 +548,7 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 
 - [P5-07 최종 독립 재검수 PASS](../handoff/reviews/P5-07-d224bfa.md) — 정확 보완 SHA 두 CI 성공. 실제 SQLite/localhost claim·checkpoint 24개 전달 경합, 다중 경고와 정확 과거 receipt 수동 확인, 기존 두 프로필/복구/선택/예산 회귀 독립 통과. 전체 locked 독립 재실행 미수행(개발/CI 대조). F01 해소, P5-08 로컬 운영 UI 착수 가능.
 - Phase 6 상세 설계 입력: [직접 녹음·파일/텍스트·외부 앱/에이전트 제출 연결](agent-observation-boundary.md#5-phase-6-상세-설계-입력--직접-수집과-외부-수집의-연결-2026-12-28-kst). 공통 Collector Port, 동의/선택 보존/원본·전사 계보, 수집 권한과 Knowledge 승인의 분리, 실제 지원/미지원 명시. 현재 P5 구현에 추가하지 않고 P6 승인 후 상세 설계; P7 원격 및 P8 고급 멀티모달 유지. 문서만 변경.
+
+## P5-08 · 로컬 작업 운영 화면
+
+[ADR-0031](adr/0031-task-operations.md) · [사용 절차](phase5-ui.md). USER 전용 작업·판·체크포인트·인계 조회와 관리자 전체 권한 검토를 추가했다. 실행은 기존 TaskClient와 TaskRecovery에 유지했다. 합성 2개 프로필 및 Chromium 검증을 추가했고 독립 검수를 기다린다.

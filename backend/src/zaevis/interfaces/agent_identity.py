@@ -148,6 +148,21 @@ class AgentIdentities:
             ]
             return [(p, self._grants(db, p) if p.active else ()) for p in profiles]
 
+    def managed_permissions(
+        self, user: Secret, workspace: UUID, path: Path,
+    ) -> list[tuple[Profile, Permissions, bool]]:
+        """Return a consistent manager view, including process-local approval."""
+        with self._transaction() as db:
+            self._manage(db, workspace, user)
+            result: list[tuple[Profile, Permissions, bool]] = []
+            for row in db.execute("SELECT profile FROM profiles WHERE workspace=? ORDER BY rowid DESC",
+                                  (workspace.hex,)):
+                profile, _ = self._get(db, workspace, UUID(row[0]))
+                snapshot = self._manager_snapshot(db, user, profile) if profile.active else Permissions()
+                approved = self._approvals.get(profile.id) == (os.getpid(), path.resolve(), profile, snapshot)
+                result.append((profile, snapshot, approved))
+            return result
+
     def inspect(self, user: Secret, workspace: UUID, profile: UUID) -> Profile:
         with self._transaction() as db:
             self._manage(db, workspace, user)
@@ -244,7 +259,7 @@ class AgentIdentities:
             check(not self._local.conflicts(actor.id, ""))
             if expected is not None and self._grants(db, profile) != expected:
                 raise GrantConflict()
-            if grants and self._tasks(db, profile):
+            if (grants or expected is not None) and self._tasks(db, profile):
                 raise GrantConflict()
             if not grants:
                 self._clear_tasks(db, profile.id)
@@ -386,10 +401,9 @@ class AgentIdentities:
         return snapshot
 
     @contextmanager
-    def recovery_access(
-        self, path: Path, workspace: UUID, user: Secret, target: UUID | None,
-    ) -> Generator[tuple[Actor, tuple[Grant, ...], tuple[Actor, Permissions] | None]]:
-        """Pin local USER and optional destination under the existing domain writer."""
+    def _user_access(
+        self, workspace: UUID, user: Secret,
+    ) -> Generator[tuple[sqlite3.Connection, Actor, tuple[Grant, ...]]]:
         with self._transaction() as db:
             check(not user.value.startswith("zae_agent_"))
             identity = self._local.authenticate_with_grants(user.value)
@@ -399,6 +413,31 @@ class AgentIdentities:
             check(actor.kind is ActorKind.USER and actor.workspace_id == workspace)
             check(db.execute("SELECT 1 FROM profiles WHERE digest=? OR actor=?",
                              (_digest(user), actor.id.hex)).fetchone() is None)
+            yield db, actor, grants
+
+    @contextmanager
+    def operations_access(
+        self, path: Path, workspace: UUID, user: Secret,
+    ) -> Generator[tuple[Actor, tuple[Grant, ...], PeerLookup]]:
+        """USER observation only. Resolve both actors under the same registry pin."""
+        with self._user_access(workspace, user) as (db, actor, grants):
+            def peer(identity: UUID, by_actor: bool) -> tuple[Actor, Permissions]:
+                check(by_actor and db.in_transaction)
+                row = db.execute("SELECT profile FROM profiles WHERE actor=? AND workspace=?",
+                                 (identity.hex, workspace.hex)).fetchone()
+                if row is None:
+                    raise IdentityDenied()
+                profile, digest = self._get(db, workspace, UUID(row[0]))
+                check(profile.active and digest is not None and not self._local.conflicts(identity, digest or ""))
+                return profile.actor, self._approved(db, path, profile)
+            yield actor, grants, peer
+
+    @contextmanager
+    def recovery_access(
+        self, path: Path, workspace: UUID, user: Secret, target: UUID | None,
+    ) -> Generator[tuple[Actor, tuple[Grant, ...], tuple[Actor, Permissions] | None]]:
+        """Pin local USER and optional destination under the existing domain writer."""
+        with self._user_access(workspace, user) as (db, actor, grants):
             destination = None
             if target is not None:
                 # Replay depends on USER visibility, not a new assignment to the destination.

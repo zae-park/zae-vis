@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>작업 운영 · zae-vis</title>
+<link rel="stylesheet" href="style.css"><script defer src="tasks.js"></script>
+</head><body>
+<header><strong>◈ zae-vis</strong><nav><a href="/architecture/">탐색기</a><a href="/connections/">권한 관리</a></nav></header>
+<main>
+<small>LOCAL WORKSPACE　 /　 USER</small>
+<h1>작업 운영</h1>
+<p>현재 상태와 인계 기록을 읽기 전용으로 확인합니다. 변경 후에는 직접 새로고침하세요.</p>
+<form autocomplete="off" id="login">
+<label>작업공간 ID<input id="workspace" required spellcheck="false"></label>
+<label>프로젝트 ID<input id="project" required spellcheck="false"></label>
+<label>USER 인증 키<input id="token" required type="password" autocomplete="off"></label>
+<button>연결</button>
+</form>
+<section id="session" hidden>
+<p id="scope"></p><nav><button id="home">작업 목록</button><button id="refresh">새로고침</button><button id="clear">연결 해제</button></nav>
+</section>
+<p id="status" role="status" tabindex="-1"></p>
+<div id="results"></div>
+<details><summary>작업 변경 및 복구 안내</summary>
+<p>생성과 기준 정의는 기존 USER 명령에서, 작업별 권한은 관리자가 권한 관리에서 변경합니다. 에이전트는 로컬 TaskClient에서 현재 Context와 정확한 요청을 확인한 뒤 실행하세요.</p>
+<p>만료된 점유 복구와 손상 근거 제거는 로컬 USER TaskRecovery에서 판 번호, fence, 사유와 대상 또는 제거할 근거를 확인하세요. 활성 점유는 회수할 수 없습니다.</p>
+<p>연결 종료나 새로고침 후에도 이전 요청이 반영됐을 수 있습니다. 원래 역할·프로필·범위·명령과 별도로 보관한 키로 영수증을 조회하세요. 조회 실패는 미반영을 뜻하지 않습니다. 자세한 절차는 docs/v2/phase5-ui.md에 있습니다.</p>
+</details>
+</main></body></html>

@@ -53,6 +53,7 @@ from zaevis.interfaces.http_models import (
 )
 from zaevis.interfaces.local_auth import PrincipalDirectory
 from zaevis.interfaces.review import register
+from zaevis.interfaces.task_operations import install_operations
 from zaevis.ports.command import CommandSession
 from zaevis.ports.extraction import ExtractionSourceError
 
@@ -129,7 +130,7 @@ def create_app(
             response = await error_response(request, ApiFailure(500, "INTERNAL_FAILURE"))
         if request.url.path.startswith("/v2/"):
             response.headers["Cache-Control"] = "no-store"
-        if request.url.path.startswith(("/connections/", "/architecture/", "/review/", "/evolution/")):
+        if request.url.path.startswith(("/tasks/", "/connections/", "/architecture/", "/review/", "/evolution/")):
             response.headers["Content-Security-Policy"] = (
                 "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
             )
@@ -140,6 +141,8 @@ def create_app(
     if agent_access is not None:
         install_agent(app, agent_access)
         install_management(app, agent_access)
+        install_operations(app, agent_access)
+    app.mount("/tasks", StaticFiles(directory=Path(__file__).with_name("tasks_ui"), html=True))
 
     commands = CommandService(executor) if executor is not None else None
 

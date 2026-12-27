@@ -2,23 +2,21 @@
 const byId = id => document.getElementById(id);
 let epoch = 0, key = "";
 const aliases = new Map();
+const exact = g => g.action.startsWith("task_");
+const label = g => exact(g) ? g.action : g.action === "read" ? "조회" : "제안";
 function editGrants(card, grants, change) {
   const rows = card.querySelector(".rows");
   const error = card.querySelector(".error");
   const apply = card.querySelector(".apply");
   const append = card.querySelector(".append");
-  if (grants.some(g => g.task_id || !["read","propose"].includes(g.action))) {
-    error.textContent = "작업 단위 등 이 화면에서 유지할 수 없는 제한이 있어 편집할 수 없습니다.";
-    append.hidden = apply.hidden = true;
-    return;
-  }
   function add(g) {
     const row = byId("row").content.firstElementChild.cloneNode(true);
     const field = name => row.querySelector("."+name);
     const scope = field("scope"), project = field("project"), expires = field("expires");
     if (g) {
+      field("task").value = g.task_id || "";
       field("action").value = g.action;
-      scope.value = g.project_id ? "project" : "all";
+      scope.value = g.task_id && !exact(g) ? "task" : g.project_id ? "project" : "all";
       project.value = g.project_id || "";
       if (g.expires_at) {
         const date = new Date(g.expires_at);
@@ -26,8 +24,19 @@ function editGrants(card, grants, change) {
       }
     }
     const originalTime = expires.value;
-    scope.onchange = () => { project.parentElement.hidden = scope.value === "all"; };
-    scope.onchange();
+    scope.onchange = () => {
+      project.parentElement.hidden = scope.value === "all";
+      field("task").parentElement.hidden = !scope.disabled && scope.value !== "task";
+    };
+    field("action").onchange = () => {
+      const task = exact({action:field("action").value});
+      scope.querySelector('[value="task"]').disabled = field("action").value !== "read";
+      if (scope.value === "task" && field("action").value !== "read") scope.value = "project";
+      scope.disabled = task;
+      if (task) scope.value = "project";
+      scope.onchange();
+    };
+    field("action").onchange();
     field("delete").onclick = () => {
       row.remove();
       append.disabled = false;
@@ -44,7 +53,16 @@ function editGrants(card, grants, change) {
       if (!expires.reportValidity()) return;
       const expires_at = expires.value === originalTime ? g?.expires_at ?? null :
         expires.value ? new Date(expires.value).toISOString() : null;
-      return {action:field("action").value, project_id:id, expires_at};
+      const grant = {action:field("action").value, project_id:id, expires_at};
+      if (exact(grant) || scope.value === "task") {
+        grant.task_id = field("task").value.trim().toLowerCase();
+        if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(grant.task_id)) {
+          error.textContent = "작업 ID를 UUID 형식으로 입력하세요.";
+          field("task").focus();
+          return;
+        }
+      }
+      return grant;
     };
     rows.append(row);
     append.disabled = rows.childElementCount >= 128;
@@ -53,8 +71,8 @@ function editGrants(card, grants, change) {
   grants.forEach(add);
   append.onclick = () => { error.textContent = ""; add(); };
   const describe = list => list.map(g => [
-    g.action === "read" ? "조회" : "제안", g.project_id || "작업공간 전체",
-    g.expires_at ? new Date(g.expires_at).toLocaleString() : "만료 없음"
+    label(g), g.project_id || "작업공간 전체",
+    g.task_id || "", g.expires_at || "만료 없음"
   ].join(" · ")).join("\n") || "권한 없음";
   apply.onclick = () => {
     error.textContent = "";
@@ -62,15 +80,15 @@ function editGrants(card, grants, change) {
     for (const row of rows.children) {
       const grant = row.readGrant();
       if (!grant) return;
-      if (next.some(g => g.action === grant.action && g.project_id === grant.project_id)) {
+      if (next.some(g => g.action === grant.action && g.project_id === grant.project_id && (g.task_id ?? null) === (grant.task_id ?? null))) {
         error.textContent = "같은 범위에 같은 동작을 두 번 추가할 수 없습니다.";
         row.querySelector(".action").focus();
         return;
       }
       next.push(grant);
     }
-    if (!next.length || (next.length === grants.length &&
-        next.every((g,i) => Object.keys(g).every(k => g[k] === grants[i][k])))) {
+    if (!next.length || (!next.some(exact) && next.length === grants.length &&
+        next.every((g,i) => (g.task_id ?? null) === grants[i].task_id && Object.keys(g).every(k => g[k] === grants[i][k])))) {
       error.textContent = next.length ? "변경 사항이 없습니다." : "권한을 추가하거나 프로필 상세에서 전체 권한을 회수하세요.";
       return;
     }
@@ -145,15 +163,26 @@ function render(profile) {
     li.textContent = text;
     find("ul").append(li);
   };
+  if (profile.grants.some(exact)) item(profile.task_approved ?
+    "작업 권한 검토 완료 · 실행 시 만료와 범위를 다시 확인합니다." : "작업 권한 미승인 · 전체 변경 검토가 필요합니다.");
   if (!profile.grants.length) item("권한 없음");
   for (const g of profile.grants) {
     const expiry = g.expires_at ? new Date(g.expires_at) : null;
-    item([g.action === "read" ? "조회" : "제안", g.project_id || "작업공간 전체",
+    item([label(g), g.project_id || "작업공간 전체",
       g.task_id, expiry ? (expiry <= new Date() ? "만료됨 " : "만료 예정 ")+expiry.toLocaleString() : "만료 없음"].filter(Boolean).join(" · "));
   }
   function change(operation, message, grants) {
-    if (confirm(message)) request({operation, profile_id:profile.id,generation:profile.generation,grants,
-      expected:operation === "replace" ? profile.grants : undefined});
+    const action = {operation, profile_id:profile.id, generation:profile.generation};
+    if (operation === "replace") {
+      action.grants = grants.filter(g => !exact(g));
+      action.expected = profile.grants.filter(g => !exact(g));
+      if (grants.some(exact) || profile.grants.some(exact)) {
+        action.tasks = grants.filter(exact);
+        action.expected_tasks = profile.grants.filter(exact);
+      }
+    }
+    if (operation === "replace" && !grants.length) message += "\n"+JSON.stringify(profile.grants,null,2);
+    if (confirm([byId("workspace").value, profile.id, "세대 "+profile.generation, message].join("\n"))) request(action);
   }
   editGrants(card,profile.grants,change);
   find(".remove").onclick = () => change("replace","모든 권한을 회수할까요?",[]);
@@ -170,7 +199,7 @@ async function request(action, conflict = false) {
   byId("cards").replaceChildren();
   byId("status").textContent = "확인 중…";
   try {
-    const r = await fetch("/v2/connections",{method:"POST",cache:"no-store",redirect:"error",
+    const r = await fetch("/v2/connections",{method:"POST",cache:"no-store",redirect:"error",credentials:"omit",
       headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
       body:JSON.stringify({workspace_id,...action})});
     if (version !== epoch) return;
@@ -180,6 +209,11 @@ async function request(action, conflict = false) {
     if (!r.ok) throw Error();
     const result = await r.json();
     if (version !== epoch) return;
+    if (!Array.isArray(result.connections) || result.connections.some(p =>
+        typeof p.active !== "boolean" || !Number.isSafeInteger(p.generation) ||
+        !Array.isArray(p.grants) || p.grants.some(g =>
+          !["read","propose","task_claim","task_update","task_checkpoint","task_offer","task_accept","task_end"].includes(g.action) ||
+          (exact(g) && (!g.project_id || !g.task_id || typeof p.task_approved !== "boolean"))))) throw Error();
     let target;
     const added = result.connections.filter(p => !known.has(p.id));
     for (const profile of result.connections) {
@@ -194,7 +228,7 @@ async function request(action, conflict = false) {
     const message = {
       list:conflict ? "다른 창에서 권한이 변경되어 저장하지 않았습니다. 최신 권한을 확인하세요." : "프로필 "+result.connections.length+"개",
       register:"프로필 발급 완료 · 권한을 추가한 후 앱을 연결하세요.",
-      replace:action.grants?.length ? "권한 변경 완료" : "전체 권한 회수 완료",
+      replace:action.grants?.length || action.tasks?.length ? "권한 변경 완료" : "전체 권한 회수 완료",
       rotate:"키 교체 완료 · 설정 파일을 갱신하고 앱을 다시 시작하세요.",
       revoke:"프로필 폐기 완료"
     }[action.operation];
