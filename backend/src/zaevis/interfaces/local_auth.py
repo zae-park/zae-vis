@@ -79,12 +79,17 @@ class LocalIdentities:
         self._load()
 
     def authenticate(self, credential: str) -> Actor | None:
+        identity = self.authenticate_with_grants(credential)
+        return identity[0] if identity else None
+
+    def authenticate_with_grants(self, credential: str) -> tuple[Actor, tuple[Grant, ...]] | None:
+        """Read the credential and its permissions from one configuration snapshot."""
         if not 32 <= len(credential) <= 512 or not credential.isascii():
             return None
         digest = hashlib.sha256(credential.encode("ascii")).hexdigest()
         for entry in self._load():
             if entry.token_sha256 == digest:
-                return self._actor(entry)
+                return self._actor(entry), self._grants(entry)
         return None
 
     def resolve(self, workspace_id: UUID, actor_id: UUID) -> Actor | None:

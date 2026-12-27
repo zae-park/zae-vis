@@ -1,10 +1,10 @@
-"""Internal only. No transport registration or agent state transitions."""
+"""Internal only. Lease commands only. No transport registration."""
 
 import sqlite3
 from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
@@ -12,17 +12,27 @@ from zaevis.domain.command import CommandEnvelope, CommandResult, Outcome, Recei
 from zaevis.domain.core import Scope, new_id
 from zaevis.domain.knowledge import utc
 from zaevis.domain.task_access import TaskOperation
-from zaevis.domain.work import AcceptanceCriterion, HandoffStatus, Result, TaskDetails
+from zaevis.domain.work import (
+    AcceptanceCriterion,
+    HandoffStatus,
+    Result,
+    TaskDetails,
+    TaskStatus,
+    lease_expiration,
+)
 from zaevis.infrastructure.command import _lookup, _record  # pyright: ignore[reportPrivateUsage]
 from zaevis.infrastructure.evidence import check_scope_parent
 from zaevis.infrastructure.settings import require_runtime_database
 from zaevis.infrastructure.sqlite import transaction
 from zaevis.infrastructure.work import (
     SQLiteWorkRepository,
+    _required_task,  # pyright: ignore[reportPrivateUsage]
     _validate_evidence,  # pyright: ignore[reportPrivateUsage]
+    _write_revision,  # pyright: ignore[reportPrivateUsage]
 )
 from zaevis.interfaces import agent_contract_v12 as draft
 from zaevis.interfaces import agent_result_v12 as result
+from zaevis.interfaces.agent_contract import MAX_INTEGER
 from zaevis.interfaces.agent_identity import AgentIdentities
 from zaevis.interfaces.agent_secrets import IdentityDenied, Secret
 from zaevis.ports.work import WorkAccess
@@ -35,8 +45,53 @@ def _now() -> datetime:
 def _apply(
     db: sqlite3.Connection, request: draft.Mutation, access: WorkAccess
 ) -> CommandResult:
-    """Reserved for separately reviewed, command-specific implementations."""
-    raise PermissionError
+    if not isinstance(request, (draft.Claim, draft.Renew)):
+        raise PermissionError
+    scope = Scope(request.workspace_id, request.project_id, request.task_id)
+    current = _required_task(db, scope)
+    current.require_current(request.expected_revision)
+    if current.fence != request.expected_fence or current.revision >= MAX_INTEGER:
+        raise PermissionError
+    actor = access.principal.id
+    fence = current.fence
+    if isinstance(request, draft.Claim):
+        if current.status is not TaskStatus.READY or current.owner_id is not None:
+            raise PermissionError
+        fence += 1
+    else:
+        if (
+            current.status is not TaskStatus.IN_PROGRESS
+            or current.owner_id != actor
+            or current.lease_until is None
+        ):
+            raise PermissionError
+        if request.operation == "renew_task":
+            current.require_owner(actor, fence, access.now)
+        elif (
+            request.operation == "reacquire_task" and access.now >= current.lease_until
+        ):
+            fence += 1
+        else:
+            raise PermissionError
+    if fence > MAX_INTEGER:
+        raise PermissionError
+    updated = replace(
+        current,
+        revision=current.revision + 1,
+        status=TaskStatus.IN_PROGRESS,
+        owner_id=actor,
+        fence=fence,
+        lease_until=lease_expiration(
+            access.now, timedelta(seconds=request.lease_seconds)
+        ),
+    )
+    _write_revision(db, updated)
+    return CommandResult(
+        request.task_id,
+        before_revision=current.revision,
+        after_revision=updated.revision,
+        aggregate_id=request.task_id,
+    )
 
 
 def _project(receipt: Receipt, command: draft.Command) -> result.TaskReceipt:
@@ -199,7 +254,7 @@ class TaskAdapter:
 
     def execute(
         self, profile: UUID, generation: int, secret: Secret, raw: bytes
-    ) -> result.TaskReceipt | result.Failure:
+    ) -> result.TaskReceipt | result.Lease | result.Failure:
         try:
             if (
                 type(profile) is not UUID
@@ -212,11 +267,12 @@ class TaskAdapter:
                 if not request.command or not request.task_id:
                     raise PermissionError
                 command = request.command
+            elif isinstance(request, draft.OwnLease):
+                command = None
             elif isinstance(request, draft.Mutation):
                 command = request.operation
             else:
                 raise PermissionError
-            op = TaskOperation(draft.COMMANDS[command])
             scope = Scope(request.workspace_id, request.project_id, request.task_id)
             require_runtime_database(self.path)
             # ExitStack outlives domain commit (including rollback on failure).
@@ -227,7 +283,6 @@ class TaskAdapter:
                     )
                 )
                 now = utc(self.clock())
-                permissions.require(actor, scope, op, now)
                 access = WorkAccess(actor, permissions.legacy, now)
                 check_scope_parent(db, Scope(scope.workspace_id))
                 work = SQLiteWorkRepository(self.path, connection=db)
@@ -237,6 +292,29 @@ class TaskAdapter:
                 ):
                     raise PermissionError
                 check_scope_parent(db, scope)
+                if isinstance(request, draft.OwnLease):
+                    permissions.require_own_lease(actor, scope, now)
+                    current = _required_task(db, scope)
+                    if (
+                        current.status is not TaskStatus.IN_PROGRESS
+                        or current.owner_id != actor.id
+                        or current.lease_until is None
+                    ):
+                        raise PermissionError
+                    return result.Lease.model_validate(
+                        {
+                            "task_id": str(scope.task_id),
+                            "revision": current.revision,
+                            "status": current.status.value,
+                            "fence": current.fence,
+                            "lease_until": current.lease_until.isoformat(),
+                            "lease_active": now < current.lease_until,
+                        }
+                    )
+                if command is None:
+                    raise PermissionError
+                op = TaskOperation(draft.COMMANDS[command])
+                permissions.require(actor, scope, op, now)
                 receipt = _lookup(db, actor, scope, op, request.request_key)
                 fresh = receipt is None
                 if receipt is None:

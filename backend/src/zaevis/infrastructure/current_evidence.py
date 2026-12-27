@@ -60,7 +60,7 @@ def check_bytes(
             raise ValueError
 
 
-def verify(
+def _verify(
     repo: EvidenceRepository,
     root: Path,
     scope: Scope,
@@ -99,8 +99,36 @@ def verify(
         for parent in version.provenance:
             visit(parent, owner, path | {target.id})
 
+    for source in sources:
+        visit(source, scope, frozenset())
+
+
+def verify(
+    repo: EvidenceRepository,
+    root: Path,
+    scope: Scope,
+    sources: tuple[SourceRef | SourceTarget, ...],
+    access: WorkAccess,
+) -> None:
     try:
-        for source in sources:
-            visit(source, scope, frozenset())
+        _verify(repo, root, scope, sources, access)
     except (OSError, ValueError, PermissionError):
         raise ReferenceUnavailable("unavailable") from None
+
+
+def require_invalid_version(
+    repo: EvidenceRepository,
+    root: Path,
+    scope: Scope,
+    version: UUID,
+    access: WorkAccess,
+) -> None:
+    """Repair requires a real accessible version. Denied reads never prove invalidity."""
+    target = SourceTarget(artifact_version_id=version)
+    owner = repo.validate_source(target, scope)
+    require_source_read(access.principal, access.grants, owner, access.now)
+    try:
+        _verify(repo, root, scope, (target,), access)
+    except (ValueError, FileNotFoundError):
+        return
+    raise PermissionError

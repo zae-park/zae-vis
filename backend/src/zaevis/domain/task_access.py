@@ -17,6 +17,11 @@ class TaskAction(StrEnum):
     END = "task_end"
 
 
+class RecoveryOperation(StrEnum):
+    RECOVER = "task.recover"
+    REPAIR = "task.repair"
+
+
 class TaskOperation(StrEnum):
     CLAIM = "task.claim"
     RENEW = "task.renew"
@@ -67,9 +72,18 @@ class Permissions:
     def require(
         self, actor: Actor, scope: Scope, operation: TaskOperation, now: datetime
     ) -> None:
+        if type(operation) is not TaskOperation:
+            raise PermissionError
+        self._require_action(actor, scope, now, _REQUIRED[operation])
+
+    def require_own_lease(self, actor: Actor, scope: Scope, now: datetime) -> None:
+        self._require_action(actor, scope, now, None)
+
+    def _require_action(
+        self, actor: Actor, scope: Scope, now: datetime, action: TaskAction | None
+    ) -> None:
         if (
             actor.kind is not ActorKind.AGENT
-            or type(operation) is not TaskOperation
             or not scope.project_id
             or not scope.task_id
         ):
@@ -83,7 +97,7 @@ class Permissions:
         if not any(
             g.actor_id == actor.id
             and g.scope == scope
-            and g.action is _REQUIRED[operation]
+            and (action is None or g.action is action)
             and (g.expires_at is None or now < g.expires_at)
             for g in self.tasks
         ):

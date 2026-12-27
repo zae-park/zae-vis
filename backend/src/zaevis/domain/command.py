@@ -10,7 +10,7 @@ from uuid import UUID
 
 from zaevis.domain.core import Scope, require_revision
 from zaevis.domain.knowledge import utc
-from zaevis.domain.task_access import TaskOperation
+from zaevis.domain.task_access import RecoveryOperation, TaskOperation
 
 
 class Operation(StrEnum):
@@ -66,7 +66,7 @@ def canonical_hash(request: object) -> str:
 class CommandEnvelope:
     request_key: str
     scope: Scope
-    operation: Operation | TaskOperation
+    operation: Operation | TaskOperation | RecoveryOperation
     request_hash: str
 
     def __post_init__(self) -> None:

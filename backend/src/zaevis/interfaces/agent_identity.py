@@ -364,6 +364,35 @@ class AgentIdentities:
         # Old binaries cannot invalidate a durable approval. Never persist one.
         self._approvals[profile.id] = (os.getpid(), path.resolve(), profile, approved)
 
+    def _approved(self, db: sqlite3.Connection, path: Path, current: Profile) -> Permissions:
+        snapshot = self._snapshot(db, current)
+        check(self._approvals.get(current.id) == (os.getpid(), path.resolve(), current, snapshot))
+        return snapshot
+
+    @contextmanager
+    def recovery_access(
+        self, path: Path, workspace: UUID, user: Secret, target: UUID | None,
+    ) -> Generator[tuple[Actor, tuple[Grant, ...], tuple[Actor, Permissions] | None]]:
+        """Pin local USER and optional destination under the existing domain writer."""
+        with self._transaction() as db:
+            check(not user.value.startswith("zae_agent_"))
+            identity = self._local.authenticate_with_grants(user.value)
+            if identity is None:
+                raise IdentityDenied()
+            actor, grants = identity
+            check(actor.kind is ActorKind.USER and actor.workspace_id == workspace)
+            check(db.execute("SELECT 1 FROM profiles WHERE digest=? OR actor=?",
+                             (_digest(user), actor.id.hex)).fetchone() is None)
+            destination = None
+            if target is not None:
+                # Replay depends on USER visibility, not a new assignment to the destination.
+                with suppress(IdentityDenied):
+                    current, digest = self._get(db, workspace, target)
+                    check(current.active and digest is not None)
+                    check(not self._local.conflicts(current.actor.id, digest or ""))
+                    destination = (current.actor, self._approved(db, path, current))
+            yield actor, grants, destination
+
     @contextmanager
     def task_access(
         self, path: Path, workspace: UUID, profile: UUID, generation: int, secret: Secret,
@@ -375,9 +404,7 @@ class AgentIdentities:
             check(current.active and type(generation) is int and generation == current.generation)
             check(digest is not None and secrets.compare_digest(digest, _digest(secret)))
             check(not self._local.conflicts(current.actor.id, _digest(secret)))
-            snapshot = self._snapshot(db, current)
-            check(self._approvals.get(profile) == (os.getpid(), path.resolve(), current, snapshot))
-            yield current.actor, snapshot
+            yield current.actor, self._approved(db, path, current)
 
     @contextmanager
     def access(self, evidence: Evidence) -> Generator[tuple[Grant, ...]]:

@@ -21,7 +21,7 @@ from zaevis.domain.command import (
 from zaevis.domain.core import Action, Actor, Grant, Scope, authorize, new_id
 from zaevis.domain.knowledge import utc
 from zaevis.domain.registry import Registry
-from zaevis.domain.task_access import TaskOperation
+from zaevis.domain.task_access import RecoveryOperation, TaskOperation
 from zaevis.infrastructure.activation import SQLiteActivationStore
 from zaevis.infrastructure.evidence import (
     SQLiteEvidenceRepository,
@@ -93,7 +93,7 @@ def _permit(access: WorkAccess, scope: Scope, operation: Operation) -> None:
 
 
 def _lookup(
-    connection: sqlite3.Connection, actor: Actor, scope: Scope, operation: Operation | TaskOperation, key: str,
+    connection: sqlite3.Connection, actor: Actor, scope: Scope, operation: Operation | TaskOperation | RecoveryOperation, key: str,
 ) -> Receipt | None:
     row = cast(_ReceiptRow | None, connection.execute("""
         SELECT id, request_hash, target_id, outcome, before_revision, after_revision,

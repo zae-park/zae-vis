@@ -29,7 +29,7 @@ from zaevis.infrastructure.work_codec import dump_notes
 from zaevis.interfaces import agent_contract_v12 as draft
 from zaevis.interfaces import task_adapter_v12 as adapter
 from zaevis.interfaces.agent_identity import AgentIdentities, GrantConflict
-from zaevis.interfaces.agent_result_v12 import Failure, TaskReceipt
+from zaevis.interfaces.agent_result_v12 import Failure, Lease, TaskReceipt
 from zaevis.interfaces.agent_secrets import IdentityDenied
 from zaevis.interfaces.local_auth import LocalIdentities
 from zaevis.ports.work import TaskChange, WorkAccess
@@ -82,7 +82,9 @@ class Case:
         return wire({**values, **fields})
 
     def call(self, op: str = "claim_task", **fields: object) -> TaskReceipt | Failure:
-        return self.api.execute(self.p.id, 1, self.c.key, self.body(op, **fields))
+        result = self.api.execute(self.p.id, 1, self.c.key, self.body(op, **fields))
+        assert not isinstance(result, Lease)
+        return result
 
 
 @pytest.fixture
