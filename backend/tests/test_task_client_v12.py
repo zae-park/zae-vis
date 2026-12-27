@@ -600,3 +600,172 @@ def test_reselection_during_read(x: Env, profile: Settings) -> None:
         assert not tr.sent
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("command", ["claim_task", CP])
+@pytest.mark.parametrize(
+    ("pause", "switch", "recover"),
+    [
+        ("get_task", "profile", False),
+        ("get_task", "same", False),
+        ("get_context", "task", False),
+        ("get_context", "generation", False),
+        ("get_own_lease", "unbind", False),
+        ("get_task", "unbind", True),
+        ("get_context", "profile", True),
+        ("get_own_lease", "same", True),
+        ("get_own_lease", "cancel", False),
+        ("get_context", "failure", False),
+    ],
+)
+def test_delivery(
+    x: Env, profile: Settings, command: str, pause: str, switch: str, recover: bool
+) -> None:
+    from uuid import uuid4
+
+    from zaevis.infrastructure.sqlite import transaction
+
+    async def scenario() -> None:
+        arrived, release = asyncio.Event(), asyncio.Event()
+        active = False
+        sent: list[bytes] = []
+        ops: list[str] = []
+
+        async def transport(s: Settings, raw: bytes) -> Response:
+            nonlocal active
+            op = json.loads(raw)["operation"]
+            ops.append(op)
+            reply = await local(s, raw)
+            if op == command:
+                sent.append(raw)
+                if recover:
+                    raise EOFError
+                active = True
+            elif op == "get_receipt" and recover and not arrived.is_set():
+                active = True
+            elif active and op == pause:
+                active = False
+                arrived.set()
+                await release.wait()
+                if switch == "failure":
+                    return failure("UNAVAILABLE", "1.2")
+            return reply
+
+        c = TaskClient(transport)
+        c.select(profile, x.t)
+        if command == CP:
+            await claim(c)
+            plan = c.prepare(CP, "first", notes={"summary": "synthetic"})
+        else:
+            await review(c)
+            plan = c.prepare(command, "first", expected_fence=0, lease_seconds=120)
+        if recover:
+            with pytest.raises(Stopped):
+                await c.commit(plan)
+            assert c.phase == Phase.UNCERTAIN
+            n = len(ops)
+            job = asyncio.create_task(c.recover())
+        else:
+            n = len(ops)
+            job = asyncio.create_task(c.commit(plan))
+        await asyncio.wait_for(arrived.wait(), 8)
+        if recover:
+            assert ops[n] == "get_receipt"
+        assert c.receipt and c.receipt.request_key == "first"
+        original = c.receipt
+        assert x.state().revision == 3
+        with transaction(x.path) as db:
+            assert db.execute("SELECT COUNT(*) FROM task_checkpoint").fetchone() == (
+                int(command == CP),
+            )
+        committed = dump(x.path)
+        if switch in ("cancel", "failure"):
+            if switch == "cancel":
+                job.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await job
+            else:
+                release.set()
+                with pytest.raises(Stopped, match="UNAVAILABLE"):
+                    await job
+            assert c.phase == Phase.COMMITTED_BUT_UNCONFIRMED and c.receipt is original
+            c.unbind()
+        else:
+            if switch == "unbind":
+                c.unbind()
+            elif switch == "profile":
+                c.select(settings(x, profile.port, True), x.t)
+            elif switch == "task":
+                c.select(profile, replace(x.t, task_id=uuid4()))
+            elif switch == "generation":
+                c.select(profile.model_copy(update={"generation": 2}), x.t)
+            else:
+                c.select(profile, x.t)
+            release.set()
+            with pytest.raises(Stopped, match="SUPERSEDED"):
+                await job
+        assert not c.receipt and not c.current
+        assert sent == [plan.payload] and dump(x.path) == committed
+        assert c.manual_check and c.error == "CHECK_RECEIPT_MANUALLY"
+        c.select(profile, x.t)
+        with pytest.raises(Stopped):
+            await c.lookup(command, "missing")
+        assert c.manual_check
+        found = await c.lookup(command, "first")
+        assert found == original and c.manual_check and not c.current
+        with pytest.raises(Stopped):
+            c.acknowledge(original)
+        c.acknowledge(found)
+        assert not c.manual_check and dump(x.path) == committed
+        if command == CP and switch == "same" and not recover:
+            await review(c)
+            second = await c.commit(
+                c.prepare(CP, "second", notes={"summary": "synthetic"})
+            )
+            assert second.target_id != original.target_id and x.state().revision == 3
+            assert len(sent) == 2
+
+    asyncio.run(scenario())
+
+
+def test_delivery_acknowledges_one_key(x: Env, profile: Settings) -> None:
+    async def scenario() -> None:
+        interrupt = False
+
+        async def transport(s: Settings, raw: bytes) -> Response:
+            nonlocal interrupt
+            op = json.loads(raw)["operation"]
+            answer = await local(s, raw)
+            if op == CP:
+                interrupt = True
+            elif interrupt and op == "get_task":
+                interrupt = False
+                raise EOFError
+            return answer
+
+        c = TaskClient(transport)
+        c.select(profile, x.t)
+        await claim(c)
+        c.unbind()
+        assert not c.manual_check
+        for key in ("first", "second"):
+            c.select(profile, x.t)
+            await review(c)
+            with pytest.raises(Stopped):
+                await c.commit(c.prepare(CP, key, notes={"summary": key}))
+            assert c.manual_check and c.phase == Phase.COMMITTED_BUT_UNCONFIRMED
+            c.unbind()
+        c.select(profile, x.t)
+        unrelated = await c.lookup("claim_task", "start")
+        with pytest.raises(Stopped):
+            c.acknowledge(unrelated)
+        first = await c.lookup(CP, "first")
+        c.select(profile, x.t)
+        with pytest.raises(Stopped):
+            c.acknowledge(first)
+        c.acknowledge(await c.lookup(CP, "first"))
+        assert c.manual_check
+        c.acknowledge(await c.lookup(CP, "second"))
+        assert not c.manual_check and x.state().revision == 3
+
+    asyncio.run(scenario())

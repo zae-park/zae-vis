@@ -119,7 +119,28 @@ class TaskClient:
         self._retry = False
         self._checkpoint: tuple[UUID, int] | None = None
         self._used: set[bytes] = set()
-        self.manual_check = False
+        self._delivering: bytes | None = None
+        self._checks: set[bytes] = set()
+        self._looked_up: res.TaskReceipt | None = None
+
+    @property
+    def manual_check(self) -> bool:
+        return bool(self._checks)
+
+    def acknowledge(self, shown: res.TaskReceipt) -> None:
+        """Confirm one exact receipt explicitly retrieved on this selection."""
+        require(
+            self._looked_up is not None and shown is self._looked_up, "LOOKUP_REQUIRED"
+        )
+        key = self._key(shown.command, shown.request_key)
+        require(key in self._checks, "NO_MATCHING_WARNING")
+        self._checks.remove(key)
+        self._looked_up = None
+
+    def _missed_delivery(self) -> None:
+        if self._delivering is not None:
+            self._checks.add(self._delivering)
+            self._delivering = None
 
     @property
     def phase(self) -> Phase:
@@ -131,7 +152,11 @@ class TaskClient:
 
     def unbind(self) -> None:
         self._seq += 1
-        self.manual_check |= self._pending is not None and self._sent
+        if self._pending and self._sent:
+            cmd = self._pending.request
+            self._checks.add(self._key(cmd.operation, cmd.request_key))
+        self._missed_delivery()
+        self._looked_up = None
         self._scope = self._settings = self._current = None
         self._before = self.receipt = None
         self._plan = self._pending = self._checkpoint = None
@@ -193,7 +218,7 @@ class TaskClient:
             raise asyncio.CancelledError
 
     def _clear(self, phase: Phase, code: str | None = None) -> None:
-        self._current = self._plan = None
+        self._current = self._plan = self._looked_up = None
         self._phase, self.error = phase, code
 
     @contextmanager
@@ -205,10 +230,10 @@ class TaskClient:
         )
         self._seq += 1
         seq = self._seq
-        previous = self.receipt
         self._clear(Phase.PENDING if writing or recovery else Phase.LOADING)
         try:
             yield seq
+            self._check(seq)
         except (Exception, asyncio.CancelledError) as exc:
             code = str(exc) if isinstance(exc, Stopped) else "INTERRUPTED"
             if seq == self._seq:
@@ -216,17 +241,17 @@ class TaskClient:
                     if writing:
                         self._retry = False
                     self._clear(Phase.UNCERTAIN, code)
-                elif (
-                    self._phase == Phase.PENDING
-                    and self.receipt is not None
-                    and self.receipt is not previous
-                ):
+                elif self._delivering is not None:
+                    self._missed_delivery()
                     self._clear(Phase.COMMITTED_BUT_UNCONFIRMED, code)
                 else:
                     self._clear(Phase.BLOCKED, code)
             if isinstance(exc, asyncio.CancelledError):
                 raise
             raise Stopped(code) from None
+        else:
+            # No suspension remains between this point and returning the receipt.
+            self._delivering = None
 
     def _request(self, op: str, **fields: object) -> req.Request:
         if not self._scope:
@@ -622,6 +647,7 @@ class TaskClient:
     async def _settle(self, seq: int, receipt: res.TaskReceipt) -> res.TaskReceipt:
         self._check(seq)
         intent = self._pending
+        self._delivering = self._key(receipt.command, receipt.request_key)
         self._pending = self._before = None
         self._sent = self._retry = False
         self.receipt = receipt
@@ -723,6 +749,6 @@ class TaskClient:
             receipt = await self._read(
                 seq, res.TaskReceipt, "get_receipt", command=command, request_key=key
             )
-            self.receipt = receipt
+            self.receipt = self._looked_up = receipt
             self._phase = Phase.READ_ONLY
             return receipt

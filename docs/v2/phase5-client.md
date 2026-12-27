@@ -47,3 +47,16 @@ receipt = await a.commit(plan)
 Stopped 또는 호출 취소 후 phase와 error를 확인한다. UNCERTAIN이면 다른 명령을 만들지 말고 `await a.recover()`로 원 영수증부터 확인한다. 조회가 UNAVAILABLE일 때도 미커밋을 단정할 수 없다. 원문이 남은 경우에만 `retry = a.prepare_retry()`를 다시 검토하고 동의한 경우 `await a.commit(retry)`를 호출한다. COMMITTED_BUT_UNCONFIRMED이면 receipt를 보존하고 step(refresh=True)으로 현재 상태를 다시 읽는다.
 
 기억하기는 생성 시 기존 SelectionStore를 지정하고 사용자가 승인한 뒤 remember()로 요청한다. 새 클라이언트의 resume(settings)는 조회만 한다. 원문은 저장되지 않는다. 연결 해제나 재시작 후에는 원 프로필·작업을 선택하고 `await a.lookup("claim_task", claim_key)`처럼 알고 있는 키만 조회한다. unbind()는 선택 기록과 화면에 남은 정보를 폐기한다. 외부로 기록한 메모·프롬프트나 이미 일어난 부작용은 회수하지 않는다.
+
+### 완료 전달 중 작업을 바꾼 경우
+
+연결 해제나 재선택 직후에는 CHECK_RECEIPT_MANUALLY가 표시될 수 있다. 이후에도 `a.manual_check`를 별도로 확인한다. 원래 사용자에게서 받은 프로필·작업·명령·키를 확인하고 다음 순서로 처리한다.
+
+```python
+a.select(original_settings, original_scope)
+shown = await a.lookup("create_checkpoint", original_key)
+# 사용자가 shown의 키, 결과, 체크포인트 ID를 대조해 확인한 경우에만
+a.acknowledge(shown)
+```
+
+다른 미확인 건이 있으면 경고가 계속된다. 조회 실패 시 경고를 무시하거나 새 키로 반복하지 않는다. 같은 작업 판에서 같은 메모로 새 키를 승인하면 체크포인트가 하나 더 생긴다. 조회·확인은 소유권을 부여하지 않으므로 작업 재개 전에 새 문맥과 임대를 확인한다. 프로세스나 클라이언트 인스턴스가 종료되면 경고도 사라진다. 선택 저장으로 영수증 키가 복원되지 않는다.
