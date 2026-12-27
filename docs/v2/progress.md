@@ -537,3 +537,5 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 [ADR-0030](adr/0030-task-client.md) · [가격표 검토 예제](phase5-client.md). 기존 1.2 loopback과 P4 비교·선택 저장·Window를 이용해 명시적 선택과 계획 확인, 변경 승인, 최신 임대 검증, 인계와 응답 유실 복구를 구현했다. 원문 영속화 없이 불확정 명령을 영수증부터 조회한다. 두 프로필의 합성 자료 시험에서 정상 완료와 지연·만료·철회·충돌 시 중단을 확인했다. 실제 모델·외부 실행과 P5-08은 미착수다.
 
 [P5-07 개발 결과](../handoff/results/P5-07-36d4c06.md) — `36d4c06`에서 신규 31건 포함 Python 3.12·3.13 각각 844개, Node 203개 및 양 CI 통과. macOS 실행기 배정 실패는 동일 SHA 실패 작업 재실행으로 해소했다. G01–G10 독립 검수 대기.
+
+- [P5-07 독립 검수 FAIL (F01 한정)](../handoff/reviews/P5-07-36d4c06.md) — 정확 구현 SHA 양 CI 성공, 독립 실제 SQLite/localhost 두 프로필 인계·완료, 응답 유실 receipt-first와 동일 bytes 재시도, 299/300초·최소 선택 복원·예산 및 늦은 read 차단 성공. receipt 확정 후 후속 관찰 중 선택 전환에서 manual_check=False, 기존 receipt 소실 및 동일 의도 새 키 checkpoint 재생성 위험의 실제 반례 확인. G05/G06 보완 및 재검수 필요. 전체 locked suite 독립 재실행 미수행(개발/정확 CI 대조). CURRENT에 F01 등록, P5-08 미착수.
