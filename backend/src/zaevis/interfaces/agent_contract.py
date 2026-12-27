@@ -22,7 +22,8 @@ from zaevis.domain.evidence import SourceRef
 from zaevis.domain.knowledge import Candidate, Proposal, ProposalOperation, TypedContent
 
 Version = Literal["1.1", "1.0"]
-SUPPORTED_VERSIONS: tuple[str, ...] = get_args(Version)
+LEGACY_VERSIONS: tuple[str, ...] = get_args(Version)
+SUPPORTED_VERSIONS = ("1.2", *LEGACY_VERSIONS)
 MAX_BYTES = 65536
 MAX_INTEGER = 2**53 - 1
 Revision = Annotated[int, Field(ge=1, le=MAX_INTEGER)]
@@ -195,6 +196,9 @@ _V11: TypeAdapter[Request] = TypeAdapter(
 
 
 def request_schema(version: str = "1.0") -> dict[str, object]:
+    if version == "1.2":
+        from zaevis.interfaces.agent_contract_v12 import request_schema as schema12
+        return schema12()
     negotiate((version,))
     schema = (_V1 if version == "1.0" else _V11).json_schema()
     for definition in schema["$defs"].values():
@@ -258,7 +262,7 @@ def _decimal(token: str) -> float:
     return value
 
 
-def parse_request(data: bytes) -> Request:
+def decode_request(data: bytes) -> tuple[str, bytes]:
     """Validate the original wire bytes before any transport can collapse duplicate fields."""
     accepted="1.0"
     if len(data) > MAX_BYTES:
@@ -280,6 +284,19 @@ def parse_request(data: bytes) -> Request:
         normalized = json.dumps(body, allow_nan=False, ensure_ascii=False).encode(
             "utf-8"
         )
+        return accepted, normalized
+    except ContractError:
+        raise
+    except (ValueError, DecimalException, RecursionError):
+        raise ContractError("INVALID_REQUEST", accepted) from None
+
+
+def parse_request(data: bytes) -> Request:
+    """Legacy-only entry point."""
+    version, normalized = decode_request(data)
+    if version not in LEGACY_VERSIONS:
+        raise ContractError("UNSUPPORTED_VERSION")
+    try:
         request = (_V1 if version == "1.0" else _V11).validate_json(normalized)
         if isinstance(request, GetContext):
             request.internal()
@@ -288,7 +305,7 @@ def parse_request(data: bytes) -> Request:
         raise
     except (ValueError, DecimalException, RecursionError):
         pass
-    raise ContractError("INVALID_REQUEST",accepted)
+    raise ContractError("INVALID_REQUEST",version)
 
 
 if __name__ == "__main__":

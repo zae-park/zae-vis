@@ -9,6 +9,7 @@ from zaevis.application.context import ContextFailure, ContextPackage
 from zaevis.domain.command import IdempotencyConflict, Receipt
 from zaevis.domain.knowledge import AssetRevision, KnowledgeAsset
 from zaevis.domain.work import TaskState
+from zaevis.interfaces import agent_wire_v12 as wire
 from zaevis.interfaces.agent_access import AgentAccess
 from zaevis.interfaces.agent_contract import (
     ContractError,
@@ -18,6 +19,7 @@ from zaevis.interfaces.agent_contract import (
     operation_names,
     parse_request,
 )
+from zaevis.interfaces.agent_identity import RegistryBusy
 from zaevis.interfaces.agent_secrets import IdentityDenied, Secret
 
 type Response = dict[str, object]
@@ -129,22 +131,64 @@ def _project(request: Request, result: object) -> Response:
     raise PermissionError()
 
 
+def _inherited(
+    api: AgentAccess, profile: UUID, secret: Secret, request: Request, data: bytes
+) -> Response:
+    version = request.version
+    result = api.execute(profile, secret, data)
+    if isinstance(result, ContextFailure):
+        return failure(result.code, version)
+    payload = (
+        result.model_dump(mode="json")
+        if isinstance(result, ContextPackage)
+        else _project(request, result)
+    )
+    return {"version": version, "operation": request.operation, "result": payload}
+
+
+def _respond12(
+    api: AgentAccess,
+    profile: UUID,
+    secret: Secret,
+    request: wire.Request12,
+    data: bytes,
+) -> Response:
+    envelope = wire.task_response(api, profile, secret, request, data)
+    if envelope is None:
+        # Normalize validated inherited fields for the existing service only.
+        fields = request.model_dump(mode="json", exclude_unset=True)
+        fields["version"] = "1.1"
+        normalized = json.dumps(
+            fields, ensure_ascii=False, separators=(",", ":")
+        ).encode()
+        envelope = _inherited(
+            api, profile, secret, parse_request(normalized), normalized
+        )
+        envelope["version"] = "1.2"
+    raw = json.dumps(
+        envelope, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+    ).encode()
+    if len(raw) > wire.MAX_RESPONSE:
+        return failure("RESPONSE_TOO_LARGE", "1.2")
+    if secret.value.encode() in raw:
+        return failure("INTERNAL_ERROR", "1.2")
+    return wire.validate(request, raw, wire.STATUS.get(str(envelope.get("code")), 200))
+
+
 def respond(api: AgentAccess, profile: UUID, secret: Secret, data: bytes) -> Response:
     version = "1.0"
     try:
-        request = parse_request(data)
+        request = wire.parse(data)
         version = request.version
-        result = api.execute(profile, secret, data)
-        if isinstance(result, ContextFailure):
-            return failure(result.code, version)
-        payload = (
-            result.model_dump(mode="json")
-            if isinstance(result, ContextPackage)
-            else _project(request, result)
-        )
-        return {"version": version, "operation": request.operation, "result": payload}
+        if request.version == "1.2":
+            return _respond12(api, profile, secret, request, data)
+        return _inherited(api, profile, secret, request, data)
     except ContractError as exc:
-        return failure(exc.code,exc.version)
+        return failure(exc.code, exc.version)
+    except RegistryBusy:
+        return failure(
+            "TEMPORARY_FAILURE" if version == "1.2" else "UNAUTHENTICATED", version
+        )
     except IdentityDenied:
         return failure("UNAUTHENTICATED", version)
     except IdempotencyConflict:

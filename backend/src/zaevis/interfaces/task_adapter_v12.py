@@ -41,7 +41,7 @@ from zaevis.infrastructure.work import (
 from zaevis.interfaces import agent_contract_v12 as draft
 from zaevis.interfaces import agent_result_v12 as result
 from zaevis.interfaces.agent_contract import MAX_INTEGER
-from zaevis.interfaces.agent_identity import AgentIdentities
+from zaevis.interfaces.agent_identity import AgentIdentities, RegistryBusy
 from zaevis.interfaces.agent_secrets import IdentityDenied, Secret
 from zaevis.interfaces.handoff_v12 import Handoffs, close
 from zaevis.ports.work import WorkAccess
@@ -503,6 +503,12 @@ class TaskAdapter:
                 if fresh:
                     _record(db, receipt)
                 return dto
+        except RegistryBusy:
+            raise
+        except sqlite3.OperationalError as exc:
+            if getattr(exc,"sqlite_errorcode",0) & 255 in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED):
+                raise
+            return result.Failure(version="1.2", code="UNAVAILABLE", retryable=False)
         except (
             IdentityDenied,
             OSError,

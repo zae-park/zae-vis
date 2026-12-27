@@ -134,3 +134,27 @@ Knowledge 검토 충돌처럼 정본에 확정된 결정은 별도 성공 Receip
 ## Phase 3 에이전트 공통 요청
 
 [ADR-0019](adr/0019-agent-contract.md)의 여섯 연산이 에이전트 v1.0 요청 기준이다. 문서 첫머리의 Phase 0 후보 목록은 설계 이력이다. 기존 HTTP 경로는 유지한다.
+
+## Agent 1.2
+
+[ADR-0029](adr/0029-agent-loopback.md) · [요청 스키마](../../backend/tests/fixtures/agent-v1.2.schema.json) · [결과 스키마](../../backend/tests/fixtures/agent-v1.2.result.schema.json) · [합성 예시](../../backend/tests/fixtures/agent-v1.2.examples.json)
+
+POSIX 환경에서 등록부 초기화와 관리자의 프로필·권한 설정 후 기존 local serve에 `--agent-registry`와 `--agent-secrets`를 함께 지정한다. 기본은 비활성이다. Windows의 Agent 비밀 저장소는 지원하지 않는다. 사용자 관리 및 복구 권한은 별개다.
+
+- HTTP는 `POST http://127.0.0.1:8765/v2/agent`가 기본이다. Content-Type은 application/json, Authorization은 Bearer, X-Zaevis-Profile은 프로필 UUID다. 쿼리와 압축은 허용하지 않는다. 응답은 no-store다.
+- `zaevis-agent --profile <설정 파일>`은 소유자 전용 설정과 비밀 저장소를 사용한다. stdin에 원문 하나를 전달하면 stdout에 JSON 하나를 출력한다. 실패 시 stderr에는 코드만 쓴다. 종료 값은 성공 0, 입력·프로필·버전 2, 인증·접근 3, 키 충돌 4, 기타 5다. 응답 검증 실패는 INVALID_RESPONSE다.
+- `zaevis-mcp --profile <설정 파일>`의 stdio 도구 `zaevis_request`에는 request_json 문자열을 전달한다. MCP 버전은 별도로 협상한다. 한 줄은 개행 포함 512 KiB, 동시 대기는 8개까지다. 서비스 실패는 isError, 출력 줄 초과는 JSON-RPC RESPONSE_TOO_LARGE다. 취소·EOF·시간 초과가 서버 커밋을 취소하지 않는다.
+
+요청은 64 KiB 이하 UTF-8 JSON 객체 하나다. 중첩 중복 키, 비유한 수, 정밀도 손실 및 추가 필드를 거절한다. HTTP 결과는 1 MiB 이하다. get_evidence의 content는 디코딩 후 최대 65,536 bytes다.
+
+| 버전 | 지원 연산 |
+|---|---|
+| 1.0 | get_capabilities, list_knowledge, get_knowledge, get_task, propose_knowledge, get_receipt |
+| 1.1 | 1.0 전체와 get_context |
+| 1.2 | 1.1 전체와 get_own_lease, claim_task, renew_task, reacquire_task, update_task, finish_task, create_checkpoint, offer_handoff, list_handoffs, get_handoff, accept_handoff, end_handoff, get_evidence |
+
+공통 최고 버전부터 선택한다. 버전 자동 하향과 재전송은 없다. get_capabilities에서 server_operations는 배포 목록이며 actions와 grant_eligible은 요청 범위의 현재 권한을 나타낸다. 작업 권한은 정확한 project_id·task_id와 조상 READ가 필요하다. 실제 소유권·임대·근거·관계는 실행 시 재검증한다. verified_clients는 빈 배열이다. 전송 검증은 모델 제품 인증을 포함하지 않는다.
+
+성공은 HTTP 200과 version, operation, result다. 실패는 version, code, retryable만 반환한다. 400 INVALID_REQUEST 또는 UNSUPPORTED_VERSION, 401 UNAUTHENTICATED, 404 UNAVAILABLE, 409 IDEMPOTENCY_CONFLICT, 413 RESPONSE_TOO_LARGE 또는 CONTEXT_BUDGET_EXCEEDED, 503 TEMPORARY_FAILURE, 500 INTERNAL_ERROR를 사용한다. 원문 크기 초과는 413 INVALID_REQUEST다. 버전 확인 전 프레이밍 실패는 기본 1.0 오류를 사용한다. TEMPORARY_FAILURE만 retryable이다.
+
+응답 유실 시 같은 프로필·범위·request_key로 get_receipt를 조회한다. 작업 명령에는 task_id와 원래 command를 함께 넣고 지식 제안에는 두 필드를 생략한다. 재생에는 원 권한과 참조 가시성이 필요하다. 새 키로 재실행하면 별도 명령이 된다.

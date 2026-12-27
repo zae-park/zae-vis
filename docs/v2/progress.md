@@ -515,3 +515,7 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 [P5-05 개발 결과](../handoff/results/P5-05-94127ee.md) — 최종 구현 `94127ee`에서 Python 3.12·3.13 각각 731개, Node 203개 및 양 CI 통과. 독립 검수 대기.
 
 - [P5-05 독립 검수 PASS](../handoff/reviews/P5-05-94127ee.md) — 정확 구현 SHA 양 CI 성공. 별도 SQLite/사설 등록부/관리 자료에서 두 수신자 동시 수락 단일 성공, Outbox 강제 rollback, source 권한 회수, 만료 경계 및 F02a 18개 실제 종료(원본 누락 포함), 가시 페이지/cursor, 완료 및 receipt replay 검증 통과. 전체 locked suite 및 강제 프로세스 종료 독립 재실행은 미수행(개발 기록/정확 SHA CI 확인). P5-06 opt-in loopback Agent 1.2 HTTP/CLI/MCP 공개 착수 가능; 실제 모델/client/UI 및 외부 실행은 기존 계획 대기.
+
+### P5-06 Agent 1.2 로컬 HTTP·CLI·MCP
+
+[ADR-0029](adr/0029-agent-loopback.md)에 따라 opt-in loopback에 20개 연산을 연결했다. 공개 버전 협상과 범위별 capabilities를 추가하고 CLI와 서버에서 1.2 결과를 요청과 대조한다. 합성 자료로 HTTP 제안, MCP 수락과 완료, CLI 영수증 재생, 쓰기 대기 중 권한 및 근거 변경과 재시작 후 재승인을 검증했다. 실제 모델 제품 검증과 P5-07은 대기한다.

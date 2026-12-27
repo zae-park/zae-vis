@@ -11,18 +11,7 @@ from zaevis.interfaces.agent_access import AgentAccess
 from zaevis.interfaces.agent_contract import MAX_BYTES
 from zaevis.interfaces.agent_result import failure, respond
 from zaevis.interfaces.agent_secrets import Secret
-
-MAX_RESPONSE = 1024 * 1024
-STATUS = {
-    "CONTEXT_BUDGET_EXCEEDED": 413,
-    "INVALID_REQUEST": 400,
-    "UNSUPPORTED_VERSION": 400,
-    "UNAUTHENTICATED": 401,
-    "UNAVAILABLE": 404,
-    "IDEMPOTENCY_CONFLICT": 409,
-    "TEMPORARY_FAILURE": 503,
-    "INTERNAL_ERROR": 500,
-}
+from zaevis.interfaces.agent_wire_v12 import MAX_RESPONSE, STATUS
 
 
 def install(app: FastAPI, api: AgentAccess) -> None:
@@ -32,7 +21,10 @@ def install(app: FastAPI, api: AgentAccess) -> None:
         invalid = JSONResponse(failure("INVALID_REQUEST"), 400)
         headers = request.headers
         try:
-            if request.client is None or not ip_address(request.client.host).is_loopback:
+            if (
+                request.client is None
+                or not ip_address(request.client.host).is_loopback
+            ):
                 return denied
             (auth,) = headers.getlist("authorization")
             (profile,) = headers.getlist("x-zaevis-profile")
@@ -46,7 +38,8 @@ def install(app: FastAPI, api: AgentAccess) -> None:
             request.url.query
             or "content-encoding" in headers
             or len(headers.getlist("content-type")) != 1
-            or headers["content-type"].split(";")[0].strip().lower() != "application/json"
+            or headers["content-type"].split(";")[0].strip().lower()
+            != "application/json"
         ):
             return invalid
         body = bytearray()
@@ -57,5 +50,7 @@ def install(app: FastAPI, api: AgentAccess) -> None:
         payload = await run_in_threadpool(respond, api, uid, Secret(token), bytes(body))
         response = JSONResponse(payload, STATUS.get(str(payload.get("code")), 200))
         if len(response.body) > MAX_RESPONSE:
-            return JSONResponse(failure("RESPONSE_TOO_LARGE",str(payload["version"])), 413)
+            return JSONResponse(
+                failure("RESPONSE_TOO_LARGE", str(payload["version"])), 413
+            )
         return response

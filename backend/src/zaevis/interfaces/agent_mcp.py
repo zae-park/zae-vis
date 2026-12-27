@@ -7,7 +7,7 @@ from threading import Lock, Thread
 from typing import cast
 
 from zaevis.interfaces.agent_cli import Settings, send
-from zaevis.interfaces.agent_contract import operation_names
+from zaevis.interfaces.agent_contract import SUPPORTED_VERSIONS, operation_names
 from zaevis.interfaces.agent_secrets import IdentityDenied
 
 type Message = dict[str, object]
@@ -16,8 +16,8 @@ VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_LINE = 512 * 1024
 TOOL: Message = {
     "name": "zaevis_request",
-    "description": "Submit one zae-vis v1.0 or v1.1 JSON request. Use v1.1 get_context at task start, resume and before changes. Include version, workspace_id, operation and operation fields. Operations: "
-    + ", ".join(operation_names("1.1")),
+    "description": "Submit one zae-vis JSON request. Include version, workspace_id, operation and operation fields. Check get_capabilities for grant eligibility. Cancellation does not undo commits. "
+    + " ".join(f"v{v} operations: {', '.join(operation_names(v))}." for v in SUPPORTED_VERSIONS),
     "inputSchema": {
         "type": "object",
         "properties": {"request_json": {"type": "string"}},

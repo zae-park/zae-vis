@@ -66,17 +66,18 @@ def test_snapshots_and_isolation() -> None:
         draft.MATRIX
     )
     assert ops == set(fixture("schema")["discriminator"]["mapping"])
-    assert public.SUPPORTED_VERSIONS == ("1.1", "1.0")
-    assert public.negotiate(("1.2", "1.1")) == "1.1"
+    assert public.SUPPORTED_VERSIONS == ("1.2","1.1", "1.0")
+    assert public.negotiate(("1.0","1.2", "1.1")) == "1.2"
+    assert set(public.operation_names("1.2")) == ops
     with pytest.raises(public.ContractError, match="UNSUPPORTED_VERSION"):
-        public.negotiate(("1.2",))
-    for ver in public.SUPPORTED_VERSIONS:
+        public.negotiate(("1.3",))
+    for ver in public.LEGACY_VERSIONS:
         assert not set(public.operation_names(ver)).intersection(draft.MATRIX)
         for op in draft.MATRIX:
             with pytest.raises(public.ContractError, match="INVALID_REQUEST"):
                 public.parse_request(wire(request(op, version=ver)))
     for path in (ROOT.parent / "src" / "zaevis").rglob("*.py"):
-        if not path.name.endswith("_v12.py"):
+        if not path.name.endswith("_v12.py") and path.name != "agent_contract.py":
             assert "agent_contract_v12" not in path.read_text("utf-8")
             assert "agent_result_v12" not in path.read_text("utf-8")
 

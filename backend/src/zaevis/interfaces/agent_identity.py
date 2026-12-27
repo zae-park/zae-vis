@@ -62,6 +62,10 @@ def _digest(secret: Secret) -> str:
 type PeerLookup = Callable[[UUID, bool], tuple[Actor, Permissions]]
 
 
+class RegistryBusy(IdentityDenied):
+    """Preserve legacy denial while allowing 1.2 to distinguish contention."""
+
+
 class AgentIdentities:
     def __init__(
         self, server: Path, client: ClientSecrets, local: LocalIdentities, managers: Mapping[UUID, UUID]
@@ -92,6 +96,9 @@ class AgentIdentities:
                     with db:
                         yield db
                 return
+        except sqlite3.OperationalError as exc:
+            if getattr(exc, "sqlite_errorcode", 0) & 255 in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                raise RegistryBusy() from None
         except (OSError, sqlite3.Error, ValueError):
             pass
         raise IdentityDenied()
@@ -368,9 +375,14 @@ class AgentIdentities:
         # Old binaries cannot invalidate a durable approval. Never persist one.
         self._approvals[profile.id] = (os.getpid(), path.resolve(), profile, approved)
 
-    def _approved(self, db: sqlite3.Connection, path: Path, current: Profile) -> Permissions:
+    def _approved(
+        self, db: sqlite3.Connection, path: Path, current: Profile, *, capabilities: bool = False
+    ) -> Permissions:
         snapshot = self._snapshot(db, current)
-        check(self._approvals.get(current.id) == (os.getpid(), path.resolve(), current, snapshot))
+        approved = self._approvals.get(current.id) == (os.getpid(), path.resolve(), current, snapshot)
+        if capabilities and not approved:
+            return Permissions(legacy=snapshot.legacy)
+        check(approved)
         return snapshot
 
     @contextmanager
@@ -400,7 +412,7 @@ class AgentIdentities:
     @contextmanager
     def task_access(
         self, path: Path, workspace: UUID, profile: UUID, generation: int, secret: Secret,
-        *, read_only: bool = False,
+        *, read_only: bool = False, capabilities: bool = False,
     ) -> Generator[tuple[Actor, Permissions, PeerLookup]]:
         """Domain writer must already be held and commit before leaving this context."""
         check(re.fullmatch(r"zae_agent_[A-Za-z0-9_-]{43}", secret.value) is not None)
@@ -410,7 +422,7 @@ class AgentIdentities:
             check(digest is not None and secrets.compare_digest(digest, _digest(secret)))
             check(not self._local.conflicts(current.actor.id, _digest(secret)))
             def peer(identity: UUID, by_actor: bool) -> tuple[Actor, Permissions]:
-                check(not read_only and db.in_transaction)
+                check(not read_only and not capabilities and db.in_transaction)
                 if by_actor:
                     row = db.execute("SELECT profile FROM profiles WHERE actor=? AND workspace=?",
                                      (identity.hex, workspace.hex)).fetchone()
@@ -423,7 +435,10 @@ class AgentIdentities:
                 check(not self._local.conflicts(other.actor.id, other_digest))
                 return other.actor, self._approved(db, path, other)
 
-            grants = Permissions(legacy=self._grants(db, current)) if read_only else self._approved(db, path, current)
+            if read_only:
+                grants = Permissions(legacy=self._grants(db, current))
+            else:
+                grants = self._approved(db, path, current, capabilities=capabilities)
             yield current.actor, grants, peer
 
     @contextmanager

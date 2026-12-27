@@ -4,14 +4,15 @@ import json
 import os
 import sys
 from contextlib import closing
-from http.client import HTTPConnection, HTTPException
+from http.client import HTTPConnection, HTTPException, IncompleteRead
 from pathlib import Path
 from typing import cast
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from zaevis.interfaces.agent_contract import MAX_BYTES, ContractError, parse_request
+from zaevis.interfaces import agent_wire_v12 as wire
+from zaevis.interfaces.agent_contract import MAX_BYTES, ContractError, _unique  # pyright: ignore[reportPrivateUsage]
 from zaevis.interfaces.agent_result import Response, failure
 from zaevis.interfaces.agent_secrets import (
     ClientSecrets,
@@ -48,7 +49,7 @@ class Settings(BaseModel):
 def send(settings: Settings, data: bytes) -> Response:
     version = "1.0"
     try:
-        request = parse_request(data)
+        request = wire.parse(data)
         version = request.version
         key = ClientSecrets(settings.secrets).read(
             settings.profile_id, settings.generation
@@ -72,15 +73,41 @@ def send(settings: Settings, data: bytes) -> Response:
                 or 300 <= response.status < 400
             ):
                 return failure("INVALID_RESPONSE", version)
-            raw = response.read(1048577)
-            if len(raw) > 1048576 or key.value.encode() in raw:
+            if request.version == "1.2" and (
+                response.getheader("Content-Encoding") is not None
+                or (
+                    response.getheader("Transfer-Encoding") is not None
+                    and (
+                        not response.chunked
+                        or response.getheader("Content-Length") is not None
+                    )
+                )
+            ):
                 return failure("INVALID_RESPONSE", version)
-            obj: object = json.loads(raw)
+            raw = response.read(wire.MAX_RESPONSE + 1)
+            if request.version == "1.2" and response.getheader(
+                "Content-Length"
+            ) not in (None, str(len(raw))):
+                return failure("INVALID_RESPONSE", version)
+            if len(raw) > wire.MAX_RESPONSE or key.value.encode() in raw:
+                return failure("INVALID_RESPONSE", version)
+            obj: object = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
             if not isinstance(obj, dict):
                 return failure("INVALID_RESPONSE", version)
             payload = cast(Response, obj)
             if key.value in json.dumps(payload, allow_nan=False):
                 return failure("INVALID_RESPONSE", version)
+            if request.version == "1.2":
+                if (
+                    response.status == 400
+                    and payload.get("retryable") is False
+                    and any(
+                        payload == failure("UNSUPPORTED_VERSION", old)
+                        for old in ("1.0", "1.1")
+                    )
+                ):
+                    return failure("UNSUPPORTED_VERSION", version)
+                return wire.validate(request, raw, response.status)
             if (
                 response.status == 200
                 and payload.get("version") == request.version
@@ -96,7 +123,7 @@ def send(settings: Settings, data: bytes) -> Response:
                 and payload == failure("UNSUPPORTED_VERSION", "1.0")
                 and payload.get("retryable") is False
             ):
-                return failure("UNSUPPORTED_VERSION",version)
+                return failure("UNSUPPORTED_VERSION", version)
             code = payload.get("code")
             if (
                 response.status >= 400
@@ -130,6 +157,8 @@ def send(settings: Settings, data: bytes) -> Response:
         return failure(exc.code, exc.version)
     except IdentityDenied:
         return failure("UNAUTHENTICATED", version)
+    except IncompleteRead:
+        return failure("INVALID_RESPONSE", version)
     except (OSError, HTTPException):
         return failure("TEMPORARY_FAILURE", version)
     except (ValueError, RecursionError):
