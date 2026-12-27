@@ -1,8 +1,20 @@
 # P5-06 — Agent 1.2 공개 HTTP / CLI / MCP 및 Capabilities
 
-상태: ACTIVE / 구현 대기. 기준 구현 `94127ee9b406cc3102b25dc12545d7ad34292376` · 인계 기준 dev `1ad25f8421bc6c353810e2820514baa73b36d662` · [P5-05 독립 PASS](reviews/P5-05-94127ee.md) · [개발 결과](results/P5-05-94127ee.md) · [보관 지시](tasks/P5-05.md).
+상태: ACTIVE / 독립 검수 FAIL — 응답 검증 보완 대기. 기준 구현 `94127ee9b406cc3102b25dc12545d7ad34292376` · 인계 기준 dev `1ad25f8421bc6c353810e2820514baa73b36d662` · [P5-05 독립 PASS](reviews/P5-05-94127ee.md) · [개발 결과](results/P5-05-94127ee.md) · [보관 지시](tasks/P5-05.md).
 
 [Phase 5 목표/H01–H12](../v2/phase5-design.md) · [P5-01 확정 계약 §2–6](../v2/phase5-01-design.md) · [ADR-0019](../v2/adr/0019-agent-contract.md) · [ADR-0021](../v2/adr/0021-agent-grants.md) · [ADR-0022](../v2/adr/0022-agent-results.md) · ADR-0024–0028. 이번 단계는 **기존 명시적 opt-in localhost transport에 1.2 계약을 공개**하는 단계다. 인터넷/원격 공개, 신규 모델/실행 래퍼/자동화, P5-07 client workflow, P5-08 UI, P5-09 실제 모델 실증은 범위 밖. 정본 migration v1–11/lock 유지.
+
+## 독립 검수 FAIL — 1.2 응답 검증 보완 지시
+
+[독립 검수 보고서 및 반례](reviews/P5-06-cc10441.md). 대상 `cc104413c55a36c1ca95a6977eb2626626068281`, 양 CI 성공이나 실제 CLI/MCP 부정 응답 서버에서 F06/F07 차단 결함 3개를 재현했다. **P5-06 보완만 진행하며 P5-07 미착수.**
+
+1. Finding F01: Context pair에서 P4의 canonical `content_bytes`를 재사용해 실제 content bytes==budget.used 및 <=budget.limit==request.budget_bytes를 검사한다. 선언 예산 8192/used=1/실제 10516 bytes 응답을 거절한다. 정확한 사용량, Unicode, JSON escaping, 예산 전/정확/후, budget 초과 및 정상 omission 회귀. 전체 envelope 크기 1MiB와 content budget을 분리한다.
+2. Finding F02: Context optional History는 명시 request.checkpoint_id와 일치하는 최대 한 건만 가능. 요청이 없으면 History 0; 지정했어도 기존 policy의 정상 omission 허용. 같은 Task의 다른 checkpoint UUID/복수/요청 없는 history 부정 응답을 거절. 정상 요청 checkpoint·생략, 실제 runtime의 P4 규칙 및 historical 표시 유지.
+3. Finding F03: 1.2 list_knowledge DTO/pair에서 count<=limit, UUID 고유/오름차순/after exclusive, next=null 또는 마지막 반환 UUID(full page일 때만; 빈 page null). limit=1에 2개 + 위조 next 반례 및 각 조건 독립 실패, 정상 빈/마지막/다음 page. list_handoffs의 같은 next full-page 의미 확인 및 필요한 좁은 보완. 기존 지식 목록 producer와 1.0/1.1의 입력/응답 계약·정본 효과는 변경하지 않는다.
+4. 위 공통 1.2 경계에서 server projection과 CLI response validation을 재사용하고 MCP는 CLI 동일 경계 유지. 실제 CLI subprocess에서 각 잘못된 응답이 INVALID_RESPONSE, exit 5, stderr code only, result 없음; 실제 MCP tools/call isError=true. 정상 응답/기존 계약 유지. 수정 전 세 반례 실패 재현 및 수정 후 통과, 부정/정상 matrix 기록. 서버 자체 잘못된 결과는 성공 반환 금지, 상세 내부 정보 미노출 및 자동 재실행 금지. 이전 단계의 read-only/lock/receipt/Task 상태 및 공개 opt-in 범위 불변.
+5. 원 F01–F10 전체 회귀, locked Ruff/Pyright, Python 3.12/3.13, Chromium, Node, 정확 새 구현 SHA 두 CI 성공, 별도 `results/P5-06-<new-sha>.md`에 실제 수행/미수행 기록. CURRENT는 reviewer 소유. 신규 migration/lock/원격 공개/UI/client orchestration 금지. 독립 재검수 전 P5-07 미착수.
+
+## 최초 P5-06 작업 지시 (보존)
 
 ## 상세 구현 경계
 
