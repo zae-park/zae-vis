@@ -234,11 +234,12 @@ def test_depth_and_count(reader: Case) -> None:
     assert read(reader, item.id) == DENIED
 
 
-def test_restore(reader: Case) -> None:
+def test_restore(reader: Case, tmp_path_factory: pytest.TempPathFactory) -> None:
     x = reader
     ref = proof(x)
     root = x.path.parent
-    backup, copy = root.with_name("backup"), root.with_name("restored")
+    destinations = tmp_path_factory.mktemp("evidence_restore")
+    backup, copy = destinations / "backup", destinations / "restored"
     service = BackupService(root)
     service.backup(backup)
     service.restore(backup, copy)
