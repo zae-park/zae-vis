@@ -43,6 +43,7 @@ from zaevis.interfaces import agent_result_v12 as result
 from zaevis.interfaces.agent_contract import MAX_INTEGER
 from zaevis.interfaces.agent_identity import AgentIdentities
 from zaevis.interfaces.agent_secrets import IdentityDenied, Secret
+from zaevis.interfaces.handoff_v12 import Handoffs, close
 from zaevis.ports.work import WorkAccess
 
 
@@ -53,6 +54,13 @@ def _now() -> datetime:
 def _apply(
     db: sqlite3.Connection, request: draft.Mutation, access: WorkAccess
 ) -> CommandResult:
+    if isinstance(request, draft.End):
+        return close(
+            db,
+            Scope(request.workspace_id, request.project_id, request.task_id),
+            request,
+            access,
+        )
     if not isinstance(request, (draft.Claim, draft.Renew)):
         raise PermissionError
     scope = Scope(request.workspace_id, request.project_id, request.task_id)
@@ -224,6 +232,8 @@ class TaskAdapter:
                 raise PermissionError
             return None
 
+        if isinstance(request, (draft.Offer, draft.Accept)):
+            return None  # Handoffs checks the linked snapshot for both actors.
         details = current.details
         if isinstance(request, (draft.Update, draft.Finish, draft.Checkpoint)):
             current.require_current(request.expected_revision)
@@ -256,18 +266,6 @@ class TaskAdapter:
                 blockers=request.blockers,
             )
         _validate_evidence(self.path, db, scope, details, access)
-        if isinstance(request, (draft.Offer, draft.Accept)):
-            if isinstance(request, draft.Accept):
-                handoff = work.get_handoff(scope, request.offer_id)
-                if handoff is None:
-                    raise PermissionError
-                key = handoff.checkpoint_id
-            else:
-                key = request.checkpoint_id
-            cp = work.get_checkpoint(scope, key)
-            if cp is None:
-                raise PermissionError
-            _validate_evidence(self.path, db, scope, cp.task.details, access, cp.notes)
         if isinstance(request, (draft.Update, draft.Finish)):
             status = (
                 TaskStatus(request.status)
@@ -365,7 +363,7 @@ class TaskAdapter:
                 if actor != offer.source_id or item.result_ref != offer.checkpoint_id:
                     raise PermissionError
                 return
-            if op is TaskOperation.END and (
+            if op in (TaskOperation.END, TaskOperation.ACCEPT) and (
                 (receipt.processed_at >= offer.expires_at)
                 != (item.outcome is Outcome.EXPIRED)
             ):
@@ -389,7 +387,14 @@ class TaskAdapter:
 
     def execute(
         self, profile: UUID, generation: int, secret: Secret, raw: bytes
-    ) -> result.TaskReceipt | result.Lease | result.Evidence | result.Failure:
+    ) -> (
+        result.TaskReceipt
+        | result.Lease
+        | result.Evidence
+        | result.Handoff
+        | result.Offers
+        | result.Failure
+    ):
         try:
             if (
                 type(profile) is not UUID
@@ -402,7 +407,10 @@ class TaskAdapter:
                 if not request.command or not request.task_id:
                     raise PermissionError
                 command = request.command
-            elif isinstance(request, (draft.OwnLease, draft.Evidence)):
+            elif isinstance(
+                request,
+                (draft.OwnLease, draft.Evidence, draft.ListOffers, draft.GetOffer),
+            ):
                 command = None
             elif isinstance(request, draft.Mutation):
                 command = request.operation
@@ -412,7 +420,7 @@ class TaskAdapter:
             require_runtime_database(self.path)
             # ExitStack outlives domain commit (including rollback on failure).
             with ExitStack() as locks, transaction(self.path) as db:
-                actor, permissions = locks.enter_context(
+                actor, permissions, peer = locks.enter_context(
                     self.identities.task_access(
                         self.path,
                         scope.workspace_id,
@@ -432,6 +440,10 @@ class TaskAdapter:
                 ):
                     raise PermissionError
                 check_scope_parent(db, scope)
+                if isinstance(request, (draft.GetOffer, draft.ListOffers)):
+                    return Handoffs(self.path, db, scope, access, peer).read(
+                        request, permissions
+                    )
                 if isinstance(request, draft.Evidence):
                     return _evidence(self.path, db, scope, request, access)
                 if isinstance(request, draft.OwnLease):
@@ -466,7 +478,16 @@ class TaskAdapter:
                     envelope = CommandEnvelope(
                         request.request_key, scope, op, draft.request_hash(request)
                     )
-                    item = self._persist(db, work, scope, request, access, proposed)
+                    if isinstance(request, draft.Offer):
+                        item = Handoffs(self.path, db, scope, access, peer).offer(
+                            request
+                        )
+                    elif isinstance(request, draft.Accept):
+                        item = Handoffs(self.path, db, scope, access, peer).accept(
+                            request
+                        )
+                    else:
+                        item = self._persist(db, work, scope, request, access, proposed)
                     receipt = Receipt(new_id(), actor.id, envelope, item, now)
                 dto = _project(receipt, command)
                 self._visible(db, work, receipt, access)

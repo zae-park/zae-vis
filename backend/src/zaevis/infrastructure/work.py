@@ -206,6 +206,16 @@ def _require_offer(connection: sqlite3.Connection, scope: Scope, id_: UUID) -> H
     return offer
 
 
+def _insert_offer(connection: sqlite3.Connection, offer: Handoff) -> None:
+    connection.execute("""
+        INSERT INTO task_handoff (
+            id, task_id, expected_revision, checkpoint_id, source_id, target_id,
+            fence, expires_at, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (str(offer.id), _task_ids(offer.scope)[2], offer.expected_revision, str(offer.checkpoint_id),
+          str(offer.source_id), str(offer.target_id), offer.fence, offer.expires_at.isoformat(), offer.status))
+
+
 def _close(
     connection: sqlite3.Connection, offer: Handoff, status: HandoffStatus,
     checkpoint: Checkpoint | None = None,
@@ -350,13 +360,7 @@ class SQLiteWorkRepository:
             _validate_evidence(self._path, connection, scope, task.details, access, checkpoint.notes)
             offer = Handoff(new_id(), scope, checkpoint_id, revision, access.principal.id,
                             target.id, task.fence, expires_at)
-            connection.execute("""
-                INSERT INTO task_handoff (
-                    id, task_id, expected_revision, checkpoint_id, source_id, target_id,
-                    fence, expires_at, status
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (str(offer.id), _task_ids(scope)[2], revision, str(checkpoint_id),
-                  str(offer.source_id), str(target.id), fence, expires_at.isoformat(), offer.status))
+            _insert_offer(connection, offer)
         return offer
 
     def accept(

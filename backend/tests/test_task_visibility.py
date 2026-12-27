@@ -1,4 +1,4 @@
-"""Real progress writes against synthetic revisions. Handoffs remain test-only."""
+"""Real progress writes against synthetic revisions. Real expiry boundaries, plus fault injection for invalid outcomes."""
 
 import sqlite3
 from dataclasses import replace
@@ -304,17 +304,14 @@ def test_end_expiry_role(
     x.api = adapter.TaskAdapter(x.path, x.ids, lambda: now)
     key = offer(x, role == "target", False, True, expires_at=boundary)
     calls: list[str] = []
+    original = adapter._apply  # pyright: ignore[reportPrivateUsage]
 
     def apply(
         db: sqlite3.Connection, req: draft.Mutation, access: WorkAccess
     ) -> CommandResult:
         assert isinstance(req, draft.End) and access.now == now
         calls.append(req.outcome)
-        terminal = Outcome.EXPIRED if access.now >= boundary else Outcome(req.outcome)
-        db.execute(
-            "UPDATE task_handoff SET status=? WHERE id=?", (terminal, str(req.offer_id))
-        )
-        return CommandResult(req.offer_id, terminal, aggregate_id=req.task_id)
+        return original(db, req, access)
 
     def end(request_key: str = "same") -> TaskReceipt | Failure:
         return x.call(

@@ -507,3 +507,7 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 [P5-04 개발 결과](../handoff/results/P5-04-3d0e72d.md) — 최종 구현 `3d0e72d`의 Python 3.12·3.13 각 676개, Node 203개 및 양 CI가 통과했다. D01–D10 독립 검수 대기.
 
 - [P5-04 독립 검수 PASS](../handoff/reviews/P5-04-3d0e72d.md) · 정확 SHA 양 CI 성공. 별도 실제 SQLite/등록부/관리 파일 검증에서 READ-only 조회·65536 bytes 경계·hash/철회, 동시 update 단일 성공, 체크포인트 Outbox 강제 실패 rollback, 완료 및 과거 receipt 재생 통과. 전체 locked suite는 독립 환경 제약으로 미실행, 정확 SHA CI 대조. P5-05 내부 인계 offer/accept/end/list/get 착수 가능; 공개 1.2 및 UI는 기존 단계까지 대기.
+
+### P5-05 내부 작업 인계
+
+[ADR-0028](adr/0028-task-handoff.md)에 따라 제안·수락·종료 및 목록·단건을 내부 TaskAdapter에 연결했다. 동일 등록부 잠금에서 양측 권한을 확인하고 수락 시 후속 판과 체크포인트를 원자적으로 기록한다. 공개 1.2와 복구본 실행 제한은 유지한다. E01–E10 독립 검수 대기.
