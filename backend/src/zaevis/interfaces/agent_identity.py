@@ -396,6 +396,7 @@ class AgentIdentities:
     @contextmanager
     def task_access(
         self, path: Path, workspace: UUID, profile: UUID, generation: int, secret: Secret,
+        *, read_only: bool = False,
     ) -> Generator[tuple[Actor, Permissions]]:
         """Domain writer must already be held and commit before leaving this context."""
         check(re.fullmatch(r"zae_agent_[A-Za-z0-9_-]{43}", secret.value) is not None)
@@ -404,7 +405,10 @@ class AgentIdentities:
             check(current.active and type(generation) is int and generation == current.generation)
             check(digest is not None and secrets.compare_digest(digest, _digest(secret)))
             check(not self._local.conflicts(current.actor.id, _digest(secret)))
-            yield current.actor, self._approved(db, path, current)
+            if read_only:
+                yield current.actor, Permissions(legacy=self._grants(db, current))
+            else:
+                yield current.actor, self._approved(db, path, current)
 
     @contextmanager
     def access(self, evidence: Evidence) -> Generator[tuple[Grant, ...]]:

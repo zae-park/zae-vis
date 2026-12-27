@@ -497,3 +497,7 @@ F01–F03 반례 15개가 기존 구현에서 실패하는 것을 확인했다. 
 [P5-03 개발 결과](../handoff/results/P5-03-b73f067.md) — 구현 `b73f067`의 Python 3.12·3.13 각 611개, Node 203개 및 양 CI 통과. C01–C10 독립 검수 대기.
 
 - [P5-03 독립 검수 PASS](../handoff/reviews/P5-03-b73f067.md) · b73f067 정확 SHA 양 CI 성공. 독립 실제 SQLite Claim 경쟁, Lease 만료 경계, USER recovery/repair·receipt·권한 회수·강제 rollback 통과. Linux 별도 child의 Claim record 후 COMMIT 전 강제 종료에서도 dump 동일 및 같은 key 재시도 성공(단일 경계). 기존 F01–F03/F02a 18개 회귀 통과. 전체 locked suite는 독립 환경 제약으로 미실행. P5-04 내부 progress/finish/checkpoint/get_evidence 착수 가능; P5-05 인계 및 P5-06 공개 대기.
+
+### P5-04 작업 진행·완료·체크포인트와 근거 조회
+
+[ADR-0027](adr/0027-task-progress-evidence.md)에 내부 명령별 권한, 저장 결과 대조와 원자성, 기존 READ만 사용하는 근거 조회의 단일 파일 읽기 및 크기 제한을 기록했다. 신규 전용 테스트 65개와 Node 203개가 통과했다. 전체 검사와 구현 SHA의 CI는 별도 인계에 기록한다. 공개 1.2 및 실제 인계 전이는 닫아 두고 독립 검수까지 P5-05를 대기한다.

@@ -1,33 +1,41 @@
-"""Internal only. Lease commands only. No transport registration."""
+"""Internal task commands and bounded evidence reads. No transport registration."""
 
+import base64
 import sqlite3
 from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Literal
 from uuid import UUID
 
 from zaevis.domain.command import CommandEnvelope, CommandResult, Outcome, Receipt
-from zaevis.domain.core import Scope, new_id
+from zaevis.domain.core import Action, Scope, authorize, new_id
 from zaevis.domain.knowledge import utc
 from zaevis.domain.task_access import TaskOperation
 from zaevis.domain.work import (
     AcceptanceCriterion,
+    CheckpointNotes,
+    DecisionRef,
     HandoffStatus,
     Result,
-    TaskDetails,
+    TaskState,
     TaskStatus,
+    TestOutcome,
+    advance,
     lease_expiration,
 )
 from zaevis.infrastructure.command import _lookup, _record  # pyright: ignore[reportPrivateUsage]
-from zaevis.infrastructure.evidence import check_scope_parent
+from zaevis.infrastructure.current_evidence import Selection, observe_version
+from zaevis.infrastructure.evidence import SQLiteEvidenceRepository, check_scope_parent
 from zaevis.infrastructure.settings import require_runtime_database
 from zaevis.infrastructure.sqlite import transaction
 from zaevis.infrastructure.work import (
     SQLiteWorkRepository,
     _required_task,  # pyright: ignore[reportPrivateUsage]
     _validate_evidence,  # pyright: ignore[reportPrivateUsage]
+    _write_checkpoint,  # pyright: ignore[reportPrivateUsage]
     _write_revision,  # pyright: ignore[reportPrivateUsage]
 )
 from zaevis.interfaces import agent_contract_v12 as draft
@@ -113,6 +121,67 @@ def _project(receipt: Receipt, command: draft.Command) -> result.TaskReceipt:
     )
 
 
+def _evidence(
+    path: Path,
+    db: sqlite3.Connection,
+    scope: Scope,
+    request: draft.Evidence,
+    access: WorkAccess,
+) -> result.Evidence | result.Failure:
+    for parent in (
+        Scope(scope.workspace_id),
+        Scope(scope.workspace_id, scope.project_id),
+        scope,
+    ):
+        authorize(access.principal, access.grants, Action.READ, parent, access.now)
+    version, observed = observe_version(
+        SQLiteEvidenceRepository(path, connection=db),
+        path.parent,
+        scope,
+        request.artifact_version_id,
+        access,
+        Selection(request.locator, request.observed_hash, request.mode == "content"),
+    )
+    too_large = result.Failure(
+        version="1.2", code="RESPONSE_TOO_LARGE", retryable=False
+    )
+    if (request.mode == "content" and observed.content is None) or len(
+        version.media_type
+    ) > 1024 * 1024:
+        return too_large
+    dto = result.Evidence.model_validate(
+        {
+            "artifact_version_id": str(version.id),
+            "media_type": version.media_type,
+            "digest": version.digest,
+            "locator": request.locator,
+            "observed_hash": observed.digest,
+            "byte_length": observed.length,
+            "content_base64": base64.b64encode(observed.content).decode("ascii")
+            if observed.content is not None
+            else None,
+        }
+    )
+    response = result.Success[Literal["get_evidence"], result.Evidence](
+        version="1.2", operation="get_evidence", result=dto
+    )
+    if len(response.model_dump_json().encode()) > 1024 * 1024:
+        return too_large
+    result.check_pair(request, response)
+    return dto
+
+
+def _notes(notes: draft.Notes) -> CheckpointNotes:
+    return CheckpointNotes(
+        notes.summary,
+        notes.completed,
+        notes.remaining,
+        tuple(DecisionRef(d.asset_id, d.revision) for d in notes.decisions),
+        notes.artifacts,
+        tuple(TestOutcome(t.name, Result(t.result)) for t in notes.tests),
+    )
+
+
 class TaskAdapter:
     def __init__(
         self,
@@ -130,8 +199,8 @@ class TaskAdapter:
         work: SQLiteWorkRepository,
         request: draft.Mutation,
         access: WorkAccess,
-    ) -> TaskDetails | None:
-        """Only for fresh requests. Return the evidence projection to bind to UPDATE."""
+    ) -> TaskState | CheckpointNotes | None:
+        """Compute the complete permitted write only for a fresh request."""
         scope = Scope(request.workspace_id, request.project_id, request.task_id)
         current = work.get_task(scope)
         if current is None:
@@ -156,9 +225,17 @@ class TaskAdapter:
             return None
 
         details = current.details
-        if isinstance(request, draft.Update):
-            if current.revision != request.expected_revision:
+        if isinstance(request, (draft.Update, draft.Finish, draft.Checkpoint)):
+            current.require_current(request.expected_revision)
+            current.require_owner(
+                access.principal.id, request.expected_fence, access.now
+            )
+            if isinstance(request, draft.Checkpoint):
+                # _write_checkpoint validates the snapshot and notes together before INSERT.
+                return _notes(request.notes)
+            if current.revision >= MAX_INTEGER:
                 raise PermissionError
+        if isinstance(request, draft.Update):
             criteria: list[AcceptanceCriterion] = []
             for old, supplied in zip(
                 details.criteria, request.criterion_results, strict=True
@@ -172,7 +249,12 @@ class TaskAdapter:
                         evidence=supplied.evidence_artifact_version_ids,
                     )
                 )
-            details = replace(details, criteria=tuple(criteria))
+            details = replace(
+                details,
+                criteria=tuple(criteria),
+                next_action=request.next_action,
+                blockers=request.blockers,
+            )
         _validate_evidence(self.path, db, scope, details, access)
         if isinstance(request, (draft.Offer, draft.Accept)):
             if isinstance(request, draft.Accept):
@@ -186,7 +268,57 @@ class TaskAdapter:
             if cp is None:
                 raise PermissionError
             _validate_evidence(self.path, db, scope, cp.task.details, access, cp.notes)
-        return details if isinstance(request, draft.Update) else None
+        if isinstance(request, (draft.Update, draft.Finish)):
+            status = (
+                TaskStatus(request.status)
+                if isinstance(request, draft.Update)
+                else TaskStatus.COMPLETED
+            )
+            return advance(
+                current,
+                status,
+                details,
+                access.principal.id,
+                access.now,
+                request.expected_fence,
+                None,
+            )
+        return None
+
+    def _persist(
+        self,
+        db: sqlite3.Connection,
+        work: SQLiteWorkRepository,
+        scope: Scope,
+        request: draft.Mutation,
+        access: WorkAccess,
+        proposed: TaskState | CheckpointNotes | None,
+    ) -> CommandResult:
+        if isinstance(proposed, TaskState):
+            _write_revision(db, proposed)
+            if work.get_task(scope) != proposed:
+                raise PermissionError
+            return CommandResult(
+                request.task_id,
+                before_revision=request.expected_revision,
+                after_revision=proposed.revision,
+                aggregate_id=request.task_id,
+            )
+        if isinstance(proposed, CheckpointNotes):
+            task = _required_task(db, scope)
+            cp = _write_checkpoint(self.path, db, task, proposed, access)
+            if (
+                cp.task != task
+                or cp.notes != proposed
+                or cp.created_by != access.principal.id
+                or work.get_checkpoint(scope, cp.id) != cp
+                or work.get_task(scope) != task
+            ):
+                raise PermissionError
+            return CommandResult(
+                cp.id, after_revision=task.revision, aggregate_id=request.task_id
+            )
+        return _apply(db, request, access)
 
     def _visible(
         self,
@@ -207,7 +339,10 @@ class TaskAdapter:
                     raise PermissionError
                 # UPDATE binds all retained and new evidence to the after revision.
                 # The before revision must exist but removed evidence may be invalid.
-                if op is not TaskOperation.UPDATE or revision == item.after_revision:
+                # Checkpoint validation below includes the complete pinned Task.
+                if op is not TaskOperation.CHECKPOINT and (
+                    op is not TaskOperation.UPDATE or revision == item.after_revision
+                ):
                     _validate_evidence(self.path, db, scope, task.details, access)
 
         def checkpoint(key: UUID, creator: UUID, revision: int | None) -> None:
@@ -254,7 +389,7 @@ class TaskAdapter:
 
     def execute(
         self, profile: UUID, generation: int, secret: Secret, raw: bytes
-    ) -> result.TaskReceipt | result.Lease | result.Failure:
+    ) -> result.TaskReceipt | result.Lease | result.Evidence | result.Failure:
         try:
             if (
                 type(profile) is not UUID
@@ -267,7 +402,7 @@ class TaskAdapter:
                 if not request.command or not request.task_id:
                     raise PermissionError
                 command = request.command
-            elif isinstance(request, draft.OwnLease):
+            elif isinstance(request, (draft.OwnLease, draft.Evidence)):
                 command = None
             elif isinstance(request, draft.Mutation):
                 command = request.operation
@@ -279,7 +414,12 @@ class TaskAdapter:
             with ExitStack() as locks, transaction(self.path) as db:
                 actor, permissions = locks.enter_context(
                     self.identities.task_access(
-                        self.path, scope.workspace_id, profile, generation, secret
+                        self.path,
+                        scope.workspace_id,
+                        profile,
+                        generation,
+                        secret,
+                        read_only=isinstance(request, draft.Evidence),
                     )
                 )
                 now = utc(self.clock())
@@ -292,6 +432,8 @@ class TaskAdapter:
                 ):
                     raise PermissionError
                 check_scope_parent(db, scope)
+                if isinstance(request, draft.Evidence):
+                    return _evidence(self.path, db, scope, request, access)
                 if isinstance(request, draft.OwnLease):
                     permissions.require_own_lease(actor, scope, now)
                     current = _required_task(db, scope)
@@ -324,17 +466,8 @@ class TaskAdapter:
                     envelope = CommandEnvelope(
                         request.request_key, scope, op, draft.request_hash(request)
                     )
-                    receipt = Receipt(
-                        new_id(), actor.id, envelope, _apply(db, request, access), now
-                    )
-                    if proposed is not None:
-                        after = work.get_task(scope, receipt.result.after_revision)
-                        if (
-                            after is None
-                            or after.details.criteria != proposed.criteria
-                            or after.details.objective != proposed.objective
-                        ):
-                            raise PermissionError
+                    item = self._persist(db, work, scope, request, access, proposed)
+                    receipt = Receipt(new_id(), actor.id, envelope, item, now)
                 dto = _project(receipt, command)
                 self._visible(db, work, receipt, access)
                 if not isinstance(request, draft.Receipt):

@@ -19,17 +19,15 @@ from zaevis.domain.core import Action, Grant, Scope
 from zaevis.domain.task_access import Permissions, TaskAction, TaskGrant
 from zaevis.domain.work import (
     AcceptanceCriterion,
-    CheckpointNotes,
     TaskDetails,
     TaskStatus,
 )
 from zaevis.infrastructure.sqlite import transaction
 from zaevis.infrastructure.work import SQLiteWorkRepository
-from zaevis.infrastructure.work_codec import dump_notes
 from zaevis.interfaces import agent_contract_v12 as draft
 from zaevis.interfaces import task_adapter_v12 as adapter
 from zaevis.interfaces.agent_identity import AgentIdentities, GrantConflict
-from zaevis.interfaces.agent_result_v12 import Failure, Lease, TaskReceipt
+from zaevis.interfaces.agent_result_v12 import Evidence, Failure, Lease, TaskReceipt
 from zaevis.interfaces.agent_secrets import IdentityDenied
 from zaevis.interfaces.local_auth import LocalIdentities
 from zaevis.ports.work import TaskChange, WorkAccess
@@ -83,7 +81,7 @@ class Case:
 
     def call(self, op: str = "claim_task", **fields: object) -> TaskReceipt | Failure:
         result = self.api.execute(self.p.id, 1, self.c.key, self.body(op, **fields))
-        assert not isinstance(result, Lease)
+        assert not isinstance(result, (Lease, Evidence))
         return result
 
 
@@ -311,7 +309,7 @@ def test_wait(case: Case, monkeypatch: pytest.MonkeyPatch, change: str) -> None:
         assert future.result() == DENIED
 
 
-def test_hidden_checkpoint(case: Case, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_hidden_checkpoint(case: Case) -> None:
     x = case
     x.approve(x.all)
     assert x.c.call("get_capabilities") == ("read",)
@@ -320,33 +318,24 @@ def test_hidden_checkpoint(case: Case, monkeypatch: pytest.MonkeyPatch) -> None:
     event = r.event(b"source")
     ref = r.artifact(event, b"review").artifact_version_id
     assert ref
-    notes = CheckpointNotes("review", artifacts=(ref,))
+    assert isinstance(x.call(expected_revision=2, expected_fence=0), TaskReceipt)
 
-    def checkpoint(
-        db: sqlite3.Connection, req: draft.Mutation, access: WorkAccess
-    ) -> CommandResult:
-        key = uuid4()
-        db.execute(
-            "INSERT INTO task_checkpoint VALUES(?,?,?,?,?)",
-            (
-                str(key),
-                str(req.task_id),
-                2,
-                str(access.principal.id),
-                dump_notes(notes),
-            ),
+    def checkpoint(n: int) -> TaskReceipt | Failure:
+        return x.call(
+            "create_checkpoint",
+            expected_revision=n,
+            expected_fence=1,
+            notes={"summary": "review", "artifacts": [str(ref)]},
         )
-        return CommandResult(key, after_revision=2, aggregate_id=req.task_id)
 
-    monkeypatch.setattr(adapter, "_apply", checkpoint)
-    first = x.call("create_checkpoint", expected_revision=2)
+    first = checkpoint(3)
     assert isinstance(first, TaskReceipt)
     assert x.call("get_receipt", command="create_checkpoint") == first
     r.retract(event)
     before = dump(x.path)
     assert x.call("get_receipt", command="create_checkpoint") == DENIED
-    assert x.call("create_checkpoint", expected_revision=2) == DENIED
-    assert x.call("create_checkpoint", expected_revision=1) == DENIED
+    assert checkpoint(3) == DENIED
+    assert checkpoint(2) == DENIED
     assert before == dump(x.path)
 
 

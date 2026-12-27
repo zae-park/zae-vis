@@ -2,12 +2,13 @@
 
 import os
 import re
+from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 from uuid import UUID
 
 from zaevis.domain.core import ReferenceUnavailable, Scope, require_source_read
-from zaevis.domain.evidence import SourceRef, SourceTarget
+from zaevis.domain.evidence import ArtifactVersion, SourceRef, SourceTarget
 from zaevis.infrastructure.managed_files import (
     MANAGED_PREFIX,
     managed_path,
@@ -29,17 +30,43 @@ def observation_range(locator: str, size: int) -> tuple[int, int]:
     return start, end
 
 
+CONTENT_LIMIT = 65536
+
+
+@dataclass(frozen=True, slots=True)
+class Selection:
+    locator: str
+    observed_hash: str | None
+    content: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Observation:
+    length: int
+    digest: str
+    content: bytes | None
+
+
 def check_bytes(
-    root: Path, reference: str, digest: str, source: SourceTarget | SourceRef
-) -> None:
+    root: Path,
+    reference: str,
+    digest: str,
+    source: SourceTarget | SourceRef,
+    selection: Selection | None = None,
+) -> Observation:
     if reference != MANAGED_PREFIX + digest:
         raise ValueError
     with open_relative(root, managed_path(digest)) as stream:
         size = os.fstat(stream.fileno()).st_size
-        start, end = (
-            observation_range(source.locator, size)
-            if isinstance(source, SourceRef)
-            else (0, size)
+        locator = source.locator if isinstance(source, SourceRef) else "whole"
+        start, end = observation_range(
+            selection.locator if selection else locator, size
+        )
+        # Still verify oversized observations and their provenance before disclosing size.
+        buffer = (
+            bytearray()
+            if selection and selection.content and end - start <= CONTENT_LIMIT
+            else None
         )
         full, observed = sha256(), sha256()
         offset = 0
@@ -49,15 +76,23 @@ def check_bytes(
                 raise ValueError
             full.update(chunk)
             if offset < end and offset + len(chunk) > start:
-                observed.update(chunk[max(0, start - offset) : end - offset])
+                part = chunk[max(0, start - offset) : end - offset]
+                observed.update(part)
+                if buffer is not None:
+                    buffer.extend(part)
             offset += len(chunk)
         if stream.read(1) or full.hexdigest() != digest:
             raise ValueError
-        if (
-            isinstance(source, SourceRef)
-            and observed.hexdigest() != source.observed_hash
-        ):
+        expected = source.observed_hash if isinstance(source, SourceRef) else None
+        if selection:
+            expected = selection.observed_hash
+        if expected is not None and observed.hexdigest() != expected:
             raise ValueError
+        return Observation(
+            end - start,
+            observed.hexdigest(),
+            bytes(buffer) if buffer is not None else None,
+        )
 
 
 def _verify(
@@ -66,13 +101,15 @@ def _verify(
     scope: Scope,
     sources: tuple[SourceRef | SourceTarget, ...],
     access: WorkAccess,
-) -> None:
+    selection: Selection | None = None,
+) -> tuple[ArtifactVersion, Observation] | None:
     remaining = 256
+    selected: tuple[ArtifactVersion, Observation] | None = None
 
     def visit(
         source: SourceRef | SourceTarget, consumer: Scope, path: frozenset[UUID]
     ) -> None:
-        nonlocal remaining
+        nonlocal remaining, selected
         remaining -= 1
         if remaining < 0 or len(path) >= 32:
             raise ValueError
@@ -95,12 +132,36 @@ def _verify(
         version = repo.get_version(target.id, consumer, provenance_limit=remaining)
         if version is None:
             raise ValueError
-        check_bytes(root, version.storage_ref, version.digest, source)
+        observation = check_bytes(
+            root,
+            version.storage_ref,
+            version.digest,
+            source,
+            selection if not path else None,
+        )
+        if selection and not path:
+            selected = (version, observation)
         for parent in version.provenance:
             visit(parent, owner, path | {target.id})
 
     for source in sources:
         visit(source, scope, frozenset())
+    return selected
+
+
+def observe_version(
+    repo: EvidenceRepository,
+    root: Path,
+    scope: Scope,
+    version: UUID,
+    access: WorkAccess,
+    selection: Selection,
+) -> tuple[ArtifactVersion, Observation]:
+    target = SourceTarget(artifact_version_id=version)
+    selected = _verify(repo, root, scope, (target,), access, selection)
+    if selected is None:
+        raise ReferenceUnavailable("unavailable")
+    return selected
 
 
 def verify(

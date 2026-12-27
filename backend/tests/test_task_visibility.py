@@ -1,4 +1,4 @@
-"""Synthetic revisions and handoffs in the real v11 ledger, never production handlers."""
+"""Real progress writes against synthetic revisions. Handoffs remain test-only."""
 
 import sqlite3
 from dataclasses import replace
@@ -74,27 +74,9 @@ def update(x: Case, *refs: UUID, name: str = "ci") -> TaskReceipt | Failure:
     )
 
 
-def install(
-    x: Case, mp: pytest.MonkeyPatch, forced: tuple[UUID, ...] | None = None
-) -> None:
-    def apply(
-        db: sqlite3.Connection, req: draft.Mutation, access: WorkAccess
-    ) -> CommandResult:
-        assert isinstance(req, draft.Update)
-        refs = req.criterion_results[0].evidence_artifact_version_ids
-        revision(db, x, 4, refs if forced is None else forced)
-        return CommandResult(
-            req.task_id, before_revision=3, after_revision=4, aggregate_id=req.task_id
-        )
-
-    mp.setattr(adapter, "_apply", apply)
-
-
 @pytest.mark.parametrize("damage", ["withdraw", "correct", "corrupt", "missing"])
 @pytest.mark.parametrize("replace_old", [True, False])
-def test_remove(
-    x: Case, monkeypatch: pytest.MonkeyPatch, damage: str, replace_old: bool
-) -> None:
+def test_remove(x: Case, damage: str, replace_old: bool) -> None:
     r = x.c.runtime
     origin = r.event(b"origin")
     old = r.artifact(origin, b"first")
@@ -122,7 +104,6 @@ def test_remove(
             file.unlink()
         else:
             file.write_bytes(b"bad")
-    install(x, monkeypatch)
     before = dump(x.path)
     assert (
         update(x, original) == update(x, uuid4()) == update(x, name="unknown") == DENIED
@@ -144,14 +125,13 @@ def test_remove(
     assert update(x, *refs) == DENIED
 
 
-def test_unrelated_revision(x: Case, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_unrelated_revision(x: Case) -> None:
     r = x.c.runtime
     source = r.event(b"original")
     ref = r.artifact(source, b"proof").artifact_version_id
     assert ref
     with transaction(x.path) as db:
         revision(db, x, 3, ())
-    install(x, monkeypatch)
     first = update(x, ref)
     assert isinstance(first, TaskReceipt)
     with transaction(x.path) as db:
@@ -265,9 +245,12 @@ def test_cross_scope_and_substitution(x: Case, monkeypatch: pytest.MonkeyPatch) 
     with transaction(x.path) as db:
         revision(db, x, 3, (uuid4(),))
     before = dump(x.path)
-    install(x, monkeypatch)
     assert update(x, ref) == DENIED
-    install(x, monkeypatch, ())
+
+    def substitute(db: sqlite3.Connection, task: TaskState) -> None:
+        _write_revision(db, replace(task, details=x.details))
+
+    monkeypatch.setattr(adapter, "_write_revision", substitute)
     assert update(x, valid) == DENIED
     assert dump(x.path) == before
 
