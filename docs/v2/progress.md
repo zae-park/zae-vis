@@ -531,3 +531,7 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 [P5-06 보완 결과](../handoff/results/P5-06-85e7820.md) — `85e7820`에서 수정 전 세 반례 재현 후 거절 확인. 신규 70건 포함 Python 3.12·3.13 각 813개, Node 203개와 양 CI 통과. 독립 재검수 대기.
 
 - [P5-06 최종 독립 재검수 PASS](../handoff/reviews/P5-06-85e7820.md) — 정확 보완 SHA 양 CI 성공. 기존 세 부정 응답의 CLI exit 5/INVALID_RESPONSE 및 MCP isError=true 직접 확인, Context 예산/History와 지식·인계 cursor 추가 경계 및 정상 실제 HTTP/CLI/MCP 인계·완료·영수증 재생 통과. 전체 locked suite 독립 재실행은 환경 제약으로 미수행. P5-07 참조 client/Context 연결 착수 가능, UI·실제 모델·원격 접근은 후속 단계.
+
+### P5-07 작업 참조 클라이언트
+
+[ADR-0030](adr/0030-task-client.md) · [가격표 검토 예제](phase5-client.md). 기존 1.2 loopback과 P4 비교·선택 저장·Window를 이용해 명시적 선택과 계획 확인, 변경 승인, 최신 임대 검증, 인계와 응답 유실 복구를 구현했다. 원문 영속화 없이 불확정 명령을 영수증부터 조회한다. 두 프로필의 합성 자료 시험에서 정상 완료와 지연·만료·철회·충돌 시 중단을 확인했다. 실제 모델·외부 실행과 P5-08은 미착수다.
