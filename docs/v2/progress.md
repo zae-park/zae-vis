@@ -505,3 +505,5 @@ F01–F03 반례 15개가 기존 구현에서 실패하는 것을 확인했다. 
 P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 기존 임대 복원 시험과 겹쳤다. 전용 임시 디렉터리로 격리해 두 시험의 연속 통과를 확인했다. 최종 검수 대상은 이 수정을 포함한 구현 SHA다.
 
 [P5-04 개발 결과](../handoff/results/P5-04-3d0e72d.md) — 최종 구현 `3d0e72d`의 Python 3.12·3.13 각 676개, Node 203개 및 양 CI가 통과했다. D01–D10 독립 검수 대기.
+
+- [P5-04 독립 검수 PASS](../handoff/reviews/P5-04-3d0e72d.md) · 정확 SHA 양 CI 성공. 별도 실제 SQLite/등록부/관리 파일 검증에서 READ-only 조회·65536 bytes 경계·hash/철회, 동시 update 단일 성공, 체크포인트 Outbox 강제 실패 rollback, 완료 및 과거 receipt 재생 통과. 전체 locked suite는 독립 환경 제약으로 미실행, 정확 SHA CI 대조. P5-05 내부 인계 offer/accept/end/list/get 착수 가능; 공개 1.2 및 UI는 기존 단계까지 대기.
