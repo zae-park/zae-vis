@@ -1,6 +1,6 @@
 # P5-09 — 실제 두 모델 기반 Agent 제품 인계 PoC / ChatGPT 지원 경로
 
-상태: ACTIVE · P5-08 최종 독립 PASS. 기준 구현 `04eb126f653a1d2831cd82a90df3d7d5a19b0450`, 인계 기준 dev `3408644c20fe41515b861b63b6decc891d222def`. [독립 재검수](reviews/P5-08-04eb126.md) · [개발 결과](results/P5-08-04eb126.md) · [이전 지시](tasks/P5-08.md).
+상태: BLOCKED / 실제 제품 실증 대기 · P5-08 최종 독립 PASS. 기준 구현 `04eb126f653a1d2831cd82a90df3d7d5a19b0450`, 인계 기준 dev `3408644c20fe41515b861b63b6decc891d222def`. [독립 재검수](reviews/P5-08-04eb126.md) · [개발 결과](results/P5-08-04eb126.md) · [이전 지시](tasks/P5-08.md).
 
 [Phase 5 설계 H11/H12](../v2/phase5-design.md) · [P5-01 권한/계약](../v2/phase5-01-design.md) · [참조 client](../v2/phase5-client.md) · [운영 UI](../v2/phase5-ui.md) · [확장 경계/P6 입력](../v2/agent-observation-boundary.md). 핵심 목표는 서로 다른 실제 모델 기반 제품이 zae-vis의 동일 Task·근거·Checkpoint·Handoff를 이용해 작업을 계속하는지 실증하는 것이다. 에이전트 실행 엔진이나 래퍼를 만드는 작업이 아니다.
 
@@ -26,3 +26,7 @@
 - J08: H11 실제 두 제품이 확보되지 않으면 BLOCKED(사용자가 명시적으로 축소 승인하더라도 원 H11 PASS로 표기하지 않음). 필요한 사용자 조작·비용 동의·환경을 구체적으로 요청. P5-10 Exit Gate는 독립 검수 후 별도 지시까지 착수 금지. Phase 6 및 블로그 Phase 5 종료 전달은 Exit Gate 이후 별도 승인.
 
 [인계 규칙](README.md). `results/P5-09-<sha>.md`에 결과/제약 기록; CURRENT는 리뷰어 관리. 실제 실증이 막히면 구현 완료라고 보고하지 않는다.
+
+## 2026-12-28 독립 검수 — BLOCKED
+
+[검수 보고서](reviews/P5-09-bcce2c8.md) · [중간 개발 결과](results/P5-09-bcce2c8.md) · [실행 가이드](../v2/phase5-product-proof.md). 기준 검증 도구 `bcce2c8858d46c26d95ad797a53b73ae05b6fe49`의 합성 Git 독립 검증과 정확 SHA 양 CI 통과. 실제 제품 A/B 및 ChatGPT 실행 증거는 없다. J01–J08/기존 H11/H12 유지. 사용자가 합성 자료 외부 전달 및 기존 구독 사용량 사용을 승인하고 두 실제 제품 환경/인증을 확보한 뒤 실증을 재개한다. 추가 결제·키·설치·로그인 등은 필요한 동의를 별도로 요청. 단순 수동 JSON 입력이나 합성 transport를 실제 제품 실행으로 인정하지 않는다. 실제 제품별 관측 및 ChatGPT 수동 bridge 결과를 새 인계에 기록하고 독립 검수를 기다린다. P5-10/Phase 6 미착수.
