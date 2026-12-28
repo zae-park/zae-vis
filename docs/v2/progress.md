@@ -572,3 +572,5 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 [P5-09 중간 인계](../handoff/results/P5-09-bcce2c8.md) — 검증 도구 `bcce2c8`에서 Python 두 버전 각 875개, Node 203개와 양 CI 통과. 합성 작업의 7개 영수증과 감사·Outbox 일치를 확인했다. 실제 제품 실행 증거와 ChatGPT 응답이 없어 **BLOCKED** 유지.
 
 - [P5-09 독립 검수 BLOCKED](../handoff/reviews/P5-09-bcce2c8.md) — 정확 SHA 양 CI 및 합성 Git 독립 검증 성공(2/5 테스트와 commit/diff/blob/stdout digest 일치, 부정 10건 거절). 실제 두 제품 호출/H11 및 ChatGPT 응답/H12 없음. 독립 전체 pytest 미실행(환경 제약). 사용자 동의·인증된 두 제품 확보 및 실제 관측 기록 필요. P5-09 유지; P5-10 착수 금지.
+
+- [Phase 5 내부 Exit 사전 검수](../handoff/reviews/P5-09-bcce2c8-internal-precheck.md) — H01–H10 기존 검수/정확 SHA CI 대조 및 실제 SQLite/HTTP/CLI/MCP, claim/accept 경쟁, 조기 완료/근거 오류, 응답 유실·경고 복구, UI projection 회귀 독립 재실행에서 신규 차단 결함 미발견. 일부 전체 suite/Chromium/restore 자체 재실행 미수행. 공식 P5-10 미착수, H11/H12 실제 제품 검증 대기로 P5-09 BLOCKED 유지.
