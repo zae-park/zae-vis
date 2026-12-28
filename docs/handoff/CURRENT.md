@@ -1,6 +1,6 @@
 # P5-08 — 로컬 Task / Checkpoint / Handoff 운영 화면
 
-상태: ACTIVE / 구현 대기. 기준 구현 `d224bfa2b7bc48aa4b39a965b864698ad706aa80`; 인계 기준 dev `c3604824194bb481e3d624e66fa92222dc5aee05`. [P5-07 최종 PASS](reviews/P5-07-d224bfa.md), [보완 결과](results/P5-07-d224bfa.md), [이전 상세 지시 및 F01](tasks/P5-07.md).
+상태: ACTIVE / 독립 검수 FAIL, F01/F02 보완 대기. 검수 구현 `a626053cd76fd17bef1fa17d3616325794474f2f`. [독립 검수 보고서](reviews/P5-08-a626053.md). 기준 구현 `d224bfa2b7bc48aa4b39a965b864698ad706aa80`; 인계 기준 dev `c3604824194bb481e3d624e66fa92222dc5aee05`. [P5-07 최종 PASS](reviews/P5-07-d224bfa.md), [보완 결과](results/P5-07-d224bfa.md), [이전 상세 지시 및 F01](tasks/P5-07.md).
 
 [Phase 5 §4–6 / H01–H12](../v2/phase5-design.md), [P5-01 확정 권한·계약](../v2/phase5-01-design.md), [ADR-0025~0030](../v2/adr/0030-task-client.md), [P5 client 예제](../v2/phase5-client.md), [P4 UI/Context](../v2/phase4-client.md). 기존 계획의 동일 출처 local web UI를 확장한다. 외부 모델(P5-09), 원격, Computer Use 실행/수집, 녹음/STT/파일 ingest 확대(P6), Restore Epoch 및 자동 실행은 미개방. [P6 설계 입력](../v2/agent-observation-boundary.md) 보존.
 
@@ -27,3 +27,12 @@
 - I10: locked Ruff, Pyright Strict, Python 3.12/3.13 전체 pytest, Chromium, Node, 정확 구현 SHA 두 원격 CI 성공, 결과/스크린샷 경로와 수행·미수행 구분. results/P5-08-<sha>.md 등록, CURRENT 유지. 독립 PASS 전 P5-09 미착수.
 
 [인계 규칙](README.md).
+
+
+## 독립 검수 보완 F01/F02
+
+[실제 API 및 원본 JS 독립 반례](reviews/P5-08-a626053.md). 원 I01–I10/기존 사용자 관측·TaskClient 실행 분리 및 미개방 범위 유지. P5-09 착수 금지.
+
+- F01 (I02/I07): tasks.js의 strict projection/response pair 검증을 DOM 작성 전에 공유한다. 검수에서 실제 정상 HTTP projection을 변형해 상세 근거 extra storage_ref의 원문 노출, 목록의 invalid digest, 무관한 after, 동일 항목 중복, accepted successor revision/fence=99가 정상 화면으로 수용됨. scope/현재·역사/row/notes/decision/test/evidence/provenance/offer의 허용 필드와 엄격 타입/UUID/hash/크기·유일성/참조, current/task 및 offer source/successor linkage, 페이지 순서/중복/limit/after를 계약에 맞게 검사. 목록 조기 반환도 검증 누락 0. raw JSON 출력은 허용된 데이터만. 실제 Chromium에서 다섯 반례 수정 전 재현 및 수정 후 결과 폐기/안전 오류 표시, 정상 5 view 및 empty/권한/oversize/늦은 응답 회귀. 서버 계약에서 가능한 관계와 UI 검증 범위를 구분한다.
+- F02 (I03/I06/I07): connections.js 실제 관리 mutation도 P5-07 완료 전달 정책과 일관되어야 한다. 실제 register 및 전체 6 task grants 제거가 커밋된 뒤 response 지연 중 clear에서 경고가 사라지고, unrelated {connections:[]}도 replace 성공으로 표시됨. 준비/전송/확정/미확인 상태, 중복 클릭 차단, 선택 변경/해제·응답 유실/잘못된 응답/후속 조회 실패에서 이전 내용 격리+비민감 확인 경고 유지. 현재 manager API에는 TaskReceipt가 없다는 점을 반영하여 원 workspace/profile/generation/전체 snapshot을 authorized list로 확인하거나 불명확한 경우 관리자 확인 안내. register처럼 결과를 정확히 특정할 수 없다면 확인 전 같은 의도의 반복을 금지. 자동 재전송/원문 복원/임의 영수증 생성 금지. 기존 CAS, 좁은 권한 및 legacy 유지; 새 protocol/migration 필요시 별도 승인. strict bounded JSON 응답 및 operation/target/generation/변경 결과 확인 없이는 성공으로 표시하지 않음. 실제 Chromium에서 동일/다른 workspace/credential 변경·해제/reload, response loss, malformed success, 정상/충돌 및 register/replace/rotate/revoke, 다중 경고/명시 확인을 검증. 실제 registry 반영과 이전 결과 비노출을 확인하며 재시작 시 수동 확인 안내, 비밀/원문/키 영속 없음.
+- 새 테스트/ADR-0031 및 phase5-ui 문서 보완, 정확 SHA 양 CI, 독립 재검수 대기. P5-07 F01와 기존 API/TaskClient/TaskRecovery, P6 수집 설계 보존. 실제 모델 및 새 실행 API/UI 개방, 원격, migration/lock 변경 없음.
