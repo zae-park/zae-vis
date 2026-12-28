@@ -582,3 +582,5 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 ## P5-09 · 실제 제품 중계 실행 및 독립 검수 대기
 
 2026-12-28 UTC · [재현 조건](phase5-product-proof.md) · [합성 근거](phase5-product-proof-20261228.json). 임시 Ubuntu WSL 1에서 별도 프로필과 loopback TaskClient를 사용했다. Windows의 기존 구독으로 Codex와 Claude Code를 각각 호출했다. A 일반 2건, B 경계 포함 누적 5건을 별도 Git 검증기로 재확인했다. 원본 4판/fence 1 → 수락 후 5판/fence 2 → 완료 7판, 두 Event/Version 및 영수증·감사·Outbox 7건 일치. 이전 A의 lease 조회·범위 외 조회·stale 쓰기 거절 확인. 사용자가 중계한 ChatGPT 응답은 4개 필드 일치, 화면과 모델은 독립 미관측이다. Ruff, 지정 회귀 6건과 대화형 실증 1건 통과. 제품이 직접 Git/TaskClient를 실행하지 않았으며 직접 MCP는 미측정이다. 전체 회귀와 CI 상태는 별도 인계 결과에 기록한다. H11/H12 판정은 독립 검수에 맡기며 CURRENT 및 P5-10은 유지한다.
+
+- [P5-09 최종 독립 재검수 PASS](../handoff/reviews/P5-09-7261402.md) — 사용자 중계 범위. 실제 두 구독 CLI 실행 관측 및 ChatGPT 수동 중계 결과, 동일 Task의 상태/근거와 7 receipt 기록 확인. 독립 Git/oracle 재실행으로 commit·테스트 2/5·blob/diff/stdout/report 및 prompt/bridge hash 일치, 정확 실증 SHA 양 CI 성공. 외부 제품 실행 자체는 운영자 관측, 직접 MCP/자동 동기화 및 실증 DB 독립 재조회 미입증. P5-10 최종 종료 검수 착수 가능, Phase 6 자동 착수 금지.
