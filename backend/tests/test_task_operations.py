@@ -1,17 +1,23 @@
 """Synthetic local actors and evidence, no model or external service."""
 
 import asyncio
+import json
 import os
 import subprocess
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from test_agent_http import headers, http
+from test_agent_cli import run, setup_profile
+from test_agent_http import body, headers, http
 from test_agent_identity import USER
+from test_agent_mcp import peer
+from test_agent_wire_v12 import call, task
 from test_agent_wire_v12 import x as x_fixture
+from test_p5_probe import audit
 from test_task_client_v12 import claim, review, settings
 from test_task_lease import Env
 from test_task_progress import CP, UPDATE, params, proof
@@ -20,6 +26,7 @@ from zaevis.domain.command import Receipt
 from zaevis.domain.core import Scope
 from zaevis.domain.task_access import Permissions
 from zaevis.domain.work import TaskDetails
+from zaevis.interfaces.agent_result_v12 import TaskReceipt
 from zaevis.interfaces.task_client_v12 import Stopped, TaskClient
 
 pytest_plugins = ("test_agent_access",)
@@ -174,11 +181,25 @@ def test_operations_browser(x: Env) -> None:
         a.select(settings(x, port), x.t)
         b.select(settings(x, port, True), x.t)
 
+        receipts: list[tuple[UUID, TaskReceipt]] = []
+
         async def scenario() -> None:
             await claim(a)
-            await a.commit(a.prepare(UPDATE, "progress", **params(UPDATE, version)))
+            # Observe the initial receipt via the existing public protocol;
+            # subsequent mutations are still committed through TaskClient.
+            raw = task(x, "get_receipt", command="claim_task", request_key="start")
+            response = web.post("/v2/agent", headers=headers(x.c), content=raw)
+            assert response.status_code == 200
+            receipts.append(
+                (x.p.actor.id, TaskReceipt.model_validate(response.json()["result"]))
+            )
+            progress = await a.commit(
+                a.prepare(UPDATE, "progress", **params(UPDATE, version))
+            )
+            receipts.append((x.p.actor.id, progress))
             await review(a)
             cp = await a.commit(a.prepare(CP, "record", **params(CP, version)))
+            receipts.append((x.p.actor.id, cp))
             await review(a)
             offer = await a.commit(
                 a.prepare(
@@ -189,6 +210,8 @@ def test_operations_browser(x: Env) -> None:
                     offer_seconds=40,
                 )
             )
+
+            receipts.append((x.p.actor.id, offer))
 
             def availability() -> str:
                 reply = page(x, web, "handoffs", task_id=str(x.t.task_id))
@@ -218,15 +241,57 @@ def test_operations_browser(x: Env) -> None:
                 and b.current.lease
                 and b.current.lease.fence == 2
             )
+            receipts.append((x.dest.actor.id, taken))
+            # Same Task, same B credential and same immutable evidence via
+            # independent executable CLI and MCP adapters.
+            account = replace(x.c, profile=x.dest, key=x.token)
+            path = setup_profile(account, x.rig, port)
+            raw = task(x, "get_receipt", command="accept_handoff", request_key="take")
+            cli = run(path, raw)
+            assert cli.returncode == 0 and not cli.stderr
+            assert json.loads(cli.stdout)["result"]["receipt_id"] == str(
+                taken.receipt_id
+            )
+            with peer(path) as p:
+                p.initialize("2025-06-18")
+                for v in ("1.0", "1.1"):
+                    assert call(p, body(account, version=v))["version"] == v
+                assert (
+                    call(
+                        p,
+                        task(
+                            x,
+                            "get_context",
+                            expected_task_revision=taken.after_revision,
+                        ),
+                    )["result"]["task_revision"]
+                    == taken.after_revision
+                )
+                assert call(
+                    p,
+                    task(
+                        x,
+                        "get_evidence",
+                        artifact_version_id=str(version),
+                        locator="whole",
+                        mode="content",
+                    ),
+                )["result"]["content_base64"]
             with pytest.raises(Stopped):
                 await a.for_action()
             assert availability() == "closed"
             await review(b)
-            await b.commit(b.prepare(UPDATE, "verify", **params(UPDATE, version)))
+            verified = await b.commit(
+                b.prepare(UPDATE, "verify", **params(UPDATE, version))
+            )
+            receipts.append((x.dest.actor.id, verified))
             await review(b)
-            await b.commit(b.prepare("finish_task", "done"))
+            finished = await b.commit(b.prepare("finish_task", "done"))
+            receipts.append((x.dest.actor.id, finished))
 
         asyncio.run(scenario())
+        audit(x.path, x.t, receipts)
+        assert len(receipts) == 7
         result = page(x, web, "handoffs", task_id=str(x.t.task_id))
         assert result.json()["items"][0]["successor"]["task"]["fence"] == 2
         assert result.json()["current"]["task"]["status"] == "completed"
