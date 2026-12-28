@@ -564,3 +564,7 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 [P5-08 F01/F02 보완 결과](../handoff/results/P5-08-04eb126.md) — 구현 `04eb126`에서 Python 3.12·3.13 각 870개, Node 203개, Chromium과 양 CI 통과. macOS 데스크톱 실행기 미배정은 동일 SHA 재실행으로 해소했다. 독립 재검수 대기.
 
 - [P5-08 최종 독립 재검수 PASS](../handoff/reviews/P5-08-04eb126.md) — 정확 SHA 양 CI success; 실제 SQLite/localhost 두 프로필 및 권한 CAS, 5종 정상 projection/기존 5개·추가 6개 부정 projection, 실제 register·6권한 제거 응답 지연과 해제 경고/재전송 차단, 허위 성공 거절 및 건별 관리 확인 독립 통과. Chromium 및 전체 locked 독립 재실행은 환경 제약으로 미수행(정확 SHA CI와 개발 기록 대조). P5-09 실제 모델 두 제품 PoC 및 ChatGPT 지원 경로 실측 착수 가능; 합성 전송만으로 H11 PASS 금지, 사용자 동의 없는 비용/로그인/원격 공개 금지. P5-10 및 P6 대기.
+
+## P5-09 · 실제 제품 인계 실증 BLOCKED
+
+[합성 Git 검증기와 수동 재현 가이드](phase5-product-proof.md)를 추가했다. 독립 프로필 두 개와 TaskClient를 이용해 커밋·근거·인계 및 영수증 기록을 로컬에서 대조했다. Codex CLI 로그인 상태만 확인했고 Claude Code 미설치와 외부 전달·제품 사용 동의 미확보로 실제 제품 호출을 보류했다. ChatGPT 직접 연결과 실제 수동 응답도 미실측이다. H11/H12와 P5-10은 대기한다.
