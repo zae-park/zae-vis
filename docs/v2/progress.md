@@ -590,3 +590,5 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 [종료 검증 문서](phase5-exit.md)에 P5-00~09 최종 PASS와 H01~H12 근거, 실제 제품 증거 수준, 운영 재현·복구·지원 제한 및 블로그용 정제 도식을 통합했다. 기존 운영 통합 테스트에서 동일 TaskClient/CLI/MCP 및 7개 receipt/audit/outbox 연결까지 검증을 확장했다. 실제 관측 JSON의 두 제품 Git/oracle 및 prompt/report/bridge digest 재계산 일치. 모델 재호출 및 Runtime/migration/lock 변경 없음. 전체 로컬/최종 CI 결과는 별도 결과 문서에 기록한다. Chromium 로컬 다운로드 403 및 바이너리 부재; 최종 원격 architecture 필수. CURRENT 유지, 독립 PASS 전 Phase 5 종료 및 다음 Phase/배포/블로그 미착수.
 
 - [P5-10 독립 종료 검수 BLOCKED](../handoff/reviews/P5-10-a9e341e.md) — 정확 `a9e341e`의 Runtime 불변/통합 테스트/이전 독립 실증 및 architecture 로그(Chromium 14 pass, wheel/캡처 성공) 대조. 두 원격 CI 첫 실행 macOS 3개 취소로 failure; 동일 SHA 실패 작업 재실행 요청 완료, queued. K04 미충족으로 공식 Exit PASS 보류, CURRENT 유지. 블로그 제출/P6/main 미착수. 현재 검수에서 전체 suite 및 제품 별도 재실행 없음.
+
+- P5-10 CI 재검수: 동일 SHA 첫 재실행에서도 같은 macOS 3개 취소, 10개 성공/3개 release skip. 취소 job step 없음 및 로그 404로 원인 미확정. 두 workflow 두 번째 실패 작업 재실행 요청 성공(queued). K04 BLOCKED 유지, 반복 취소 시 runner/cancellation 원인 점검 우선. Runtime과 CURRENT 변경 없음.
