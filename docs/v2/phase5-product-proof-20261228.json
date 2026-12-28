@@ -1,0 +1,129 @@
+{
+  "baseline": "c76f63654b71e1c6d199d18ca69aaea8c9a32338",
+  "date_utc": "2026-12-28",
+  "observations": [
+    {
+      "stage": "A",
+      "cli": "codex 0.180.0-alpha.5.1",
+      "auth": "ChatGPT",
+      "model": "gpt-6.3-astra",
+      "start_utc": "12:25:35.5203698Z",
+      "end_utc": "12:25:39.7749744Z",
+      "exit": 0,
+      "tokens_reported": 1906,
+      "prompt_sha256": "03fe8d369e1c0f82fde6216754b41cd6471c9a022c97e8117925e203b413c5fb",
+      "vectors": [
+        [
+          2500,
+          500
+        ],
+        [
+          7500,
+          0
+        ]
+      ],
+      "report_sha256": "812978999d2510486e9178da28bd92107a74e93d707502b1505cb4ae4167cd7f"
+    },
+    {
+      "stage": "B",
+      "cli": "Claude Code 2.1.358",
+      "auth": "claude.ai Pro",
+      "model": "claude-sonnet-5-6",
+      "start_utc": "12:26:51.7575649Z",
+      "end_utc": "12:26:56.4368336Z",
+      "exit": 0,
+      "provider": "firstParty",
+      "subtype": "success",
+      "turns": 1,
+      "duration_api_ms": 1796,
+      "input_tokens": 406,
+      "output_tokens": 96,
+      "prompt_sha256": "10cf20ce4bd90aa8ea55b72b40b541729c8a109f53fd5e51b2de881c7916802e",
+      "vectors": [
+        [
+          0,
+          500
+        ],
+        [
+          4999,
+          500
+        ],
+        [
+          5000,
+          0
+        ]
+      ],
+      "report_sha256": "faa84371abd14eac8e0171550c9219d5af7a3021c4d19f7a1647e8c41b6bce4a"
+    }
+  ],
+  "receipt_order": [
+    "claim",
+    "initial",
+    "record",
+    "send",
+    "accept",
+    "final",
+    "finish"
+  ],
+  "probe": {
+    "mode": "manual-input-unattested",
+    "a": {
+      "blob_sha256": "02314ed2c543189ed42a9219a3b0e29531fae00e7b80a00507494205dc2053ea",
+      "changed": "ordinary.json",
+      "commit": "b6dc64f5f0239be4ccf31f97ee54ac6976ef001d",
+      "diff_sha256": "3aef69be8b7ba64b3a77dd1cc1c5b429c9bfef9571b8457354bb94ed1e78414c",
+      "exit_status": 0,
+      "parent": "525a0a71494196d51ae1ba4de4b12ef25fc01fce",
+      "stdout_sha256": "a77e50ba460dcb65bd2c08c7a1a35988e4f03b1224ef454f11b451d46091783b",
+      "tests": 2
+    },
+    "b": {
+      "blob_sha256": "8bdc7e1d74dc036521cc2bb7b2fcf327e9c5f821220fdd8795a57a68bb04cfb7",
+      "changed": "boundary.json",
+      "commit": "b6a7038cc8083f5dd0c0f455793c5400cf3058f8",
+      "diff_sha256": "ed6c48fc6161bdd33415d5cf8eb456abca12eceedb10d109ecc0921c0b17439e",
+      "exit_status": 0,
+      "parent": "b6dc64f5f0239be4ccf31f97ee54ac6976ef001d",
+      "stdout_sha256": "121a8ebbc11b63029ebd094b6b307091741fb9fab22fa25e55e4abc6aa939c9e",
+      "tests": 5
+    },
+    "ledger": 7,
+    "events": [
+      "04290317-3c10-4269-a58a-123fbfb3d988",
+      "49387328-e1c2-4a85-9a97-bad3ebf799c6"
+    ],
+    "bridge": "unattested-match",
+    "bridge_input_sha256": "a827d2eb74348868098567347256372098b1445c2c8b3548c492d21bb8d1070c",
+    "bridge_reply_sha256": "3a916ec5edaa2d7e77eb6216c77a30816ad3ac412f3294273de0fcb386ca454e",
+    "receipts": [
+      "cf5b8ba6-7481-4dc2-9119-2415a79db2fe",
+      "8d546945-ee43-49ae-8c06-b00da0768dbb",
+      "bf096c82-66ab-4198-9952-fb3a04c8621d",
+      "8acfaa80-a22c-41de-90a0-c87aec9e0ee3",
+      "85c0189a-3904-4628-8882-83be85e20bb4",
+      "3a700fb4-b4a9-4320-9093-711b9eef9259",
+      "ba93d464-dbf9-4e9f-8103-d09a3e2e6692"
+    ],
+    "profiles": [
+      "68ca267c-c5a9-4ede-8e40-d5d3a28137bd",
+      "9bc1298c-ab33-4b79-8389-e1dc9e9fc353"
+    ],
+    "fences": [
+      1,
+      2
+    ],
+    "revisions": [
+      4,
+      5,
+      7
+    ],
+    "task": "8ef1cc62-0b22-40f0-8f3e-b6f94d973a22",
+    "checkpoint": "3dc497e2-a5e1-4c53-a177-9912c0bb605b",
+    "offer": "ba0c6c9f-e063-459d-829c-44a8a2661c64",
+    "successor": "353b51a2-5b6b-44a5-8245-48214ab1d9eb",
+    "versions": [
+      "c24116ab-a17c-4e3a-b3e0-a76608053fe5",
+      "b3e8e15e-2317-4792-b1f8-778a017a9e89"
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 # P5-09 · 두 제품 인계 실증 절차
 
-**상태 BLOCKED.** [H11과 H12](phase5-design.md#6-exit-gate-h01h12)는 각각 실제 두 제품의 실행과 ChatGPT 경로 실측을 요구한다. [P5-08 최종 검수](../handoff/reviews/P5-08-04eb126.md) 이후 준비한 검증 도구는 외부 제품을 시작하거나 모델 실행 여부를 판정하지 않는다.
+**실증 기록 제출 · 독립 검수 대기.** [2026-12-28 관측](phase5-product-proof-20261228.json) 참조. [H11과 H12](phase5-design.md#6-exit-gate-h01h12)는 각각 실제 두 제품의 실행과 ChatGPT 경로 실측을 요구한다. [P5-08 최종 검수](../handoff/reviews/P5-08-04eb126.md) 이후 준비한 검증 도구는 외부 제품을 시작하거나 모델 실행 여부를 판정하지 않는다.
 
 ## 환경과 동의
 
@@ -49,3 +49,16 @@ BASE="$(mktemp -d)" && uv run --locked pytest -qs --tb=short --basetemp="$BASE/r
 [기존 공식 자료 조사](capabilities.md)와 [OpenAI 도움말](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt), [Apps SDK 연결 절차](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt/)를 참조한다. 이번 환경의 공식 페이지 요청은 HTTP 403이었다. 최신 플랜별 조건은 재확인하지 못했다. 실제 계정에서 앱·개발자 모드, 조직 허용, 읽기와 쓰기 지원 및 서버 도달 조건을 확인해야 한다. 로컬 stdio와 127.0.0.1 전용 서버를 ChatGPT에서 직접 이용할 수 있다고 가정하지 않는다. 직접 MCP는 미실측이며 플랫폼 전체의 미지원 판정도 하지 않는다.
 
 실제 수동 경로는 마지막 단계에서 별도 동의 후 BRIDGE를 선택한다. 표시된 영문 요청 한 줄과 합성 JSON만 새 ChatGPT 대화에 전달한다. 과거 체크포인트 ID·당시 남은 파일·현재 상태·현재 판을 순서대로 반환받아 그대로 입력한다. 검증기가 원본과 현재 DB를 기준으로 대조한다. 응답 일치 여부, 입력·응답 해시와 실제 제품 관측을 구분한다. 응답은 명령으로 적용하지 않는다. 건너뛰면 skipped, 합성 회귀는 synthetic-echo다. 직접 MCP나 자동 동기화의 증거가 되지 않는다.
+
+## 2026-12-28 UTC · WSL 1 실증 관측
+
+위 환경 설명은 최초 준비 당시의 기록이다. 기준 dev `c76f63654b71e1c6d199d18ca69aaea8c9a32338`에서 [제품별 관측과 합성 검증 결과](phase5-product-proof-20261228.json)를 확보했다. 독립 검수 전이다.
+
+Windows의 서로 다른 빈 폴더에서 구독 인증된 CLI를 한 번씩 실행했다. 사용자가 유료 추가 사용 차단을 확인하고 합성 자료 전송, 임시 Ubuntu, 지정 작업의 단계별 검토 및 YES 입력을 위임했다. 운영자인 Codex가 검토·중계했고 두 제품은 배열만 생성했다. CLI가 Git이나 TaskClient를 직접 제어하지 않았다. 키나 추가 결제 수단을 지정하지 않았다. Claude 출력의 costBasis=list는 정가 환산 표시이며 청구 여부는 별도 조회하지 않았다.
+
+- A는 claim 후 Codex exec를 ephemeral, read-only, ignore-user-config, ignore-rules로 실행했다. 웹 검색·셸·앱·플러그인·훅·하위 에이전트를 끄고 CLI의 모델명, 사용 토큰, 응답과 종료를 관측했다.
+- B는 accept 후 별도 Claude Code print 세션에서 도구 목록을 비우고 strict MCP, local 설정 범위, 세션 저장 및 슬래시 명령 비활성화로 실행했다. A의 대화 대신 검증기가 출력한 B 문구를 전달했다. 결과 JSON에서 모델명, 사용량, 응답과 성공 상태를 확인했다.
+- 입력 해시는 p5_manual.py가 표시한 단계별 prompt 끝에 각각 `Return only the A single JSON array.`, `Return only the B single JSON array.`를 붙인 UTF-8 LF 문자열 기준이다. SPEC 끝의 LF는 유지하고 전송용 마지막 개행은 제외한다. 응답은 공백 없는 JSON 배열의 SHA-256이며 probe의 blob_sha256과 같다. observations, profiles, events, versions 순서는 모두 A, B다. report_sha256은 Event와 Artifact에 사용한 Report.encode()의 SHA-256이다. 기록 시간은 Windows UTC이며 재현용 Git 날짜와 구별한다.
+- Windows에서 git archive로 내보낸 backend를 WSL 1 Ubuntu 24.04.5의 전용 디렉터리(0700)에 풀었다. uv 0.14.0의 sync 캐시 이동이 EACCES로 실패해 uv export --locked --no-emit-project 및 가상환경의 pip install --require-hashes로 설치했다. PYTHONPATH=src, uv run --locked --no-sync python -m pytest로 위 테스트를 실행했다. 권한 검사와 소스는 변경하지 않았다.
+- 독립 재현 시 새 임시 저장소에 p5_probe.seed를 사용하고 observations의 vectors를 JSON 공백과 마지막 개행 없이 차례로 기록한다. p5_probe.git으로 파일 하나만 add하고 파일명을 메시지로 commit한다. 각 단계 직후 위의 전체 SHA 검증을 실행한다. B 배열은 고정 회귀와 동일하므로 배열만으로 출처를 판별할 수 없다. CLI 관측은 개발자 기록이며 서명된 제품 증명은 없다.
+- ChatGPT는 사용자가 수동 중계 단계에서 제공한 한 줄을 그대로 입력했다. 원본 ID, 당시 파일, 현재 상태와 판이 모두 일치했다. bridge_input_sha256은 요청 문장을 제외한 JSON, bridge_reply_sha256은 응답 한 줄 기준이다. ChatGPT 화면·모델·호출 시각은 독립 관측하지 않았다. 직접 MCP, 자동 동기화, 제품별 지원 범위는 미판정이다.
