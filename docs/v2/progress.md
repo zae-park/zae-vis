@@ -554,3 +554,5 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 [ADR-0031](adr/0031-task-operations.md) · [사용 절차](phase5-ui.md). USER 전용 작업·판·체크포인트·인계 조회와 관리자 전체 권한 검토를 추가했다. 실행은 기존 TaskClient와 TaskRecovery에 유지했다. 합성 2개 프로필 및 Chromium 검증을 추가했고 독립 검수를 기다린다.
 
 [P5-08 개발 인계](../handoff/results/P5-08-a626053.md) — 구현 `a626053`에서 Python 3.12·3.13 각 869개, Node 203개와 두 원격 CI 통과. macOS 실행기 미배정 작업은 동일 SHA에서 재실행했다. 독립 검수 대기.
+
+- [P5-08 독립 검수 FAIL (F01/F02)](../handoff/reviews/P5-08-a626053.md) — 정확 구현 SHA 양 CI 성공, 별도 실제 SQLite/HTTP USER 조회·권한 CAS·두 프로필 인계·손상 은닉 정상. 원본 JS/DOM harness에서 부정 projection 5건 수용(F01), 실제 register/전체 6 task 권한 제거 후 연결 해제 경고 소실 및 잘못된 성공 응답 수용(F02). 실제 독립 Chromium은 바이너리 부재로 미수행, 전체 locked suite도 미수행(개발/CI 대조). I02/I03/I06/I07 보완 및 재검수 필요, CURRENT 유지, P5-09 미착수.
