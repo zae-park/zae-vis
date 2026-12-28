@@ -1,10 +1,12 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>연결 관리 · zae-vis</title><link rel="stylesheet" href="style.css"><script defer src="connections.js"></script></head>
+<title>연결 관리 · zae-vis</title><link rel="stylesheet" href="style.css"><script defer src="/tasks/response.js"></script><script defer src="connections.js"></script></head>
 <body><main>
 <header><strong>zae-vis</strong><span>로컬 작업공간</span><a href="/tasks/">작업 운영</a></header>
 <h1>외부 AI에서 내 자료 사용하기</h1>
 <p>Codex와 Claude Code의 자료 접근을 관리합니다. 질문·정리에 사용할 AI는 데스크톱 설정에서 선택하세요.</p>
+<p>재시작이나 새로고침 후에는 이전 요청이 반영됐을 수 있습니다. 재요청 전 관리자 기록과 최신 프로필을 확인하세요.</p>
+<div role="alert" id="warnings"></div>
 <form id="login" autocomplete="off">
 <label>작업공간 ID<input id="workspace" required spellcheck="false"></label>
 <label>관리자 인증 키<input id="token" type="password" required autocomplete="off"></label>
@@ -13,6 +15,7 @@
 <div id="session" class="heading" hidden><span></span><button class="secondary" id="clear">관리 화면 로그아웃</button></div>
 <p role="status" tabindex="-1" id="status"></p>
 <section id="desk" hidden>
+<button class="secondary" id="refresh">권한 다시 조회</button>
 <div class="heading"><h2>프로필</h2><button id="add">새 프로필 발급</button></div>
 <p>서버 재시작 후 작업 권한은 전체 내용을 검토하고 다시 승인해야 합니다. 새 프로필에는 권한이 없습니다. 키는 로컬 비밀 저장소에만 기록됩니다.</p>
 <div id="cards"></div>

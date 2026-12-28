@@ -24,42 +24,141 @@ function fields(rows) {
   for (const [title,value] of rows) dl.append(node("dt",title),node("dd",value || "—"));
   return dl;
 }
-const uuid = s => typeof s === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(s);
-function check(ok) { if (!ok) throw Error(); }
-const strings = a => Array.isArray(a) && a.every(v=>typeof v==="string");
-function shape(value,keys) {
-  check(value && Object.keys(value).sort().join(" ")===keys);
+const textValue = s => typeof s==="string" && s.length<=65536;
+const nonempty = s => textValue(s) && s.trim().length>0;
+const digest = s => typeof s==="string" && /^[0-9a-f]{64}$/.test(s);
+const result = s => ["passed","failed","not_run"].includes(s);
+function unique(values,validate) {
+  check(Array.isArray(values) && values.every(validate) && new Set(values).size===values.length);
 }
-function time(value) {
-  check(Number.isFinite(Date.parse(value)));
-  return new Date(value).toLocaleString();
+function scopeOf(s,q) {
+  shape(s,"workspace_id project_id task_id");
+  check(uuid(s.task_id) && (!q.task_id || s.task_id===q.task_id) &&
+    s.workspace_id===q.workspace_id && s.project_id===q.project_id);
 }
-function record(row, q, observed, historical = false) {
-  const {task:t,evidence,notes} = row, d=t.details, id=t.scope.task_id;
-  check(uuid(id) && (!q.task_id || id===q.task_id) && t.scope.workspace_id===q.workspace_id &&
-    t.scope.project_id===q.project_id && Object.hasOwn(states,t.status) && Number.isSafeInteger(t.revision) &&
-    Number.isSafeInteger(t.fence) && typeof d.objective==="string" && typeof d.next_action==="string" &&
-    Array.isArray(d.criteria) && Array.isArray(evidence) && (!t.owner_id || uuid(t.owner_id)));
+function validateVersion(v) {
+  shape(v,"id artifact sha256 bytes media_type locator provenance");
+  check(uuid(v.id) && uuid(v.artifact) && digest(v.sha256) && v.locator==="whole" &&
+    Number.isSafeInteger(v.bytes) && v.bytes>=0 && nonempty(v.media_type) && Array.isArray(v.provenance));
+  for(const ref of v.provenance) {
+    shape(ref,"locator observed_hash event_id artifact_version_id");
+    const range=typeof ref.locator==="string" && /^bytes:(0|[1-9]\d{0,6}):(0|[1-9]\d{0,6})$/.exec(ref.locator);
+    check((ref.locator==="whole" || (range && +range[1]<+range[2])) && digest(ref.observed_hash) &&
+      (ref.event_id===null ? uuid(ref.artifact_version_id) : uuid(ref.event_id) && ref.artifact_version_id===null));
+  }
+}
+function validateNotes(n) {
+  shape(n,"summary completed remaining decisions artifacts tests");
+  check(nonempty(n.summary) && Array.isArray(n.completed) && n.completed.every(textValue) &&
+    Array.isArray(n.remaining) && n.remaining.every(textValue) && Array.isArray(n.decisions) && Array.isArray(n.tests));
+  unique(n.artifacts,uuid);
+  for(const ref of n.decisions) {
+    shape(ref,"asset_id revision");
+    check(uuid(ref.asset_id) && positive(ref.revision));
+  }
+  for(const test of n.tests) {
+    shape(test,"name result");
+    check(nonempty(test.name) && result(test.result));
+  }
+}
+function validateRow(row,q,current,checkpoint=false) {
+  shape(row,checkpoint?"id task evidence notes created_by":"task evidence notes created_by");
+  const {task:t,notes:n,evidence}=row;
   shape(t,"details fence lease_until owner_id revision scope status");
+  scopeOf(t.scope,q);
+  check(positive(t.revision) && Number.isSafeInteger(t.fence) && t.fence>=0 &&
+    typeof t.status==="string" && Object.hasOwn(states,t.status));
+  if(t.status==="in_progress") {
+    check(uuid(t.owner_id) && positive(t.fence));
+    timestamp(t.lease_until);
+  } else check(t.owner_id===null && t.lease_until===null);
+  if(current) {
+    check(t.revision<=current.revision && t.fence<=current.fence);
+    if(t.revision===current.revision) check(JSON.stringify(t)===JSON.stringify(current));
+  }
+  if(checkpoint) {
+    check(uuid(row.id) && uuid(row.created_by));
+    validateNotes(n);
+  } else check(n===null && row.created_by===null);
+  const d=t.details;
   shape(d,"blockers criteria next_action objective");
-  check(t.revision>0 && t.fence>=0 && strings(d.blockers) &&
-    (t.status==="in_progress" ? uuid(t.owner_id) && !!t.lease_until : t.owner_id===null && t.lease_until===null));
-  const versions=new Set(evidence.map(v=>v.id));
+  check(nonempty(d.objective) && textValue(d.next_action) && Array.isArray(d.blockers) &&
+    d.blockers.every(textValue) && Array.isArray(d.criteria) && Array.isArray(evidence));
+  unique(d.criteria.map(c=>c.id),nonempty);
+  const refs=new Set(n?.artifacts || []);
   for(const c of d.criteria) {
     shape(c,"description evidence id result");
-    check(typeof c.id==="string" && typeof c.description==="string" &&
-      ["passed","failed","not_run"].includes(c.result) && Array.isArray(c.evidence) &&
-      c.evidence.every(id=>versions.has(id)) && (c.result!=="passed" || c.evidence.length));
+    unique(c.evidence,uuid);
+    check(nonempty(c.description) && result(c.result) && (c.result!=="passed" || c.evidence.length));
+    for(const id of c.evidence) refs.add(id);
   }
-  if(notes) {
-    shape(notes,"artifacts completed decisions remaining summary tests");
-    check(strings(notes.completed) && strings(notes.remaining) && notes.artifacts.every(id=>versions.has(id)) &&
-      notes.decisions.every(ref=>uuid(ref.asset_id) && Number.isSafeInteger(ref.revision)) &&
-      notes.tests.every(test=>typeof test.name==="string" && ["passed","failed","not_run"].includes(test.result)));
+  for(const v of evidence) {
+    validateVersion(v);
+    check(refs.delete(v.id));
   }
+  check(!refs.size);
+}
+function validateOffer(row,q,current,now) {
+  shape(row,"offer availability source successor");
+  const {offer:o,source:a,successor:b,availability}=row;
+  shape(o,"id scope checkpoint_id expected_revision source_id target_id fence expires_at status accepted_checkpoint_id");
+  scopeOf(o.scope,q);
+  validateRow(a,q,current,true);
+  check(uuid(o.id) && uuid(o.target_id) && o.source_id!==o.target_id &&
+    ["offered","accepted","rejected","revoked","expired"].includes(o.status) &&
+    a.id===o.checkpoint_id && a.created_by===o.source_id && a.task.owner_id===o.source_id &&
+    a.task.revision===o.expected_revision && a.task.fence===o.fence);
+  const expires=instant(o.expires_at);
+  if(o.status!=="offered") check(availability==="closed");
+  else if(expires<=now) check(availability==="expired");
+  else if(availability!=="stale") check(availability==="available" &&
+    current.revision===o.expected_revision && instant(current.lease_until)>now);
+  if(o.status==="accepted") {
+    validateRow(b,q,current,true);
+    check(b.id!==a.id && b.id===o.accepted_checkpoint_id && b.created_by===o.target_id &&
+      b.task.owner_id===o.target_id && b.task.revision===o.expected_revision+1 && b.task.fence===o.fence+1 &&
+      JSON.stringify(a.task.details)===JSON.stringify(b.task.details) &&
+      JSON.stringify(a.notes)===JSON.stringify(b.notes) && JSON.stringify(a.evidence)===JSON.stringify(b.evidence));
+  } else check(b===null && o.accepted_checkpoint_id===null);
+}
+function validatePage(data,q) {
+  check(uuid(q.workspace_id) && uuid(q.project_id) && Object.hasOwn(views,q.view) &&
+    positive(q.limit) && q.limit<=25 && (q.task_id===null || uuid(q.task_id)) &&
+    (q.after===null || (q.view==="revisions" ? typeof q.after==="string" &&
+      /^[1-9]\d*$/.test(q.after) && positive(Number(q.after)) : uuid(q.after))));
+  shape(data,"after current items observed query");
+  shape(data.query,"workspace_id project_id task_id view after limit");
+  const now=instant(data.observed);
+  check(Object.keys(q).every(k=>data.query[k]===q[k]) && Array.isArray(data.items) && data.items.length<=q.limit);
+  if(q.task_id) {
+    validateRow(data.current,q,null);
+    if(q.view==="tasks") check(!data.items.length);
+    if(q.view==="revisions" && !q.after) check(data.items.length);
+  } else check(data.current===null && q.view==="tasks");
+  const seen=new Set([q.after]);
+  let last=q.after, rank=null;
+  for(const row of data.items) {
+    const current=data.current?.task;
+    if(q.view==="handoffs") validateOffer(row,q,current,now);
+    else validateRow(row,q,current,q.view==="checkpoints");
+    const key=row.offer?.id ?? row.id ?? (q.view==="tasks"?row.task.scope.task_id:String(row.task.revision));
+    const order=row.offer?.expected_revision ?? row.task.revision;
+    check(!seen.has(key));
+    seen.add(key);
+    if(q.view==="tasks") check(!last || key>last);
+    else if(q.view==="revisions") check(!last ? order===current.revision : order<Number(last));
+    else if(rank!==null) check(order<rank || (order===rank && key>last));
+    last=key;
+    rank=order;
+  }
+  check(data.after===null || (data.items.length===q.limit && data.after===last));
+}
+function time(value) { return new Date(timestamp(value)).toLocaleString(); }
+function record(row, q, observed, historical = false) {
+  const {task:t,evidence,notes} = row, d=t.details, id=t.scope.task_id;
   const box=node("article");
   const lease=t.lease_until ? time(t.lease_until) + (historical ? " (기록)" :
-    Date.parse(observed)>=Date.parse(t.lease_until) ? " · 만료" : " · 유효") : null;
+    instant(observed)>=instant(t.lease_until) ? " · 만료" : " · 유효") : null;
   box.append(node("small",(historical?"과거 기록":"현재")+" · "+states[t.status]+" · r"+t.revision),
     node("h3",d.objective),fields([["작업 ID",id],["다음 행동",d.next_action],["차단 사유",d.blockers.join("\n")],
     ["소유자",t.owner_id],["점유 만료",lease],["Fence",String(t.fence)]]));
@@ -68,7 +167,6 @@ function record(row, q, observed, historical = false) {
     return box;
   }
   if (notes) {
-    check(uuid(row.id) && uuid(row.created_by) && typeof notes.summary==="string");
     box.append(fields([["기록 ID",row.id],["작성자",row.created_by],["요약",notes.summary]]),
       fold("과거 메모 · 결정 · 테스트",node("pre",JSON.stringify(notes,null,2))));
   }
@@ -78,16 +176,12 @@ function record(row, q, observed, historical = false) {
     box.append(fields([[c.id,c.description],["기록 결과",c.result],["근거 버전",c.evidence.join("\n")]]));
   }
   for (const v of evidence) {
-    check(uuid(v.id) && /^[0-9a-f]{64}$/.test(v.sha256) && v.locator==="whole");
     box.append(fold("현재 검증된 근거 · "+v.id,node("pre",JSON.stringify(v,null,2))));
   }
   return box;
 }
 function render(data,q) {
-  shape(data,"after current items observed query");
-  check(Object.keys(q).every(k=>data.query[k]===q[k]) && Array.isArray(data.items) &&
-    data.items.length<=q.limit && Boolean(data.current)===Boolean(q.task_id) &&
-    (data.after===null || (q.view==="revisions" ? /^[1-9]\d*$/.test(data.after) : uuid(data.after))));
+  validatePage(data,q);
   const root=node("div");
   root.append(node("p","조회 시각 · "+time(data.observed)));
   if (data.current) {
@@ -106,11 +200,6 @@ function render(data,q) {
   for (const row of data.items) {
     if (q.view==="handoffs") {
       const o=row.offer;
-      check(o.scope.workspace_id===q.workspace_id && o.scope.project_id===q.project_id &&
-        (o.status==="accepted")===Boolean(row.successor) && uuid(o.id) && o.scope.task_id===q.task_id && row.source.id===o.checkpoint_id &&
-        (row.successor?.id ?? null)===o.accepted_checkpoint_id && uuid(o.source_id) && uuid(o.target_id) &&
-        ["offered","accepted","rejected","revoked","expired"].includes(o.status) &&
-        ["available","expired","stale","closed"].includes(row.availability));
       const box=node("article");
       box.append(node("h3",o.status+" · "+row.availability),fields([["인계 ID",o.id],["보낸 사람",o.source_id],
         ["받는 사람",o.target_id],["제안 시점","r"+o.expected_revision+" · fence "+o.fence],["만료",time(o.expires_at)]]),
@@ -118,7 +207,6 @@ function render(data,q) {
       if(row.successor) box.append(fold("수락 후 체크포인트",record(row.successor,q,data.observed,true)));
       root.append(box);
     } else {
-      check((q.view==="checkpoints")===Boolean(row.notes));
       const entry=record(row,q,data.observed,!!q.task_id);
       root.append(q.task_id ? fold("과거 r"+row.task.revision+" · "+(row.notes?.summary ?? row.task.details.objective),entry) : entry);
     }
@@ -150,12 +238,8 @@ async function load(q) {
     const r=await fetch("/v2/task-operations",{method:"POST",redirect:"error",credentials:"omit",cache:"no-store",
       signal:controller.signal,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(q)});
     if(version!==epoch) return;
-    check(r.status===200 && r.headers.get("content-type")==="application/json" &&
-      Number(r.headers.get("content-length"))>0 && Number(r.headers.get("content-length"))<=1048576);
-    const bytes=await r.arrayBuffer();
-    if(version!==epoch) return;
-    check(bytes.byteLength===Number(r.headers.get("content-length")));
-    const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+    check(r.status===200);
+    const data=await readResponse(r,()=>version===epoch);
     if(version!==epoch) return;
     get("results").replaceChildren(render(data,q));
     get("status").textContent="읽기 전용 · "+(q.task_id?"작업 상세":views.tasks);

@@ -244,3 +244,30 @@ def test_expired_recovery(x: Env) -> None:
         assert isinstance(x.recover(), Receipt)
         current = page(x, web, task_id=str(x.t.task_id)).json()["current"]["task"]
         assert current["owner_id"] == str(x.dest.actor.id) and current["fence"] == 2
+
+
+@pytest.mark.skipif(
+    not os.getenv("PHASE1_BROWSER_SCREENSHOTS"), reason="requires Chromium"
+)
+def test_manager_delivery(x: Env) -> None:
+    with http(x.c, x.rig) as web:
+        subprocess.run(
+            ["node", "manager.cjs"],
+            cwd=Path(__file__).parent / "browser",
+            check=True,
+            timeout=60,
+            env={
+                **os.environ,
+                "BASE": str(web.base_url).rstrip("/"),
+                "USER_TOKEN": USER.value,
+                "WORKSPACE": str(x.w),
+                "OTHER": str(uuid4()),
+                "PROFILE": str(x.p.id),
+                "SECOND": str(x.dest.id),
+            },
+        )
+        assert x.snapshot() == Permissions()
+        records = x.ids.connections(USER, x.w)
+        assert len(records) == 3
+        assert x.ids.inspect(USER, x.w, x.dest.id).generation == 2
+        assert not x.ids.inspect(USER, x.w, x.dest.id).active

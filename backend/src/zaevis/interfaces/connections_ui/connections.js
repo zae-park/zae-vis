@@ -97,6 +97,12 @@ function editGrants(card, grants, change) {
 }
 function clear() {
   ++epoch;
+  if(delivery) warnings.add(delivery);
+  delivery=null;
+  busy=false;
+  workspace="";
+  profiles=[];
+  showWarnings();
   aliases.clear();
   byId("login").hidden = false;
   byId("session").hidden = true;
@@ -171,7 +177,9 @@ function render(profile) {
     item([label(g), g.project_id || "작업공간 전체",
       g.task_id, expiry ? (expiry <= new Date() ? "만료됨 " : "만료 예정 ")+expiry.toLocaleString() : "만료 없음"].filter(Boolean).join(" · "));
   }
+  const rendered=epoch;
   function change(operation, message, grants) {
+    if(rendered!==epoch || busy || blocked(profile.id)) return;
     const action = {operation, profile_id:profile.id, generation:profile.generation};
     if (operation === "replace") {
       action.grants = grants.filter(g => !exact(g));
@@ -191,61 +199,197 @@ function render(profile) {
   byId("cards").append(card);
   return card;
 }
-async function request(action, conflict = false) {
-  const version = ++epoch;
-  const known = new Set(Array.from(byId("cards").children, card => card.dataset.id));
-  const workspace_id = byId("workspace").value.trim();
-  byId("desk").hidden = true;
+// The management endpoint returns snapshots, never command receipts.
+let workspace="", profiles=[], busy=false, delivery=null;
+const warnings=new Set();
+const canonical = g => {
+  const expiry=g.expires_at ? instant(g.expires_at) : null;
+  return JSON.stringify([g.action,g.project_id,g.task_id??null,expiry]);
+};
+const snapshot = p => [p.id,p.generation,p.active,p.task_approved??null,p.grants.map(canonical).sort()];
+const signature = list => JSON.stringify(list.map(snapshot).sort((a,b)=>a[0].localeCompare(b[0])));
+async function fingerprint(value) {
+  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(value)));
+  return Array.from(new Uint8Array(bytes)).join(".");
+}
+function validateList(data) {
+  shape(data,"connections");
+  const ids=new Set();
+  check(Array.isArray(data.connections));
+  for(const p of data.connections) {
+    check(Array.isArray(p.grants) && p.grants.length<=256);
+    const scopes=new Set();
+    let tasks=0;
+    for(const g of p.grants) {
+      shape(g,"action project_id task_id expires_at");
+      check(["read","propose","task_claim","task_update","task_checkpoint","task_offer","task_accept","task_end"].includes(g.action));
+      check(g.project_id===null || uuid(g.project_id));
+      if(exact(g)) {
+        tasks++;
+        check(uuid(g.project_id) && uuid(g.task_id));
+      } else check(g.task_id===null || (g.action==="read" && uuid(g.project_id) && uuid(g.task_id)));
+      if(g.expires_at!==null) timestamp(g.expires_at);
+      const scope=[g.action,g.project_id,g.task_id].join("/");
+      check(!scopes.has(scope));
+      scopes.add(scope);
+    }
+    shape(p,tasks?"id generation active grants task_approved":"id generation active grants");
+    check(uuid(p.id) && !ids.has(p.id) && positive(p.generation) && typeof p.active==="boolean" &&
+      (p.active || !p.grants.length) && tasks<=128 && p.grants.length-tasks<=128 &&
+      (!tasks || typeof p.task_approved==="boolean"));
+    ids.add(p.id);
+  }
+  return data.connections;
+}
+function expected(action,previous) {
+  if(action.operation==="register") return null;
+  const p=previous.find(p=>p.id===action.profile_id);
+  check(p?.active && p.generation===action.generation);
+  const next={id:p.id,generation:p.generation,active:true,grants:[]};
+  if(action.operation==="replace") {
+    next.grants=[...action.grants,...(action.tasks||[])];
+    if(action.tasks?.length) next.task_approved=true;
+  } else {
+    next.generation++;
+    next.active=action.operation==="rotate";
+    if(next.active) next.grants=p.grants.filter(g=>!exact(g));
+  }
+  return next;
+}
+function verifyChange(previous,list,target) {
+  const rest=list.filter(p=>p.id!==target?.id);
+  const before=previous.filter(p=>p.id!==target?.id);
+  if(!target) {
+    const added=list.filter(p=>!previous.some(old=>old.id===p.id));
+    check(added.length===1);
+    target={id:added[0].id,generation:1,active:true,grants:[]};
+    check(signature(list)===signature([...previous,target]));
+  } else {
+    check(signature(rest)===signature(before));
+    check(signature(list.filter(p=>p.id===target.id))===signature([target]));
+  }
+  return target;
+}
+function showWarnings() {
+  const panel=byId("warnings");
+  panel.replaceChildren();
+  if(warnings.size) panel.textContent="반영 여부 수동 확인 필요 · "+warnings.size+"건. 원래 작업공간에서 다시 조회하고 관리자 기록을 확인하세요.";
+}
+function blocked(profile) {
+  return [...warnings].some(w=>w.workspace===workspace && w.id===profile);
+}
+async function reconcile(version) {
+  const current=()=>version===epoch;
+  showWarnings();
+  byId("add").disabled=blocked(null);
+  for(const w of warnings) {
+    if(w.workspace!==workspace) continue;
+    const p=profiles.find(p=>p.id===w.id);
+    if(w.id && !p) continue;
+    const same=p && w.hash===await fingerprint(snapshot(p));
+    if(!current()) return;
+    const note=document.createElement("p");
+    note.textContent=w.operation+" · "+(p?p.id+" · 요청 세대 "+w.generation:"프로필 발급")+
+      (same?" · 현재 상태 일치. 요청의 영수증은 없습니다.":" · 결과 특정 불가. 관리자 기록 대조가 필요합니다.");
+    const ack=document.createElement("button");
+    ack.textContent="관리 기록 대조 완료";
+    ack.onclick=()=>{
+      if(!current() || !warnings.has(w) || busy) return;
+      if(!confirm(note.textContent+"\n현재 목록과 별도 관리자 기록에서 이 요청의 처리 여부를 확인했습니까?")) return;
+      warnings.delete(w);
+      request({operation:"list"});
+    };
+    note.append(ack);
+    byId("warnings").append(note);
+    if(p) {
+      const card=byId("cards").querySelector('[data-id="'+p.id+'"]');
+      card.querySelectorAll(".apply,.remove,.rotate,.revoke").forEach(el=>el.disabled=true);
+    }
+  }
+}
+async function exchange(body,current) {
+  const r=await fetch("/v2/connections",{method:"POST",cache:"no-store",redirect:"error",credentials:"omit",
+    signal:AbortSignal.timeout(15000),headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
+    body:JSON.stringify(body)});
+  check(current());
+  const data=await readResponse(r,current);
+  check(current());
+  if(r.status===409 && body.operation==="replace") {
+    shape(data,"code");
+    check(data.code==="GRANTS_CHANGED");
+    return null;
+  }
+  check(r.status===200);
+  return validateList(data);
+}
+async function request(action) {
+  const op=action.operation, write=op!=="list";
+  if(busy || (write && (!workspace || blocked(action.profile_id??null)))) return;
+  busy=true;
+  const version=++epoch, current=()=>version===epoch;
+  const workspace_id=byId("workspace").value.trim().toLowerCase();
+  const previous=profiles;
+  let conflict=false, target=null;
+  byId("desk").hidden=true;
   byId("cards").replaceChildren();
-  byId("status").textContent = "확인 중…";
+  byId("status").textContent=write?"변경 준비 중…":"권한 조회 중…";
+  showWarnings();
   try {
-    const r = await fetch("/v2/connections",{method:"POST",cache:"no-store",redirect:"error",credentials:"omit",
-      headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
-      body:JSON.stringify({workspace_id,...action})});
-    if (version !== epoch) return;
-    if (r.status === 409 && action.operation === "replace") {
-      return request({operation:"list"}, true);
+    check(uuid(workspace_id) && (!write || workspace_id===workspace));
+    if(write) {
+      target=expected(action,previous);
+      const hash=target?await fingerprint(snapshot(target)):null;
+      if(!current()) return;
+      delivery={workspace:workspace_id,id:action.profile_id??null,generation:action.generation,operation:op,hash};
+      byId("status").textContent="변경 전송 중 · 중복 요청 금지";
     }
-    if (!r.ok) throw Error();
-    const result = await r.json();
-    if (version !== epoch) return;
-    if (!Array.isArray(result.connections) || result.connections.some(p =>
-        typeof p.active !== "boolean" || !Number.isSafeInteger(p.generation) ||
-        !Array.isArray(p.grants) || p.grants.some(g =>
-          !["read","propose","task_claim","task_update","task_checkpoint","task_offer","task_accept","task_end"].includes(g.action) ||
-          (exact(g) && (!g.project_id || !g.task_id || typeof p.task_approved !== "boolean"))))) throw Error();
-    let target;
-    const added = result.connections.filter(p => !known.has(p.id));
-    for (const profile of result.connections) {
-      const card = render(profile);
-      if (profile.id === action.profile_id ||
-          (action.operation === "register" && added.length === 1 && added[0] === profile)) target = card;
+    let list=await exchange({workspace_id,...action},current);
+    if(!current()) return;
+    if(write) {
+      conflict=list===null;
+      if(!conflict) target=verifyChange(previous,list,target);
+      else target=null;
+      byId("status").textContent=conflict?"충돌 · 최신 목록 조회 중…":"응답 수신 · 현재 권한 재확인 중…";
+      const fresh=await exchange({workspace_id,operation:"list"},current);
+      if(!current()) return;
+      if(!conflict) check(signature(fresh)===signature(list));
+      list=fresh;
     }
-    byId("login").hidden = true;
-    byId("session").hidden = false;
-    byId("session").querySelector("span").textContent = "작업공간 · "+workspace_id;
-    byId("desk").hidden = false;
-    const message = {
-      list:conflict ? "다른 창에서 권한이 변경되어 저장하지 않았습니다. 최신 권한을 확인하세요." : "프로필 "+result.connections.length+"개",
+    workspace=workspace_id;
+    profiles=list;
+    let selected;
+    for(const p of list) {
+      const card=render(p);
+      if(p.id===target?.id) selected=card;
+    }
+    byId("login").hidden=true;
+    byId("session").hidden=false;
+    byId("session").querySelector("span").textContent="작업공간 · "+workspace_id;
+    await reconcile(version);
+    if(!current()) return;
+    byId("desk").hidden=false;
+    const message=conflict?"다른 창에서 권한이 변경되어 저장하지 않았습니다. 최신 권한을 확인하세요.":{
+      list:"프로필 "+list.length+"개",
       register:"프로필 발급 완료 · 권한을 추가한 후 앱을 연결하세요.",
       replace:action.grants?.length || action.tasks?.length ? "권한 변경 완료" : "전체 권한 회수 완료",
       rotate:"키 교체 완료 · 설정 파일을 갱신하고 앱을 다시 시작하세요.",
       revoke:"프로필 폐기 완료"
-    }[action.operation];
-    byId("status").textContent = message;
-    if (target) {
-      target.querySelector("strong").textContent = message;
-      if (action.operation === "register") target.querySelector(".edit").open = true;
-      target.querySelector("h3").focus();
+    }[op];
+    byId("status").textContent=message;
+    if(selected) {
+      selected.querySelector("strong").textContent=message;
+      if(op==="register") selected.querySelector(".edit").open=true;
+      selected.querySelector("h3").focus();
     } else byId("status").focus();
+    if(current()) delivery=null;
   } catch {
-    if (version !== epoch) return;
+    if(!current()) return;
     clear();
-    byId("status").textContent = action.operation === "list" ?
-      "로그인할 수 없습니다. 작업공간과 인증 키를 확인하세요." :
-      "결과를 확인할 수 없습니다. 다시 로그인해 상태를 확인한 후 진행하세요.";
+    byId("status").textContent=write ?
+      "결과를 확인할 수 없습니다. 다시 로그인해 상태를 확인한 후 진행하세요." :
+      "로그인할 수 없습니다. 작업공간과 인증 키를 확인하세요.";
     byId("token").focus();
-  }
+  } finally { if(current()) busy=false; }
 }
 byId("workspace").oninput = clear;
 byId("token").oninput = () => {
@@ -255,10 +399,14 @@ byId("token").oninput = () => {
 };
 byId("login").onsubmit = event => {
   event.preventDefault();
+  if(busy) return;
   key = byId("token").value;
   byId("token").value = "";
   request({operation:"list"});
 };
-byId("add").onclick = () => request({operation:"register"});
+byId("refresh").onclick=()=>request({operation:"list"});
+byId("add").onclick=()=>{
+  if(!busy && !blocked(null) && confirm(workspace+" · 권한 없는 새 프로필을 발급할까요?")) request({operation:"register"});
+};
 byId("clear").onclick = clear;
 window.addEventListener("pagehide",clear);
