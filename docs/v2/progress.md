@@ -568,3 +568,5 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 ## P5-09 · 실제 제품 인계 실증 BLOCKED
 
 [합성 Git 검증기와 수동 재현 가이드](phase5-product-proof.md)를 추가했다. 독립 프로필 두 개와 TaskClient를 이용해 커밋·근거·인계 및 영수증 기록을 로컬에서 대조했다. Codex CLI 로그인 상태만 확인했고 Claude Code 미설치와 외부 전달·제품 사용 동의 미확보로 실제 제품 호출을 보류했다. ChatGPT 직접 연결과 실제 수동 응답도 미실측이다. H11/H12와 P5-10은 대기한다.
+
+[P5-09 중간 인계](../handoff/results/P5-09-bcce2c8.md) — 검증 도구 `bcce2c8`에서 Python 두 버전 각 875개, Node 203개와 양 CI 통과. 합성 작업의 7개 영수증과 감사·Outbox 일치를 확인했다. 실제 제품 실행 증거와 ChatGPT 응답이 없어 **BLOCKED** 유지.
