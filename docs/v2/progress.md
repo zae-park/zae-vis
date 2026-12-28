@@ -562,3 +562,5 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 [두 반례](../handoff/reviews/P5-08-a626053.md)에 따라 작업 목록·상세 표시 전 응답 전체와 인계 연결을 검사한다. 관리 변경은 대상과 전체 권한을 별도 최신 조회로 대조하고 전달 유실 시 건별 확인 경고를 유지한다. [운영 절차](phase5-ui.md)와 [ADR-0031](adr/0031-task-operations.md)을 갱신했다. 합성 Chromium 재현과 회귀를 추가했다. 독립 재검수 전이며 P5-09는 착수하지 않았다.
 
 [P5-08 F01/F02 보완 결과](../handoff/results/P5-08-04eb126.md) — 구현 `04eb126`에서 Python 3.12·3.13 각 870개, Node 203개, Chromium과 양 CI 통과. macOS 데스크톱 실행기 미배정은 동일 SHA 재실행으로 해소했다. 독립 재검수 대기.
+
+- [P5-08 최종 독립 재검수 PASS](../handoff/reviews/P5-08-04eb126.md) — 정확 SHA 양 CI success; 실제 SQLite/localhost 두 프로필 및 권한 CAS, 5종 정상 projection/기존 5개·추가 6개 부정 projection, 실제 register·6권한 제거 응답 지연과 해제 경고/재전송 차단, 허위 성공 거절 및 건별 관리 확인 독립 통과. Chromium 및 전체 locked 독립 재실행은 환경 제약으로 미수행(정확 SHA CI와 개발 기록 대조). P5-09 실제 모델 두 제품 PoC 및 ChatGPT 지원 경로 실측 착수 가능; 합성 전송만으로 H11 PASS 금지, 사용자 동의 없는 비용/로그인/원격 공개 금지. P5-10 및 P6 대기.
