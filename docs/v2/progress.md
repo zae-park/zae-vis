@@ -592,3 +592,5 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 - [P5-10 독립 종료 검수 BLOCKED](../handoff/reviews/P5-10-a9e341e.md) — 정확 `a9e341e`의 Runtime 불변/통합 테스트/이전 독립 실증 및 architecture 로그(Chromium 14 pass, wheel/캡처 성공) 대조. 두 원격 CI 첫 실행 macOS 3개 취소로 failure; 동일 SHA 실패 작업 재실행 요청 완료, queued. K04 미충족으로 공식 Exit PASS 보류, CURRENT 유지. 블로그 제출/P6/main 미착수. 현재 검수에서 전체 suite 및 제품 별도 재실행 없음.
 
 - P5-10 CI 재검수: 동일 SHA 첫 재실행에서도 같은 macOS 3개 취소, 10개 성공/3개 release skip. 취소 job step 없음 및 로그 404로 원인 미확정. 두 workflow 두 번째 실패 작업 재실행 요청 성공(queued). K04 BLOCKED 유지, 반복 취소 시 runner/cancellation 원인 점검 우선. Runtime과 CURRENT 변경 없음.
+
+- P5-10 두 번째 CI 재실행: 정확 a9e341e Python/Architecture 7/7 success. Legacy macOS desktop 성공, macOS server만 취소(5 success/1 cancelled/3 release skip). 남은 server 단일 job 재실행 요청 성공, queued. K04 BLOCKED 유지, Phase 5 종료/블로그/P6 보류.
