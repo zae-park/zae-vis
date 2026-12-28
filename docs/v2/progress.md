@@ -574,3 +574,5 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 - [P5-09 독립 검수 BLOCKED](../handoff/reviews/P5-09-bcce2c8.md) — 정확 SHA 양 CI 및 합성 Git 독립 검증 성공(2/5 테스트와 commit/diff/blob/stdout digest 일치, 부정 10건 거절). 실제 두 제품 호출/H11 및 ChatGPT 응답/H12 없음. 독립 전체 pytest 미실행(환경 제약). 사용자 동의·인증된 두 제품 확보 및 실제 관측 기록 필요. P5-09 유지; P5-10 착수 금지.
 
 - [Phase 5 내부 Exit 사전 검수](../handoff/reviews/P5-09-bcce2c8-internal-precheck.md) — H01–H10 기존 검수/정확 SHA CI 대조 및 실제 SQLite/HTTP/CLI/MCP, claim/accept 경쟁, 조기 완료/근거 오류, 응답 유실·경고 복구, UI projection 회귀 독립 재실행에서 신규 차단 결함 미발견. 일부 전체 suite/Chromium/restore 자체 재실행 미수행. 공식 P5-10 미착수, H11/H12 실제 제품 검증 대기로 P5-09 BLOCKED 유지.
+
+- P5-09 제품 실증 재개 시도 (2026-12-28 KST): 사용자가 합성 자료의 실제 제품 호출과 기존 구독 사용량 사용을 승인했다. API 과금/추가 결제는 금지다. 현재 연결된 실행기에서 Codex CLI의 ChatGPT 인증을 확인하고 별도 빈 합성 작업공간에서 읽기 전용·일회성 호출을 한 번 시도했으나 초기화 단계에서 read-only filesystem 오류(exit 1, 모델 이벤트/응답 0)가 발생했다. Claude Code 실행 파일 또한 확인되지 않았다. 합성 Git/Agent 1.2/Manual Package 회귀 6개는 재실행 통과했지만 실제 모델 A/B 및 ChatGPT bridge는 미실측이다. 사용자 PC 등 실제 두 제품이 실행되는 환경에서 기존 [실행 절차](phase5-product-proof.md)를 진행해야 한다. CURRENT/P5-10 및 runtime은 변경하지 않는다. P5-09 BLOCKED 유지.
