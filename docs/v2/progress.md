@@ -606,3 +606,5 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 ## P6-01 · 수집과 Agent Import 내부 계약
 
 [ADR-0032](adr/0032-collector-contract.md)에 기준 코드와 재사용 경계, 권한·생산자 식별, 영속화 검토안과 다음 검수 조건을 기록했다. backend/src/zaevis/ports 아래 collector.py, collector_job.py, transcription.py 및 backend/tests/test_collector_contract.py에서 비실행 타입과 합성 검증을 추가했다. 신규 계약 44개 통과. 실제 수집·파서·워커·STT·공개 API·DB·Legacy CI 정책 변경은 없다. 독립 검수 전 P6-02는 대기한다.
+
+[P6-01 개발 인계](../handoff/results/P6-01-de9f57d.md) — `de9f57d`에서 Python 3.12·3.13 각 919개, Node 203개, Ruff·Pyright와 python-v2/Architecture 성공. Legacy ci는 macOS 서버 hosted runner 미배정으로 5회 취소되어 failure다. 해당 테스트 미실행, 정책 면제 없음. 동일 SHA CI 재확인과 독립 검수 대기.
