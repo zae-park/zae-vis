@@ -57,3 +57,4 @@
 - [Phase 4 작업 시작·갱신·압축 후 복원과 검수 사례](phase4-client.md)
 - [Phase 5 작업 인계 설계 초안](phase5-design.md)
 - [외부 에이전트 실행과 관찰 자산화의 확장 경계 (P5~P8)](agent-observation-boundary.md)
+- [Phase 6 자동 자산화 / 수집과 Agent 지식 가져오기 설계](phase6-design.md)
