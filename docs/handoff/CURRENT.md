@@ -1,6 +1,6 @@
 # P6-01 — Collector Port / Agent Import 계약 및 기준선 검증
 
-상태: ACTIVE (계약 구현만 허용). Phase 5 [최종 PASS](reviews/P5-10-a9e341e.md), [보존 지시](tasks/P5-10.md), [블로그 인계 #16](https://github.com/zae-park/zae-park.github.io/issues/16). Phase 6 설계 기준 Runtime dev `51da42601cdf048ec588bca6261dfde168fe74db`, 착수 문서 기준 dev `0f2ecef5f5ed508b8281d63a4c31a3c40b77f86f`. [Phase 6 설계 및 C01–C10](../v2/phase6-design.md#p6-01-구체-수용-기준-c01c10) / [로드맵](../v2/roadmap.md) / [관찰 경계](../v2/agent-observation-boundary.md).
+상태: ACTIVE — 독립 FAIL F01/F02 보완만 허용. [독립 검수](reviews/P6-01-de9f57d.md), [개발 결과](results/P6-01-de9f57d.md), 검수 구현 `de9f57d2bec492d07d60bda57d54576fe0fb064c`. Phase 5 [최종 PASS](reviews/P5-10-a9e341e.md), [보존 지시](tasks/P5-10.md), [블로그 인계 #16](https://github.com/zae-park/zae-park.github.io/issues/16). Phase 6 설계 기준 Runtime dev `51da42601cdf048ec588bca6261dfde168fe74db`, 착수 문서 기준 dev `0f2ecef5f5ed508b8281d63a4c31a3c40b77f86f`. [Phase 6 설계 및 C01–C10](../v2/phase6-design.md#p6-01-구체-수용-기준-c01c10) / [로드맵](../v2/roadmap.md) / [관찰 경계](../v2/agent-observation-boundary.md).
 
 ## 구현 범위
 
@@ -13,3 +13,9 @@
 ## 독립 검수 수용 기준
 
 Phase 6 설계의 C01–C10 전부. P6-02 실행 설계(원자적 ingest, 권한·보존 정책, 실제 migration 필요 여부 포함)는 구현 결과의 code review 이후 별도 확정. C09 기존 기능 회귀 및 정확 SHA CI, C10 독립 리뷰 게이트 필수. [인계 규칙](README.md).
+
+## F01/F02 보완 지시 (2026-12-30 KST)
+
+- F01: 동일 원본의 collect→duplicate을 변조 conflict로 처리하지 않도록 효과/내용 identity와 분류 상태를 분리. 신뢰된 기존 receipt 조회로 신규 effect 없는 duplicate 처리, 사용자 승인 skip 및 all-duplicate/all-excluded no-op 종료, cursor와 부분 실패 정합성. 미확인/타 범위/다른 hash 및 정책의 receipt 또는 명령은 거절. 관련 반례 및 regression matrix는 검수 보고서 참조.
+- F02: 승인 유효 중 worker lease 만료의 신뢰된 회수/receipt reconciliation 및 재개 전이. 확인된 committed 결과 보존, 확정 미실행만 새 fence로 재개, 불확정 blocked, 이전 worker/권한·정책·승인 만료/복구본 거절. 동시 회수 CAS 계약 및 backoff/retry 경계. 실제 worker DB 구현 금지.
+- 기존 C01–C10 유지. 새 정확 SHA Python/Architecture 필수 및 legacy 영향 diff/실행 상태를 분리 보고. 이전 macOS server 취소를 PASS로 표시 금지. 무관한 legacy 실패/취소는 단계 gate의 조건부 적용 권고, 사용자/리뷰어 정책 승인 전 workflow/보호 변경 금지; main 전체 CI 유지. 동일 항목 무한 재시도 금지. 독립 재검수 전 P6-02 착수 금지.
