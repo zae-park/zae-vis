@@ -598,3 +598,7 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 ## Phase 5 공식 종료 — PASS (2026-12-29 KST)
 
 [최종 독립 검수](../handoff/reviews/P5-10-a9e341e.md) 및 [종료 검증](phase5-exit.md): 정확 a9e341e의 python-v2/legacy ci 모두 completed/success, 13 필수 job 성공, release 관련 3 skip. 마지막 macOS server 203 pass/0 fail 확인; 기존 취소를 예외 없이 해소. H01–H12 및 K01–K08 완료(로컬 Runtime/사용자 중계 실증 한정). 직접 제품 MCP/무인 인계/원격/Restore Epoch 미입증. 검수는 이전 독립 실행과 이번 CI/기록 대조이며 전체 suite 및 모델 재실행은 하지 않았다. 블로그 제출 및 Phase 6 상세 설계/구현, main 배포는 사용자 승인 대기.
+
+## Phase 6 설계 및 Phase 5 블로그 인계 (2026-12-29 KST)
+
+사용자 요청에 따라 [Phase 5 블로그 인계 이슈 #16](https://github.com/zae-park/zae-park.github.io/issues/16) 등록(공개 근거 기반 v4, readiness ready, Figure 명세 4개; 블로그 원고/배포는 별도 편집). [Phase 6 설계](phase6-design.md)는 기존 계획의 Collector/queue/retry/incremental/consolidation/drift/질문을 유지하며 직접 녹음 및 STT, 텍스트·파일, 이전 Agent의 사용자 제공 export/portable knowledge import, 외부 Agent 관찰을 공통 수집 경계로 연결한다. 원본/파생/후보/정본 분리, 명시 동의·권한·비용·보존·부분 실패, P7 원격/P8 멀티모달 경계 유지. P6-01은 기준 코드 대조 및 비실행 타입/contract·합성 검증만 착수 가능. 실제 provider export/STT/platform 지원, 구체 schema/migration은 단계별 검수에서 확정; P6 Runtime 미구현. Legacy CI는 정확 diff 기반 조건부 단계 gate 정책안, main 배포 전 전체 CI 필수 유지; workflow 자체 미변경.
