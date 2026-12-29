@@ -602,3 +602,7 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 ## Phase 6 설계 및 Phase 5 블로그 인계 (2026-12-29 KST)
 
 사용자 요청에 따라 [Phase 5 블로그 인계 이슈 #16](https://github.com/zae-park/zae-park.github.io/issues/16) 등록(공개 근거 기반 v4, readiness ready, Figure 명세 4개; 블로그 원고/배포는 별도 편집). [Phase 6 설계](phase6-design.md)는 기존 계획의 Collector/queue/retry/incremental/consolidation/drift/질문을 유지하며 직접 녹음 및 STT, 텍스트·파일, 이전 Agent의 사용자 제공 export/portable knowledge import, 외부 Agent 관찰을 공통 수집 경계로 연결한다. 원본/파생/후보/정본 분리, 명시 동의·권한·비용·보존·부분 실패, P7 원격/P8 멀티모달 경계 유지. P6-01은 기준 코드 대조 및 비실행 타입/contract·합성 검증만 착수 가능. 실제 provider export/STT/platform 지원, 구체 schema/migration은 단계별 검수에서 확정; P6 Runtime 미구현. Legacy CI는 정확 diff 기반 조건부 단계 gate 정책안, main 배포 전 전체 CI 필수 유지; workflow 자체 미변경.
+
+## P6-01 · 수집과 Agent Import 내부 계약
+
+[ADR-0032](adr/0032-collector-contract.md)에 기준 코드와 재사용 경계, 권한·생산자 식별, 영속화 검토안과 다음 검수 조건을 기록했다. backend/src/zaevis/ports 아래 collector.py, collector_job.py, transcription.py 및 backend/tests/test_collector_contract.py에서 비실행 타입과 합성 검증을 추가했다. 신규 계약 44개 통과. 실제 수집·파서·워커·STT·공개 API·DB·Legacy CI 정책 변경은 없다. 독립 검수 전 P6-02는 대기한다.
