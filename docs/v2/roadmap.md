@@ -10,7 +10,7 @@
 | 3 | 공통 에이전트 접근 | API/CLI/MCP 계약, 권한 및 client capability, import/export | 서로 다른 2개 이상 클라이언트가 동일 ID 조회/제안; 미허용 요청 거절; 실제 지원 범위 기록 |
 | 4 | [Context Assembly](phase4-design.md) | scope resolution, mandatory context, optional retrieval, budget, provenance | 검색 없이 필수 규칙과 작업 상태 보장, [시작·갱신·복원](phase4-client.md) 및 범위 누출 검증 |
 | 5 | [작업 인계](phase5-design.md) | [P5-00 근거 무결성 선행 보강](phase5-00-design.md) 및 독립 PASS 후 checkpoint, offer/accept, lease/revision, 입력 경로와 작업 유형에 독립적인 artifact links, UI | 두 실제 에이전트가 동일 task 이어받아 결과 검증; 비코딩 합성 근거로 동일 인계 계약 검증; ChatGPT는 지원되는 경로로 시험하고 제한 표기; 중복/실패/경합 테스트 |
-| 6 | 자동 자산화 | 공통 Collector Port, 명시 제출 및 incremental collectors (Computer Use 등 지원되는 관찰 결과), event queue, 선택 보존/민감정보 필터, extraction/consolidation, checkpoints, retry/monitoring, concept drift/자연어 질문 | 중단 후 재개, 재처리 멱등성, 사용자 승인 정책, 원본/파생 출처 유지, 수집 전 권한·민감정보 검증; 부분 성공과 실행 누락 표시 |
+| 6 | [자동 자산화 / 직접 수집 및 Agent 지식 가져오기](phase6-design.md) | 공통 Collector Port, 명시 제출 및 incremental collectors (Computer Use 등 지원되는 관찰 결과), event queue, 선택 보존/민감정보 필터, extraction/consolidation, checkpoints, retry/monitoring, concept drift/자연어 질문 | 중단 후 재개, 재처리 멱등성, 사용자 승인 정책, 원본/파생 출처 유지, 수집 전 권한·민감정보 검증; 부분 성공과 실행 누락 표시 |
 | 7 | 원격 접근·동기화 | authenticated endpoint, transport, scope, sync, backup/restore, 기기·실행 환경 간 허가된 artifact 접근 | 여러 기기에서 일관된 정본 접근, 인증/충돌/오프라인/복구 테스트; 인터넷 노출 안전성 검증 |
 | 8 | 품질 고도화 | retrieval, graph, multimodal extraction/locator, OCR, context optimization, eval datasets | 교체 가능한 처리 엔진; 텍스트·이미지 근거 연결, 추출 정확성, 근거 충실성, 검색/인계 품질 비교 실험 |
 
@@ -58,3 +58,7 @@ Phase 2 착수 순서와 수용 기준은 [Phase 2 실행 백로그](phase2-back
 ## Phase 3 공통 에이전트 접근
 
 [확정 기획서와 12개 작업 단위](phase3-design.md) 및 [공통 요청 계약](adr/0019-agent-contract.md)을 따른다. 실제 클라이언트 지원 여부는 버전별 실행 근거로 판단한다.
+
+## Phase 6 수집과 자동 자산화
+
+[Phase 5 최종 Exit PASS](phase5-exit.md) 후 [Phase 6 상세 설계와 P6-01~10](phase6-design.md)를 확정한다. 앱 직접 녹음/오디오 전사, 텍스트·파일, 이전 Agent 사용자 제공 export/portable knowledge import, 외부 Agent 관찰 제출, 승인된 incremental 수집을 Collector Port로 연결한다. 정본 Event/Artifact와 P2 후보·검토 및 P4/P5 접근/인계 계약 유지. 실제 adapter별 능력 검증과 비용·동의 요구 유지. P7/P8 범위 변경 없음.
