@@ -32,16 +32,21 @@
 계약의 입력 상한은 64개, 개별 문자열 65,536자, 총 UTF-8 본문 1 MiB다. 전체 원문과 선택 구간의 digest를 따로 대조한다. bytes는 UTF-8 경계에 맞는 반열린 구간이다. 미리보기는 객체 비교만 수행한다. 알려진 합성 비밀 패턴을 거부하지만 탐지 완전성은 보장하지 않는다. 실제 입력 전 별도의 비밀 검사·삭제·명시 선택이 필요하다. Pydantic 오류 객체와 model_dump에는 원문이 남을 수 있으므로 로그나 응답에 전달하지 않는다. 운영 오류는 Code 또는 UNAVAILABLE로 축약한다.
 
 - 서버가 확정할 producer namespace는 product와 등록된 source_instance로 분리한다. Envelope.identity는 대화, 외부 ID 또는 구조·내용·선택 해시, source_version을 포함한다. 외부 ID와 fallback은 별도 태그로 분리한다. 이후 producer 등록 없이는 입력의 source_instance를 신뢰하지 않는다.
-- canonical_hash에 JSON 모드 덤프를 넣는다. 필드 순서는 정렬하고 배열 순서는 유지한다. 원문을 유니코드 정규화하지 않는다. Plan.item_key는 항목 식별자, 선택 digest, 처리 버전, 보존과 정제 판을 결합한다. 동일 외부 ID·버전에서 내용·구조가 달라지면 conflict다. 다른 범위는 비교 전에 거부한다.
+- canonical_hash에 JSON 모드 덤프를 넣는다. 필드 순서는 정렬하고 배열 순서는 유지한다. 원문을 유니코드 정규화하지 않는다. Plan.item_key는 target, 제출자·검토자 ID, 항목 식별자, 계보 포함 항목 digest, 선택 digest, assurance, 처리 버전, 보존과 정책·정제 판을 결합한다. 선택 index와 분류는 효과 비교에서만 제외한다. 전체 승인 해시는 순서와 분류까지 고정한다. 동일 외부 ID·버전에서 내용·구조가 달라지면 conflict다. 다른 범위는 비교 전에 거부한다.
 - Stage의 UUID4는 일시적 내부 선택 식별자다. 서버 발행·접근 제한·일회성 소비는 아직 없다. 최대 1시간 안에서 승인 유효기간을 제한한다. 승인 대상에는 submitter, reviewer, 정확한 target, 입력 해시, 선택·제외, 보존, 정책 판, 예산이 포함된다. 네트워크와 비용은 0으로 고정했다. 현재 정책 또는 권한이 변하면 기존 승인을 사용하지 않는다.
 - replay_key는 actor, scope, operation, request key로 찾고 승인 plan hash를 따로 비교한다. 같은 요청이면 기존 영수증 조회만 허용하고 다른 계획이면 충돌이다. lookup은 반영 사실을 뜻하지 않는다. 결과 미확정은 차단하고 원 키로 조회한다.
 
+- compare_item의 replay는 기존 효과 조회 후보일 뿐이다. 서버는 원 명령·계획과 영수증의 연결 및 현재 유효성을 독립 조회해 check_next의 confirmed에 신규 결과 순서대로 제공한다. 제안자 입력에서 복사하지 않는다. duplicate는 다른 작업·명령·계획의 동일 효과 collect 영수증만 replayed로 참조한다. 신규 collect 및 명시적 USER 제외는 이번 작업·명령·계획의 collect 또는 skip이 필요하다. UUID 단독 및 배치 내 재사용은 거절한다.
+- counts는 committed/replayed/skipped/failed/pending을 분리한다. 전부 영수증으로 해결하면 신규 반영 0건이어도 succeeded, 해결과 실패가 섞이고 대기가 없으면 partial이 가능하다. missing/unsupported/conflict에는 성공 영수증을 붙일 수 없다.
+
 ## C05 · 장애와 저장 결정안
 
-[collector_job.py](../../../backend/src/zaevis/ports/collector_job.py)의 Job.check_next는 두 스냅샷을 비교한다. 비영속 선택 후 preview-ready → approved → queued → running 순서다. 성공과 부분 성공, 차단, 취소는 종료 상태다. 일시 오류만 최대 5회, 1·2·4·8·16초와 최대 1초 jitter 후 다시 대기할 수 있다. 재개 시 fence가 증가한다. cursor는 committed 또는 USER가 제외 승인하고 skip 영수증이 있는 연속 prefix 길이다. 실패 뒤의 성공은 표시하며 취소로 삭제하지 않는다. 미확정은 일반 재시도와 분리한다. 실제 영수증의 존재, 시계, worker 신원과 CAS는 향후 서버가 검증한다.
+[collector_job.py](../../../backend/src/zaevis/ports/collector_job.py)의 Job.check_next는 두 스냅샷을 비교한다. 비영속 선택 후 preview-ready → approved → queued → running 순서다. 성공과 부분 성공, 차단, 취소는 종료 상태다. 일시 오류만 최대 5회, 1·2·4·8·16초와 최대 1초 jitter 후 다시 대기할 수 있다. 재개 시 fence가 증가한다. cursor는 committed, replayed 또는 USER가 제외 승인하고 skip 영수증이 있는 연속 prefix 길이다. 실패 뒤의 성공은 표시하며 취소로 삭제하지 않는다. 미확정은 일반 재시도와 분리한다. 실제 영수증의 존재, 시계, worker 신원과 CAS는 향후 서버가 검증한다.
 
 - SQL 변경 없음. infrastructure/sqlite.py의 MIGRATIONS v1–11 순서대로 (version, checksum) 목록에 canonical_hash를 적용한 기준값은 `a9415953ecaead58717a38faf084b136ac1cc17b362f4ee82ac1cdd8d08677b5`이다.
 - 제안 단계에서 수신 Event와 원본 시각의 분리, 원자적 명령으로 충분한지 P6-02가 먼저 판단한다. 내구성 Job·항목별 효과·동의 및 보존 판·cursor·임대·재시도에는 별도 저장이 필요하다. 첫 신규 migration 후보는 v12다. 기존 v1–11은 고치지 않는다. job과 item 효과에 범위별 unique key, receipt 참조, fence CAS 및 처리 버전을 두고 원문·임시 토큰·오류 전문은 제외한다. 미리보기만으로 행을 만들지 않는다.
+- Job.reconcile은 운영 서버 전용 교체안이다. 만료 시각부터 원 임대와 전체 스냅샷 해시를 대조하고 Current.authorize를 다시 거친다. 기존 영수증과 영구 실패를 유지하며 미결 항목마다 순서대로 found(동일 검증), absent(미실행 확정), uncertain(조회 불능 포함)을 요구한다. 하나라도 불확실하면 blocked다. 미실행만 기존 backoff 후 재개하며 한도 소진 또는 승인 만료 시각 이상이면 차단한다. queued에서 재시도 횟수, 다음 claim에서 fence를 하나씩 올린다.
+- 후속 운영 구현에서는 이전 worker 쓰기를 차단한 동일 트랜잭션 안에서 원 명령과 항목별 효과를 조회하고 권한과 시각을 재확인한다. running·임대·fence·전체 예상 스냅샷 CAS로 한 회수만 반영하고 패자는 폐기 후 다시 읽는다. 단순 조회 누락은 미실행 증명이 아니다. 순수 함수는 동시성 제어나 증명 발급을 수행하지 않는다.
 - 재시작은 등록된 운영 역할에서 승인된 항목만 재검사한다. 임대 만료 시 영수증부터 조정하고 확인할 수 없는 상태는 차단한다. 복원본의 실행과 Outbox 전달은 금지한다. Restore Epoch는 미구현이다. 백업은 승인된 내구 상태와 그 참조만 포함하도록 스키마·계보 검사를 갱신해야 한다.
 - 미승인 staging은 검색·백업·Outbox에서 격리하고 거절·만료·회수 시 정리한다. 이미 성공한 원본은 취소로 삭제하지 않는다. 파일 공개 뒤 DB 실패로 남은 객체는 다른 참조·진행 중인 쓰기·백업을 확인하기 전 삭제하지 않는다. 즉시 purge를 보장하지 않는다.
 

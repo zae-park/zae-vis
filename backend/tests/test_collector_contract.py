@@ -380,6 +380,21 @@ def running() -> j.Job:
     return run
 
 
+def proof(job: j.Job, i: int) -> j.Receipt:
+    assert job.approval
+    item = job.plan.selections[i]
+    origin = running() if item.disposition == "duplicate" else job
+    assert origin.approval
+    return j.Receipt(
+        id=UUID(int=100 + i),
+        effect=job.plan.item_key(item),
+        operation="skip" if item.disposition == "excluded" else "collect",
+        job=origin.id,
+        command=j.replay_key(origin.plan, origin.approval),
+        plan_hash=origin.plan.fingerprint(),
+    )
+
+
 def test_receipt_cursor_cancel() -> None:
     job = running()
     p = job.plan
@@ -394,10 +409,12 @@ def test_receipt_cursor_cancel() -> None:
         for step, index in enumerate(order):
             rows = list(state.results)
             rows[index] = change(
-                rows[index], status="committed", receipt=UUID(int=100 + index)
+                rows[index], status="committed", receipt=proof(job, index)
             )
             nxt = change(state, results=tuple(rows))
-            state.check_next(nxt, live(p), worker=job.lease)
+            state.check_next(
+                nxt, live(p), worker=job.lease, confirmed=(proof(job, index),)
+            )
             assert nxt.cursor == (2 if step else int(index == 0))
             with pytest.raises(ValueError):
                 nxt.check_next(state, live(p), worker=job.lease)
@@ -417,16 +434,16 @@ def test_retry_fence() -> None:
     ctx = live(run.plan)
     assert run.lease
     one, two = run.results
-    ok = change(two, status="committed", receipt=UUID(int=100))
+    ok = change(two, status="committed", receipt=proof(run, 1))
     err = change(one, status="failed", error="TEMPORARY")
     partial = change(run, state="partial", lease=None, results=(err, ok))
-    run.check_next(partial, ctx, worker=run.lease)
+    run.check_next(partial, ctx, worker=run.lease, confirmed=(proof(run, 1),))
     assert partial.cursor == 0
     delay = NOW + timedelta(milliseconds=1003)
     failed = change(
         partial, state="failed-retryable", backoff_ms=1000, jitter_ms=3, retry_at=delay
     )
-    run.check_next(failed, ctx, worker=run.lease)
+    run.check_next(failed, ctx, worker=run.lease, confirmed=(proof(run, 1),))
     queued = change(
         run, state="queued", retry_count=1, lease=None, results=failed.results
     )
@@ -580,10 +597,13 @@ def test_skip_and_cancel_preserve_committed_prefix() -> None:
     lease = change(r.lease, plan_hash=p.fingerprint())
     before = change(r, plan=p, approval=approval(p), lease=lease)
     skip = change(
-        before.results[0], status="skipped", receipt=UUID(int=88), skipped_by=U.actor
+        before.results[0],
+        status="skipped",
+        receipt=proof(before, 0),
+        skipped_by=U.actor,
     )
     after = change(before, results=(skip, before.results[1]))
-    before.check_next(after, live(p), worker=lease)
+    before.check_next(after, live(p), worker=lease, confirmed=(proof(before, 0),))
     assert after.cursor == 1
     cancelled = change(after, state="cancelled", lease=None)
     after.check_next(cancelled, live(p), canceller=U)
@@ -625,3 +645,322 @@ def test_schema_and_frozen_revalidation() -> None:
         change(p, network=0)
     with pytest.raises(ValueError):
         change(p, stage=change(p.stage, expires_at=NOW))
+
+
+def classified(first: str = "collect", second: str = "collect") -> j.Job:
+    job = running()
+    assert job.lease
+    p = change(
+        job.plan,
+        selections=tuple(
+            change(s, disposition=d)
+            for s, d in zip(job.plan.selections, (first, second), strict=True)
+        ),
+    )
+    key = UUID(int=55)
+    return change(
+        job,
+        id=key,
+        plan=p,
+        approval=change(approval(p), request_key="next"),
+        lease=change(
+            job.lease,
+            job=key,
+            plan_hash=p.fingerprint(),
+            until=NOW + timedelta(seconds=1),
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "a,b",
+    [
+        ("duplicate", "duplicate"),
+        ("excluded", "excluded"),
+        ("duplicate", "collect"),
+        ("collect", "duplicate"),
+        ("duplicate", "excluded"),
+    ],
+)
+def test_noop_and_mixed(a: str, b: str) -> None:
+    job = classified(a, b)
+    p = job.plan
+    old = running().plan
+    e = envelope(message(), change(message(), order=1, external_id="m2"))
+    old.bind(e)
+    p.bind(e)
+    assert j.replay(running(), p, approval(p), live(p)) == "conflict"
+    for order in permutations(range(2)):
+        before = job
+        for i in order:
+            s = p.selections[i]
+            assert j.compare_item(old.selections[i], s, old, p) == "replay"
+            receipt = proof(job, i)
+            rows = list(before.results)
+            rows[i] = change(
+                rows[i],
+                receipt=receipt,
+                status={
+                    "duplicate": "replayed",
+                    "excluded": "skipped",
+                    "collect": "committed",
+                }[s.disposition],
+                skipped_by=U.actor if s.disposition == "excluded" else None,
+            )
+            after = change(before, results=tuple(rows))
+            with pytest.raises(PermissionError):
+                before.check_next(after, live(p), worker=job.lease)
+            with pytest.raises(PermissionError):
+                before.check_next(
+                    after,
+                    live(p),
+                    worker=job.lease,
+                    confirmed=(change(receipt, id=UUID(int=777)),),
+                )
+            before.check_next(after, live(p), worker=job.lease, confirmed=(receipt,))
+            before = after
+        done = change(before, state="succeeded", lease=None)
+        before.check_next(done, live(p), worker=job.lease)
+        assert done.cursor == 2
+        assert done.counts == {
+            "committed": (a, b).count("collect"),
+            "skipped": (a, b).count("excluded"),
+            "replayed": (a, b).count("duplicate"),
+            "pending": 0,
+            "failed": 0,
+        }
+
+
+@pytest.mark.parametrize("bad", ["missing", "unsupported", "conflict"])
+def test_partial_replay(bad: str) -> None:
+    job = classified("duplicate", bad)
+    one, two = job.results
+    replayed = change(one, status="replayed", receipt=proof(job, 0))
+    for status in ("committed", "replayed", "skipped"):
+        with pytest.raises(ValueError):
+            change(
+                job,
+                results=(
+                    replayed,
+                    change(
+                        two,
+                        status=status,
+                        receipt=proof(job, 1),
+                        skipped_by=U.actor if status == "skipped" else None,
+                    ),
+                ),
+            )
+    partial = change(
+        job,
+        state="partial",
+        lease=None,
+        results=(replayed, change(two, status="failed", error=bad.upper())),
+    )
+    job.check_next(
+        partial, live(job.plan), worker=job.lease, confirmed=(proof(job, 0),)
+    )
+    assert partial.cursor == 1 and partial.counts["failed"] == 1
+
+
+def test_receipt_binding() -> None:
+    job = classified("duplicate", "duplicate")
+    p = job.plan
+    assert job.approval
+    s = p.selections[0]
+    receipt = proof(job, 0)
+    for other in (
+        change(p, processor="new"),
+        change(p, stage=change(p.stage, policy_revision=2)),
+        change(p, stage=change(p.stage, redaction_revision=3)),
+        change(p, retention="report-only"),
+        change(
+            p, selections=(change(s, selected_digest=digest("other")), p.selections[1])
+        ),
+    ):
+        assert j.compare_item(s, other.selections[0], p, other) == "conflict"
+    for invalid in (
+        UUID(int=99),
+        change(receipt, effect=digest("other scope")),
+        change(receipt, operation="skip"),
+        change(receipt, job=job.id),
+        change(receipt, command=j.replay_key(p, job.approval)),
+        change(receipt, plan_hash=p.fingerprint()),
+    ):
+        with pytest.raises(ValueError):
+            change(
+                job,
+                results=(
+                    change(job.results[0], status="replayed", receipt=invalid),
+                    job.results[1],
+                ),
+            )
+    with pytest.raises(ValueError):
+        change(
+            job,
+            results=tuple(
+                change(
+                    row, status="replayed", receipt=change(proof(job, i), id=receipt.id)
+                )
+                for i, row in enumerate(job.results)
+            ),
+        )
+
+
+def recovery(job: j.Job, *outcomes: str) -> j.Recovery:
+    assert job.lease
+    indices = [
+        i
+        for i, r in enumerate(job.results)
+        if not r.receipt and r.error in (None, "TEMPORARY")
+    ]
+    return j.Recovery.model_validate(
+        {
+            "snapshot": job.fingerprint(),
+            "lease": job.lease,
+            "jitter_ms": 1000,
+            "observations": tuple(
+                {
+                    "identity": job.results[i].identity,
+                    "outcome": o,
+                    "receipt": proof(job, i) if o == "found" else None,
+                }
+                for i, o in zip(indices, outcomes, strict=True)
+            ),
+        }
+    )
+
+
+@pytest.mark.parametrize("delta", [-1, 0, 1])
+def test_expired_reclaim(delta: int) -> None:
+    job = classified()
+    assert job.lease
+    ctx = change(live(job.plan), now=job.lease.until + timedelta(microseconds=delta))
+    report = recovery(job, "found", "absent")
+    if delta < 0:
+        with pytest.raises(PermissionError):
+            job.reconcile(report, ctx)
+        return
+    failed = job.reconcile(report, ctx)
+    assert failed.cursor == 1 and failed.state == "failed-retryable"
+    assert failed.retry_at == ctx.now + timedelta(seconds=2)
+    with pytest.raises(PermissionError):
+        job.check_next(failed, ctx, worker=job.lease, confirmed=(proof(job, 0),))
+    with pytest.raises(ValueError):
+        failed.reconcile(report, ctx)
+    queued = change(
+        failed, state="queued", retry_count=1, retry_at=None, jitter_ms=0, backoff_ms=0
+    )
+    with pytest.raises(ValueError):
+        failed.check_next(queued, ctx)
+    ready = change(ctx, now=failed.retry_at)
+    failed.check_next(queued, ready)
+    lease = change(job.lease, worker=UUID(int=90), fence=2, until=END)
+    resumed = change(queued, state="running", lease=lease, fence=2)
+    queued.check_next(resumed, ready, worker=lease)
+    with pytest.raises(PermissionError):
+        resumed.check_next(resumed, ready, worker=job.lease)
+    done = change(
+        resumed,
+        state="succeeded",
+        lease=None,
+        results=(
+            failed.results[0],
+            change(job.results[1], status="committed", receipt=proof(job, 1)),
+        ),
+    )
+    resumed.check_next(done, ready, worker=lease, confirmed=(proof(job, 1),))
+
+
+def test_reconcile_guards() -> None:
+    job = classified()
+    assert job.lease
+    ctx = change(live(job.plan), now=job.lease.until)
+    report = recovery(job, "found", "found")
+    assert job.reconcile(report, ctx).state == "succeeded"
+    a, b = report.observations
+    for bad in (
+        change(report, snapshot=digest("stale")),
+        change(report, lease=change(job.lease, fence=2)),
+        change(report, observations=(a,)),
+        change(report, observations=(b, a)),
+        change(report, observations=(a, a)),
+        change(report, observations=(change(a, receipt=proof(job, 1)), b)),
+    ):
+        with pytest.raises((ValueError, PermissionError)):
+            job.reconcile(bad, ctx)
+    for denied in (
+        change(ctx, now=END),
+        change(ctx, operational=False),
+        change(ctx, source_active=False),
+        change(ctx, reviewer=change(U, grants_revision=2)),
+        change(ctx, submitter=change(A, generation=2)),
+        change(ctx, policy_revision=2),
+        change(ctx, redaction_revision=3),
+        change(ctx, input_digest=digest("new")),
+    ):
+        with pytest.raises(PermissionError):
+            job.reconcile(report, denied)
+    one = change(
+        job,
+        results=(
+            change(job.results[0], status="committed", receipt=proof(job, 0)),
+            job.results[1],
+        ),
+    )
+    with pytest.raises(PermissionError):
+        one.reconcile(report, ctx)
+    blocked = one.reconcile(recovery(one, "uncertain"), ctx)
+    assert (
+        blocked.state == "blocked"
+        and blocked.cursor == 1
+        and blocked.results[0] == one.results[0]
+    )
+    assert one.reconcile(recovery(one, "absent"), ctx).results[0] == one.results[0]
+    assert (
+        one.reconcile(
+            recovery(one, "absent"), change(ctx, now=END - timedelta(seconds=2))
+        ).state
+        == "blocked"
+    )
+    for n in range(6):
+        run = change(
+            job, retry_count=n, fence=n + 1, lease=change(job.lease, fence=n + 1)
+        )
+        result = run.reconcile(recovery(run, "absent", "absent"), ctx)
+        assert result.state == ("failed-retryable" if n < 5 else "blocked")
+        assert result.backoff_ms == (1000 * 2**n if n < 5 else 0)
+
+
+def test_resolution_scope_and_policy() -> None:
+    job = classified("duplicate", "excluded")
+    assert job.lease
+    ctx = change(live(job.plan), now=job.lease.until)
+    report = recovery(job, "found", "found")
+    done = job.reconcile(report, ctx)
+    assert done.state == "succeeded" and done.counts["committed"] == 0
+    original = running().plan
+    other = change(T, project=UUID(int=89))
+    for foreign in (
+        change(
+            original,
+            target=other,
+            reviewer=change(U, target=other),
+            stage=change(original.stage, submitter=change(A, target=other)),
+        ),
+        change(original, stage=change(original.stage, policy_revision=2)),
+        change(original, processor="v2"),
+    ):
+        wrong = change(proof(job, 0), effect=foreign.item_key(foreign.selections[0]))
+        first, second = report.observations
+        with pytest.raises(ValueError):
+            job.reconcile(
+                change(report, observations=(change(first, receipt=wrong), second)), ctx
+            )
+    for bad in (
+        change(proof(job, 1), plan_hash=digest("wrong")),
+        change(proof(job, 1), command=digest("wrong")),
+    ):
+        with pytest.raises(ValueError):
+            change(
+                done, results=(done.results[0], change(done.results[1], receipt=bad))
+            )

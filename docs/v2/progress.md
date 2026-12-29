@@ -610,3 +610,7 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 [P6-01 개발 인계](../handoff/results/P6-01-de9f57d.md) — `de9f57d`에서 Python 3.12·3.13 각 919개, Node 203개, Ruff·Pyright와 python-v2/Architecture 성공. Legacy ci는 macOS 서버 hosted runner 미배정으로 5회 취소되어 failure다. 해당 테스트 미실행, 정책 면제 없음. 동일 SHA CI 재확인과 독립 검수 대기.
 
 - [P6-01 독립 검수 FAIL (F01/F02)](../handoff/reviews/P6-01-de9f57d.md) — 정확 SHA Python/Architecture 7/7 성공(원격 Ubuntu 각 909 pass/10 skip, Chromium 14 pass); Legacy macOS server 취소, step 없음/로그 404. 정확 코드 별도 Python/Pydantic 실행에서 동일 항목 collect→duplicate가 conflict이고 duplicate/no-op 완료 표현 불가(F01), 유효 승인 중 worker lease 만료 후 확정된 재개 경로 없음(F02). 전체 locked suite 독립 미실행(pytest 미설치), 개발/CI 기록 대조. Legacy 관련 변경 없음; 조건부 단계 CI 정책안의 이 diff 적용 권고, 미통과를 success로 표시하지 않고 main 전 전체 CI 유지. P6-01 보완 및 독립 재검수만 허용, P6-02 미착수.
+
+### P6-01 F01/F02 보완
+
+[ADR-0032](adr/0032-collector-contract.md)의 효과 비교와 명령 승인을 분리하고 기존 영수증 재사용, 명시 제외, 만료 임대 조정과 재획득을 내부 계약에 반영했다. 합성 계약 58건 통과. 실제 worker·영수증 조회·DB CAS는 미구현이다. 전체 회귀와 구현 SHA CI는 후속 인계에 기록하며 독립 재검수 전 P6-02는 대기한다.

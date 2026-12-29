@@ -307,8 +307,11 @@ class Plan(Contract):
         return canonical_hash(
             (
                 "collector.item.v1",
-                selection.identity,
-                selection.selected_digest,
+                self.target.model_dump(mode="json"),
+                self.reviewer.actor,
+                self.stage.submitter.actor,
+                self.stage.policy_revision,
+                selection.model_dump(mode="json", exclude={"index", "disposition"}),
                 self.processor,
                 self.retention,
                 self.stage.redaction_revision,

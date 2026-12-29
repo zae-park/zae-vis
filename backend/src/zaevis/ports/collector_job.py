@@ -56,16 +56,28 @@ _EDGES: dict[State, set[State]] = {
 }
 
 
+class Receipt(Value):
+    id: UUID
+    effect: Digest
+    operation: Literal["collect", "skip"]
+    job: UUID
+    command: Digest
+    plan_hash: Digest
+
+
 class Result(Value):
     identity: Digest
-    status: Literal["pending", "committed", "skipped", "failed"]
-    receipt: UUID | None = None
+    status: Literal["pending", "committed", "replayed", "skipped", "failed"]
+    receipt: Receipt | None = None
     error: Code | None = None
     skipped_by: UUID | None = None
 
     @model_validator(mode="after")
     def outcome(self) -> Self:
-        require((self.receipt is not None) == (self.status in ("committed", "skipped")))
+        require(
+            (self.receipt is not None)
+            == (self.status in ("committed", "replayed", "skipped"))
+        )
         require((self.error is not None) == (self.status == "failed"))
         require((self.skipped_by is not None) == (self.status == "skipped"))
         return self
@@ -77,6 +89,26 @@ class Lease(Value):
     worker: UUID
     fence: Revision
     until: Stamp
+
+
+class Observation(Value):
+    identity: Digest
+    outcome: Literal["found", "absent", "uncertain"]
+    receipt: Receipt | None = None
+
+    @model_validator(mode="after")
+    def paired(self) -> Self:
+        require((self.outcome == "found") == (self.receipt is not None))
+        return self
+
+
+class Recovery(Value):
+    """Server-only lookup results bound to the exact pre-recovery snapshot."""
+
+    snapshot: Digest
+    lease: Lease
+    observations: Annotated[tuple[Observation, ...], Field(max_length=64)]
+    jitter_ms: Annotated[int, Field(ge=0, le=1000)] = 0
 
 
 class Job(Contract):
@@ -131,37 +163,58 @@ class Job(Contract):
             require(self.retry_count == self.fence)
         if self.state in ("running", "failed-retryable", "partial", "succeeded"):
             require(self.retry_count + 1 == self.fence)
+        command = replay_key(self.plan, self.approval) if self.approval else None
         receipts: set[UUID] = set()
-        failed = committed = pending = 0
         for result, selection in zip(self.results, self.plan.selections, strict=True):
             require(result.identity == selection.identity)
             if result.receipt:
-                require(result.receipt not in receipts)
-                receipts.add(result.receipt)
-            if result.status == "committed":
-                require(selection.disposition == "collect")
-                committed += 1
-            elif result.status == "skipped":
-                require(
-                    result.skipped_by == self.plan.reviewer.actor
-                    and selection.disposition == "excluded"
-                )
-            elif result.status == "failed":
-                failed += 1
-            else:
-                pending += 1
+                proof = result.receipt
+                require(proof.id not in receipts)
+                receipts.add(proof.id)
+                require(proof.effect == self.plan.item_key(selection))
+                if self.approval is None:
+                    raise ValueError("missing approval")
+                if result.status == "replayed":
+                    require(
+                        selection.disposition == "duplicate"
+                        and proof.operation == "collect"
+                        and proof.job != self.id
+                        and proof.command != command
+                        and proof.plan_hash != self.approval.plan_hash
+                    )
+                else:
+                    require(
+                        proof.job == self.id
+                        and proof.command == command
+                        and proof.plan_hash == self.approval.plan_hash
+                    )
+                    if result.status == "skipped":
+                        require(
+                            selection.disposition == "excluded"
+                            and proof.operation == "skip"
+                            and result.skipped_by == self.plan.reviewer.actor
+                        )
+                    else:
+                        require(
+                            selection.disposition == "collect"
+                            and proof.operation == "collect"
+                        )
+        counts = self.counts
+        pending, failed = counts["pending"], counts["failed"]
         if self.state in ("preview-ready", "approved"):
             require(not self.fence and not self.retry_count)
         if not self.fence:
             require(pending == len(self.results))
         if self.state == "succeeded":
-            require(not failed and not pending and committed > 0)
+            require(not failed and not pending)
         if self.state == "partial":
-            require(committed > 0 and failed > 0 and not pending)
+            require(bool(receipts) and failed > 0 and not pending)
         if self.state == "failed-retryable":
             require(
                 self.retry_count < 5
                 and self.retry_at is not None
+                and self.approval is not None
+                and self.retry_at < self.approval.expires_at
                 and self.backoff_ms == 1000 * 2**self.retry_count
                 and any(r.error == "TEMPORARY" for r in self.results)
             )
@@ -172,6 +225,70 @@ class Job(Contract):
         if any(r.error == "UNCERTAIN" for r in self.results):
             require(self.state == "blocked")
         return self
+
+    @property
+    def counts(self) -> dict[str, int]:
+        return {
+            status: sum(r.status == status for r in self.results)
+            for status in ("committed", "replayed", "skipped", "failed", "pending")
+        }
+
+    def reconcile(self, recovery: Recovery, current: Current) -> Self:
+        """Propose a CAS replacement. Only a trusted server can certify absence."""
+        if self.state != "running" or not self.lease or not self.approval:
+            raise ValueError("no running lease")
+        current.authorize(self.plan, self.approval)
+        unavailable(
+            recovery.snapshot == self.fingerprint()
+            and recovery.lease == self.lease
+            and current.now >= self.lease.until
+        )
+        rows = list(self.results)
+        unresolved = (
+            i
+            for i, r in enumerate(rows)
+            if not r.receipt and r.error in (None, "TEMPORARY")
+        )
+        for i, reading in zip(unresolved, recovery.observations, strict=True):
+            selection = self.plan.selections[i]
+            require(reading.identity == selection.identity)
+            if reading.receipt:
+                skip = selection.disposition == "excluded"
+                rows[i] = Result(
+                    identity=reading.identity,
+                    receipt=reading.receipt,
+                    status="skipped"
+                    if skip
+                    else "replayed"
+                    if selection.disposition == "duplicate"
+                    else "committed",
+                    skipped_by=self.plan.reviewer.actor if skip else None,
+                )
+            else:
+                rows[i] = Result(
+                    identity=reading.identity,
+                    status="failed",
+                    error="TEMPORARY" if reading.outcome == "absent" else "UNCERTAIN",
+                )
+        fields = self.model_dump()
+        fields.update(results=tuple(rows), lease=None, state="blocked")
+        errors = {r.error for r in rows if r.error}
+        if not errors:
+            fields.update(state="succeeded")
+        elif "UNCERTAIN" not in errors:
+            if "TEMPORARY" in errors:
+                delay = 1000 * 2**self.retry_count
+                at = current.now + timedelta(milliseconds=delay + recovery.jitter_ms)
+                if self.retry_count < 5 and at < self.approval.expires_at:
+                    fields.update(
+                        state="failed-retryable",
+                        backoff_ms=delay,
+                        jitter_ms=recovery.jitter_ms,
+                        retry_at=at,
+                    )
+            elif any(r.receipt for r in rows):
+                fields.update(state="partial")
+        return type(self).model_validate(fields)
 
     def visible(self, viewer: Principal) -> tuple[Result, ...]:
         viewer.allow("read", self.plan.target)
@@ -184,6 +301,7 @@ class Job(Contract):
         current: Current,
         *,
         worker: Lease | None = None,
+        confirmed: tuple[Receipt, ...] = (),
         canceller: Principal | None = None,
         envelope: Envelope | None = None,
     ) -> None:
@@ -194,6 +312,8 @@ class Job(Contract):
         )
         now = current.now
         unavailable(current.operational)
+        if self.lease and worker is not None:
+            unavailable(worker == self.lease and now < self.lease.until)
         if new.state == "approved":
             if new.approval is None or envelope is None:
                 raise ValueError("reviewed input required")
@@ -240,6 +360,15 @@ class Job(Contract):
             unavailable(worker == self.lease and now < self.lease.until)
         if not self.lease or new.state == "cancelled":
             require(new.results == self.results)
+        # Independent server lookup, never populated from the proposed snapshot.
+        unavailable(
+            confirmed
+            == tuple(
+                r.receipt
+                for old, r in zip(self.results, new.results, strict=True)
+                if r.receipt and not old.receipt
+            )
+        )
         for old, result in zip(self.results, new.results, strict=True):
             if old.receipt or old.error not in (None, "TEMPORARY"):
                 require(result == old)
@@ -266,9 +395,7 @@ def compare_item(
     require(old in previous.selections and new in current.selections)
     if old.identity != new.identity:
         return "new"
-    if old.model_dump(exclude={"index"}) != new.model_dump(
-        exclude={"index"}
-    ) or previous.item_key(old) != current.item_key(new):
+    if previous.item_key(old) != current.item_key(new):
         return "conflict"
     return "replay"
 
