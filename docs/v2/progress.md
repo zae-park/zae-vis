@@ -614,3 +614,5 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 ### P6-01 F01/F02 보완
 
 [ADR-0032](adr/0032-collector-contract.md)의 효과 비교와 명령 승인을 분리하고 기존 영수증 재사용, 명시 제외, 만료 임대 조정과 재획득을 내부 계약에 반영했다. 합성 계약 58건 통과. 실제 worker·영수증 조회·DB CAS는 미구현이다. 전체 회귀와 구현 SHA CI는 후속 인계에 기록하며 독립 재검수 전 P6-02는 대기한다.
+
+[P6-01 F01/F02 개발 인계](../handoff/results/P6-01-12d9487.md) — 12d9487 로컬 Python 3.12·3.13 각 933개, Node 203개와 CI 범위 Ruff·Pyright 통과. 원격 Architecture 포함 6/7 성공. macOS Python 3.13 및 Legacy desktop이 재시도에서도 runner 미배정으로 취소되어 두 workflow failure. 정확 SHA 검증 및 독립 재검수 대기.
