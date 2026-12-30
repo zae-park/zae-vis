@@ -618,3 +618,5 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 [P6-01 F01/F02 개발 인계](../handoff/results/P6-01-12d9487.md) — 12d9487 로컬 Python 3.12·3.13 각 933개, Node 203개와 CI 범위 Ruff·Pyright 통과. 원격 Architecture 포함 6/7 성공. macOS Python 3.13 및 Legacy desktop이 재시도에서도 runner 미배정으로 취소되어 두 workflow failure. 정확 SHA 검증 및 독립 재검수 대기.
 
 - [P6-01 독립 재검수 — 계약 보완 PASS / CI BLOCKED](../handoff/reviews/P6-01-12d9487.md) — 정확 12d9487의 독립 합성 207개 판정에서 F01/F02 해소. 원격 Python/Architecture 6/7 성공(Ubuntu 각 923 pass/10 skip, Chromium 14 pass); macOS Python 3.13 및 Legacy desktop 취소(steps 없음/logs 404). 두 취소 작업 단일 재실행 요청 후 queued 확인. Legacy는 이 diff에 한해 조건부 단계 gate 적용 승인, workflow/보호 및 최종 main 전체 CI 유지. 독립 locked 전체 suite 미실행. 필수 Python CI 성공 전 최종 PASS/P6-02 인계 금지.
+
+- P6-01 CI 추가 확인: 양 취소 작업의 추가 재실행도 cancelled(steps 없음). Legacy package/release도 cancelled. 재실행 반복 중단, 필수 Python CI BLOCKED 유지. 코드 보완 추가 요청 없음.
