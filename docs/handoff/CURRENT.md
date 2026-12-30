@@ -1,6 +1,6 @@
 # P6-01 — Collector Port / Agent Import 계약 및 기준선 검증
 
-상태: ACTIVE — 독립 FAIL F01/F02 보완만 허용. [독립 검수](reviews/P6-01-de9f57d.md), [개발 결과](results/P6-01-de9f57d.md), 검수 구현 `de9f57d2bec492d07d60bda57d54576fe0fb064c`. Phase 5 [최종 PASS](reviews/P5-10-a9e341e.md), [보존 지시](tasks/P5-10.md), [블로그 인계 #16](https://github.com/zae-park/zae-park.github.io/issues/16). Phase 6 설계 기준 Runtime dev `51da42601cdf048ec588bca6261dfde168fe74db`, 착수 문서 기준 dev `0f2ecef5f5ed508b8281d63a4c31a3c40b77f86f`. [Phase 6 설계 및 C01–C10](../v2/phase6-design.md#p6-01-구체-수용-기준-c01c10) / [로드맵](../v2/roadmap.md) / [관찰 경계](../v2/agent-observation-boundary.md).
+상태: BLOCKED — F01/F02 독립 재검수 계약 보완 PASS, 정확 SHA `12d9487d09725aab1c09385356390adea2d686f7` 필수 Python macOS 3.13 CI 대기. [최신 독립 재검수](reviews/P6-01-12d9487.md). 아래 보완 지시는 이력으로 유지하며 추가 코드 변경은 요청하지 않는다. [독립 검수](reviews/P6-01-de9f57d.md), [개발 결과](results/P6-01-de9f57d.md), 검수 구현 `de9f57d2bec492d07d60bda57d54576fe0fb064c`. Phase 5 [최종 PASS](reviews/P5-10-a9e341e.md), [보존 지시](tasks/P5-10.md), [블로그 인계 #16](https://github.com/zae-park/zae-park.github.io/issues/16). Phase 6 설계 기준 Runtime dev `51da42601cdf048ec588bca6261dfde168fe74db`, 착수 문서 기준 dev `0f2ecef5f5ed508b8281d63a4c31a3c40b77f86f`. [Phase 6 설계 및 C01–C10](../v2/phase6-design.md#p6-01-구체-수용-기준-c01c10) / [로드맵](../v2/roadmap.md) / [관찰 경계](../v2/agent-observation-boundary.md).
 
 ## 구현 범위
 
@@ -19,3 +19,8 @@ Phase 6 설계의 C01–C10 전부. P6-02 실행 설계(원자적 ingest, 권한
 - F01: 동일 원본의 collect→duplicate을 변조 conflict로 처리하지 않도록 효과/내용 identity와 분류 상태를 분리. 신뢰된 기존 receipt 조회로 신규 effect 없는 duplicate 처리, 사용자 승인 skip 및 all-duplicate/all-excluded no-op 종료, cursor와 부분 실패 정합성. 미확인/타 범위/다른 hash 및 정책의 receipt 또는 명령은 거절. 관련 반례 및 regression matrix는 검수 보고서 참조.
 - F02: 승인 유효 중 worker lease 만료의 신뢰된 회수/receipt reconciliation 및 재개 전이. 확인된 committed 결과 보존, 확정 미실행만 새 fence로 재개, 불확정 blocked, 이전 worker/권한·정책·승인 만료/복구본 거절. 동시 회수 CAS 계약 및 backoff/retry 경계. 실제 worker DB 구현 금지.
 - 기존 C01–C10 유지. 새 정확 SHA Python/Architecture 필수 및 legacy 영향 diff/실행 상태를 분리 보고. 이전 macOS server 취소를 PASS로 표시 금지. 무관한 legacy 실패/취소는 단계 gate의 조건부 적용 권고, 사용자/리뷰어 정책 승인 전 workflow/보호 변경 금지; main 전체 CI 유지. 동일 항목 무한 재시도 금지. 독립 재검수 전 P6-02 착수 금지.
+
+## 최신 독립 재검수 (2026-12-30 KST)
+
+- F01/F02 독립 합성 207개 판정 통과. Python/Architecture 6/7 성공, macOS 3.13 취소 작업 재실행 queued. 조건부 Legacy 단계 gate의 해당 SHA 적용 승인(미실행은 성공 아님, 최종 main 전체 CI 필수). [검수 및 CI 근거](reviews/P6-01-12d9487.md).
+- 정확 SHA 필수 Python CI 완료 전 P6-02 금지. 성공 시 reviewer 최종 PASS 및 상세 실행 설계/인계 등록. 추가 코드 변경 없이 CI 상태만 확인한다.
