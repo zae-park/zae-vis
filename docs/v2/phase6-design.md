@@ -86,7 +86,7 @@ flowchart LR
 | ID | 범위 | 독립 검수 핵심 |
 |---|---|---|
 | P6-01 | 기준 코드·계약 대조, Collector/Envelope/Import Plan/Job/retention/adapter status strict schemas와 합성 계약 테스트. 기존 Event/Artifact/Command/migration/권한/Legacy/Package/LLM 경계 충돌 검토, ADR 작성 | C01–C10 아래. 실행 writer/API/공개 capabilities/DB migration 아직 열지 않음 |
-| P6-02 | 승인/스테이징/파일 검사, bounded text/file ingest + Event/Artifact 원자적 저장, prepare/apply/receipt | scope/actor/digest/비밀/경로 이탈/replay/rollback/crash, stale plan, 기존 P5 회귀 |
+| P6-02 | [승인/스테이징/파일 검사, bounded text/file ingest + Event/Artifact 원자적 저장, prepare/apply/receipt](phase6-p6-02-design.md) | scope/actor/digest/비밀/경로 이탈/replay/rollback/crash, stale plan, 기존 P5 회귀 |
 | P6-03 | 내구성 ingestion Job/worker/queue, checkpoint/incremental/retry/monitoring 및 복구/철회 | 동시 claim, worker fence, crash 각 경계, cursor 누락·부분 성공, restart/restore 차단, migration/backup v11→신규 필요 시 |
 | P6-04 | Portable Agent Import v1 + 텍스트/MD/export adapter, provider matrix, 미리보기/분기/role/원본/정제 | 잘못된 export schema·동일 ID 변조·중복 반복·주입·권한·부분 실패. 제품별 fixture/지원 증거, 상태/권한 자동 이전 없음 |
 | P6-05 | 오디오 파일 / foreground 앱 직접 녹음 UI 및 staging, 보존 동의 / STT port+deterministic adapter | synthetic WAV, 명시 녹음/정지/취소, 권한 거절/interruption, 보존/원본 경계, browser fixture 실제 UI. native 미입증 분리 |
