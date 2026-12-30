@@ -629,3 +629,8 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 ## CI 운영 개선 (2026-12-30 KST)
 
 기존 P6-01 정확 SHA의 추가 취소 job annotations에서 `Canceling since a higher priority waiting request` (python-v2/legacy dev concurrency group)를 관측했다. 이후 문서 SHA 7617c92 Python macOS에서는 별도로 hosted runner 미배정 및 `Internal server error`도 관측했다. 전자는 dev SHA/event별 concurrency 분리로 예방하고, 후자는 GitHub 실행기 상황에 의존한다. 두 workflow의 `main`/PR 취소 정책, 전체 테스트 matrix, trigger, 권한, release 및 필수 gate 유지. 관련 기록은 한 커밋에 모으며 정확 SHA의 취소 job만 선별 재실행한다. 기존 구현 SHA의 실제 CI 성공으로만 차단 해제한다. [운영 규칙](../handoff/README.md#ci-operation-exact-sha).
+
+
+## P6-01 최종 독립 재검수 PASS / P6-02 인계 (2026-12-30 KST)
+
+[최종 검수](../handoff/reviews/P6-01-12d9487.md): 정확 구현 12d9487 Python/Architecture 필수 7/7 성공, 마지막 macOS Python 3.13 실제 로그 Ruff/Pyright 성공, 922 passed/11 skipped. 기존 독립 207개 판정과 결합해 C01–C10 PASS. 같은 SHA Legacy 5/6 및 기존 한정 예외 유지(취소를 성공 표시하지 않음), CI 운영 개선 bb03820은 Python 7/7 및 Legacy 6/6 성공, release 3 skip. 전체 suite 독립 재실행 없음. [P6-02 상세 설계 D01–D12](phase6-p6-02-design.md) 내부 단일 항목 수집 및 v12 구현 착수 가능; CURRENT 인계, P6-02 실제 구현은 미착수. P6-03/public/main 금지.

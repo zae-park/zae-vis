@@ -1,6 +1,6 @@
 # P6-02 — 승인된 입력의 안전한 원자적 수집 (상세 설계)
 
-2026-12-30 KST | **설계 확정 / 구현 착수 보류**. 기준 Runtime [12d9487](https://github.com/zae-park/zae-vis/commit/12d9487d09725aab1c09385356390adea2d686f7). [Phase 6 설계](phase6-design.md), [ADR-0032](adr/0032-collector-contract.md), [P6-01 독립 재검수](../handoff/reviews/P6-01-12d9487.md). P6-01 F01/F02 계약 보완 독립 검증 207개 통과, 필수 Python macOS 3.13 CI 미통과. 이 문서는 구현 가능한 명세이지 실행 허가가 아니다. 정확 SHA CI 성공과 P6-01 최종 PASS 및 CURRENT 승계 이전에 코드/SQL/공개 경로 변경 금지. 최신 dev runtime 차이가 생기면 설계와 기준 SHA를 다시 대조한다.
+2026-12-30 KST | **설계 확정 / 내부 구현 착수 가능**. 기준 Runtime [12d9487](https://github.com/zae-park/zae-vis/commit/12d9487d09725aab1c09385356390adea2d686f7). [Phase 6 설계](phase6-design.md), [ADR-0032](adr/0032-collector-contract.md), [P6-01 독립 재검수](../handoff/reviews/P6-01-12d9487.md). P6-01 F01/F02 계약 보완 독립 검증 207개 통과 및 정확 SHA 필수 Python/Architecture 7/7 성공으로 최종 PASS. [CURRENT](../handoff/CURRENT.md)에서 내부 구현을 인계한다. 공개 실행 경로 변경은 여전히 금지. 최신 dev runtime 차이가 생기면 설계와 기준 SHA를 다시 대조한다.
 
 ## 1. 목표와 단위 경계
 
