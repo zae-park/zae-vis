@@ -81,7 +81,7 @@ def test_bootstrap_membership_survives_upgrade_and_restart(runtime: Runtime, leg
             db.execute("PRAGMA application_id=27")
             SQLiteEvolutionStore(db, runtime.registry).bootstrap(scope, snapshots, (concept.ref,))
         (root / "runtime.json").write_text(json.dumps({"database": path.name, "registration": 27}), encoding="utf-8")
-        assert upgrade_runtime(path) == 11
+        assert upgrade_runtime(path) == 12
     else:
         EvolutionCommands(runtime.executor).bootstrap(user, "bootstrap", scope, snapshots, (concept.ref,))
     executor = SQLiteCommandExecutor(path, runtime.registry, lambda _db, _actor: tuple(runtime.grants))
@@ -103,7 +103,7 @@ def test_bootstrap_membership_survives_upgrade_and_restart(runtime: Runtime, leg
     commands.submit_knowledge(user, "submit", valid)
     assert commands.review_knowledge(user, "approve", scope, valid.id, ReviewChoice.APPROVE).result.after_revision == 1
     destination = runtime.root.with_name(runtime.root.name + "-bootstrap-backup")
-    assert BackupService(path.parent).backup(destination).schema_version == 11
+    assert BackupService(path.parent).backup(destination).schema_version == 12
 
 
 def _artifact(runtime: Runtime, scope: Scope, source: SourceRef) -> SourceRef:

@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, NonNegativeInt
 
 from zaevis.domain.core import new_id
 from zaevis.domain.evidence import require_digest
+from zaevis.infrastructure.collector_history import check_history
 from zaevis.infrastructure.managed_files import (
     DATABASE_FILE,
     MANAGED_PREFIX,
@@ -166,6 +167,8 @@ def _inspect(path: Path) -> tuple[tuple[MigrationEntry, ...], tuple[str, ...], t
             raise ValueError("snapshot migration version or checksum unsupported")
         _verify_schema(connection, len(applied))
         _relation_checks(connection)
+        if len(applied) >= 12:
+            check_history(connection)
         rows = cast(list[tuple[Literal["event", "artifact_version"], str, str, str]], connection.execute("""
             SELECT 'event', id, payload_ref, payload_hash FROM event
             UNION ALL
@@ -308,3 +311,12 @@ class BackupService:
             }))
             publish_bundle(stage, destination, RESTORE_MARKER)
         return manifest
+
+
+def verify_collector_database(connection: sqlite3.Connection) -> None:
+    """Use the same schema and history checks before live collector operations."""
+    _verify_schema(connection, len(MIGRATIONS))
+    if connection.execute("PRAGMA foreign_key_check").fetchone() is not None:
+        raise ValueError("broken collector references")
+    _relation_checks(connection)
+    check_history(connection)

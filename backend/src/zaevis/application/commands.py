@@ -45,6 +45,8 @@ class CommandService:
         return self._executor.lookup(actor, scope, operation, key)
 
     def ingest_event(self, actor: Actor, key: str, event: Event) -> Receipt:
+        if event.source_instance.strip().casefold().startswith("collector:"):
+            raise ValueError("collector source namespace is reserved")
         if event.source_instance.startswith(("legacy:", "package:")):
             raise ValueError("legacy source namespace is reserved")
         def mutate(session: CommandSession) -> CommandResult:

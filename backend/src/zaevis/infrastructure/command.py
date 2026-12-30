@@ -9,6 +9,7 @@ from typing import cast
 from uuid import UUID
 
 from zaevis.domain.command import (
+    CollectorOperation,
     CommandEnvelope,
     CommandResult,
     Delivery,
@@ -93,7 +94,7 @@ def _permit(access: WorkAccess, scope: Scope, operation: Operation) -> None:
 
 
 def _lookup(
-    connection: sqlite3.Connection, actor: Actor, scope: Scope, operation: Operation | TaskOperation | RecoveryOperation, key: str,
+    connection: sqlite3.Connection, actor: Actor, scope: Scope, operation: Operation | TaskOperation | RecoveryOperation | CollectorOperation, key: str,
 ) -> Receipt | None:
     row = cast(_ReceiptRow | None, connection.execute("""
         SELECT id, request_hash, target_id, outcome, before_revision, after_revision,
@@ -150,7 +151,7 @@ class SQLiteCommandExecutor:
     def database_path(self) -> Path:
         return self._path
 
-    def _session(self, connection: sqlite3.Connection, access: WorkAccess) -> CommandSession:
+    def _session(self, connection: sqlite3.Connection, access: WorkAccess, scope: Scope | None = None) -> CommandSession:
         evolution = SQLiteEvolutionStore(connection, self._registry)
         return CommandSession(
             access,
@@ -161,12 +162,21 @@ class SQLiteCommandExecutor:
             SQLiteLifecycleStore(connection, self._path.parent),
             evolution,
             SQLiteActivationStore(connection, evolution, self._path.parent),
-            self._managed_reference,
+            lambda ref, digest: self._managed_reference(connection, scope, ref, digest),
         )
 
-    def _managed_reference(self, reference: str, digest: str) -> None:
+    def _managed_reference(self, connection: sqlite3.Connection, scope: Scope | None, reference: str, digest: str) -> None:
         if not reference.lower().startswith("managed:"):
             return
+        # General commands cannot relabel collector objects using just a guessed digest.
+        if scope is None or connection.execute("""
+            SELECT 1 FROM collector_effect WHERE selected=? AND NOT EXISTS (
+                SELECT 1 FROM event e WHERE e.workspace_id=? AND e.project_id IS ?
+                AND e.payload_ref=? AND e.redaction IS NULL
+                AND NOT EXISTS (SELECT 1 FROM collector_effect f WHERE f.event=e.id)
+            ) LIMIT 1
+        """, (digest, str(scope.workspace_id), str(scope.project_id) if scope.project_id else None, reference)).fetchone():
+            raise ValueError("invalid managed reference")
         if reference != MANAGED_PREFIX + digest:
             raise ValueError("invalid managed reference")
         try:
@@ -227,7 +237,7 @@ class SQLiteCommandExecutor:
                 if prior.envelope.request_hash != envelope.request_hash:
                     raise IdempotencyConflict("request key already used with different content")
                 return prior
-            session = self._session(connection, access)
+            session = self._session(connection, access, envelope.scope)
             if self._before_mutation is not None:
                 self._before_mutation(session, envelope)
             result = mutation(session)
@@ -313,3 +323,14 @@ class SQLiteOutbox:
                 WHERE event_id = ?
             """, (_stamp(now + delay), str(event_id)))
             return True
+
+
+def collector_lookup(connection: sqlite3.Connection, actor: Actor, scope: Scope, key: str) -> Receipt | None:
+    """Internal only, after collector authorization under the caller's lock."""
+    return _lookup(connection, actor, scope, CollectorOperation.APPLY, key)
+
+
+def collector_record(connection: sqlite3.Connection, receipt: Receipt) -> None:
+    if not connection.in_transaction or receipt.envelope.operation is not CollectorOperation.APPLY:
+        raise PermissionError("unsupported operation")
+    _record(connection, receipt)

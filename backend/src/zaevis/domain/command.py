@@ -13,6 +13,10 @@ from zaevis.domain.knowledge import utc
 from zaevis.domain.task_access import RecoveryOperation, TaskOperation
 
 
+class CollectorOperation(StrEnum):
+    APPLY = "collector.apply.v1"
+
+
 class Operation(StrEnum):
     LEGACY_PLAN = "legacy.plan"
     PACKAGE_IMPORT = "package.import"
@@ -66,7 +70,7 @@ def canonical_hash(request: object) -> str:
 class CommandEnvelope:
     request_key: str
     scope: Scope
-    operation: Operation | TaskOperation | RecoveryOperation
+    operation: Operation | TaskOperation | RecoveryOperation | CollectorOperation
     request_hash: str
 
     def __post_init__(self) -> None:

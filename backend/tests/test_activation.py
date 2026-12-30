@@ -134,7 +134,7 @@ def test_additive_activation_requires_fresh_approval_and_atomic_cas(runtime: Run
     backup, isolated = (runtime.root.with_name(runtime.root.name + suffix) for suffix in ("-backup", "-isolated"))
     service = BackupService(runtime.root)
     manifest = service.backup(backup)
-    assert manifest.schema_version == 11 and service.restore(backup, isolated) == manifest
+    assert manifest.schema_version == 12 and service.restore(backup, isolated) == manifest
     with transaction(isolated / DATABASE_FILE) as copy:
         assert copy.execute("SELECT revision FROM evolution_active_registry").fetchone() == (2,)
         assert copy.execute("SELECT count(*) FROM evolution_execution_event").fetchone() == (4,)

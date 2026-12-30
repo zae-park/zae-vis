@@ -634,3 +634,7 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 ## P6-01 최종 독립 재검수 PASS / P6-02 인계 (2026-12-30 KST)
 
 [최종 검수](../handoff/reviews/P6-01-12d9487.md): 정확 구현 12d9487 Python/Architecture 필수 7/7 성공, 마지막 macOS Python 3.13 실제 로그 Ruff/Pyright 성공, 922 passed/11 skipped. 기존 독립 207개 판정과 결합해 C01–C10 PASS. 같은 SHA Legacy 5/6 및 기존 한정 예외 유지(취소를 성공 표시하지 않음), CI 운영 개선 bb03820은 Python 7/7 및 Legacy 6/6 성공, release 3 skip. 전체 suite 독립 재실행 없음. [P6-02 상세 설계 D01–D12](phase6-p6-02-design.md) 내부 단일 항목 수집 및 v12 구현 착수 가능; CURRENT 인계, P6-02 실제 구현은 미착수. P6-03/public/main 금지.
+
+### P6-02 내부 단일 항목 수집
+
+[ADR-0033](adr/0033-collector-apply.md)에 운영자 권한, RAM 승인과 내부 명령, SQLite v12 원장 및 파일·백업 장애 경계를 기록했다. 실제 임시 DB와 합성 입력으로 신규 63건 및 기존 계약 58건 통과. locked Ruff와 Pyright 통과. 실제 로그인·공개 API·UI, 다항목 worker와 자동 GC는 제공하지 않는다. 전체 회귀와 정확 SHA CI는 별도 결과에 기록한다. 독립 검수 전 P6-03 대기.

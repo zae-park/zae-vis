@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from zaevis.infrastructure.activation_schema import ACTIVATION_V11
+from zaevis.infrastructure.collector_schema import COLLECTOR_V12
 from zaevis.infrastructure.command_schema import COMMAND_V7
 from zaevis.infrastructure.evidence_schema import EVIDENCE_V3
 from zaevis.infrastructure.evolution_schema import EVOLUTION_V10
@@ -53,6 +54,7 @@ MIGRATIONS = (
     Migration(9, LIFECYCLE_V9),
     Migration(10, EVOLUTION_V10),
     Migration(11, ACTIVATION_V11),
+    Migration(12, COLLECTOR_V12),
 )
 
 

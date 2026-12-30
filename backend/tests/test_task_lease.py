@@ -495,7 +495,7 @@ def test_restart_and_restore(env: Env) -> None:
     root = x.path.parent
     service = BackupService(root)
     backup, restored = root.with_name("backup"), root.with_name("restored")
-    assert service.backup(backup).schema_version == 11
+    assert service.backup(backup).schema_version == 12
     service.restore(backup, restored)
     path = restored / x.path.name
     before = dump(path)
