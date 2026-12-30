@@ -620,3 +620,7 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 - [P6-01 독립 재검수 — 계약 보완 PASS / CI BLOCKED](../handoff/reviews/P6-01-12d9487.md) — 정확 12d9487의 독립 합성 207개 판정에서 F01/F02 해소. 원격 Python/Architecture 6/7 성공(Ubuntu 각 923 pass/10 skip, Chromium 14 pass); macOS Python 3.13 및 Legacy desktop 취소(steps 없음/logs 404). 두 취소 작업 단일 재실행 요청 후 queued 확인. Legacy는 이 diff에 한해 조건부 단계 gate 적용 승인, workflow/보호 및 최종 main 전체 CI 유지. 독립 locked 전체 suite 미실행. 필수 Python CI 성공 전 최종 PASS/P6-02 인계 금지.
 
 - P6-01 CI 추가 확인: 양 취소 작업의 추가 재실행도 cancelled(steps 없음). Legacy package/release도 cancelled. 재실행 반복 중단, 필수 Python CI BLOCKED 유지. 코드 보완 추가 요청 없음.
+
+## P6-02 상세 설계 사전 확정 — 구현 보류 (2026-12-30 KST)
+
+[상세 설계 및 D01–D12](phase6-p6-02-design.md) (설계 commit b73a1dc, 기준 Runtime 12d9487). P6-01의 독립 계약 검수 결과를 반영해 내부 단일 항목 텍스트/TXT/Markdown 수집, RAM stage/USER 승인/별도 producer 및 최소 권한, v12 효과·영수증 원장, 관리 파일과 원자적 DB 기록/복구/backup 경계를 결정했다. 다항목 durable job은 P6-03, 외부 export parser는 P6-04, 음성은 P6-05 이후. 코드/SQL/API/worker 미변경, 설계 검토만 수행하고 테스트 실행 없음. 정확 P6-01 Python/Architecture CI 6/7, macOS 3.13 cancelled 유지, Legacy 5/6; 이미 반복 재실행하여 추가 요청 없음. CURRENT P6-01 BLOCKED 유지, 필수 CI 성공과 reviewer 인계 이후 P6-02 착수.
