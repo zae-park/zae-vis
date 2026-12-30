@@ -7,8 +7,10 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: python-v2-${{ github.ref }}
-  cancel-in-progress: true
+  # On dev, preserve exact-commit evidence across later implementation/report pushes.
+  # Keep the existing latest-ref cancellation behavior for main and pull requests.
+  group: python-v2-${{ github.ref == 'refs/heads/dev' && format('dev-{0}-{1}', github.sha, github.event_name) || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/dev' }}
 jobs:
   test:
     strategy:

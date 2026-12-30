@@ -30,3 +30,7 @@ Phase 6 설계의 C01–C10 전부. P6-02 실행 설계(원자적 ingest, 권한
 ## P6-02 상세 설계 사전 확정 (2026-12-30 KST)
 
 사용자 요청에 따라 [P6-02 승인된 입력의 원자적 수집 상세 설계 및 D01–D12](../v2/phase6-p6-02-design.md)를 먼저 확정했다. 설계 커밋 b73a1dc, Runtime 기준 12d9487. 내부 단일 항목 apply, v12 최소 권한/producer/효과 원장, RAM staging, 원자적 저장 및 독립 검수 기준. **CURRENT는 여전히 P6-01 BLOCKED**, P6-02는 구현 허가 전이다. 필수 macOS Python 3.13 정확 SHA CI 성공 후 reviewer 최종 PASS 및 별도 CURRENT 인계 필요. 반복 runner 취소로 추가 재실행 요청은 하지 않았다. 실제 코드/SQL/API/worker 변경 없음.
+
+## CI 운영 개선 (2026-12-30 KST)
+
+사용자 승인에 따라 두 dev CI의 concurrency를 SHA/event별로 분리하고 실행 중 취소를 끈다. main/PR 및 모든 테스트·release·필수 gate 유지. [취소 근거 및 검수](reviews/P6-01-12d9487.md) / [운영 규칙](README.md#ci-operation-exact-sha). 기존 구현 SHA의 Python macOS 3.13 미실행만 선별 재실행할 수 있으며, hosted runner 미배정이 계속되면 반복 재시도하지 않는다. P6-01 BLOCKED 및 P6-02 미착수 유지.

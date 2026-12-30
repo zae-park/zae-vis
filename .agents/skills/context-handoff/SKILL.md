@@ -15,3 +15,7 @@ Read exact implementation commit/diff, tests, CI and result. Record independent 
 
 ## Design and blog context
 Publish sanitized decision rationale and reusable SVG/Mermaid with explanatory captions and implemented/planned distinction. Keep existing history, link exact commits/ADR, do not publish personal/private session data or credentials. Blog submission is separate and follows the blog repo skill. No automatic session export, background polling, or execution is provided by this skill alone.
+
+## CI evidence and cancellation
+
+Follow the [exact-SHA CI operation policy](../../../docs/handoff/README.md#ci-operation-exact-sha). Group related reporting edits into one commit, retain the separate implementation SHA, inspect cancellation annotations before retrying only a missing job, and never treat a newer SHA's success as the older implementation's success. Do not change acceptance gates or release controls to bypass a runner problem.

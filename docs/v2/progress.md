@@ -624,3 +624,8 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 ## P6-02 상세 설계 사전 확정 — 구현 보류 (2026-12-30 KST)
 
 [상세 설계 및 D01–D12](phase6-p6-02-design.md) (설계 commit b73a1dc, 기준 Runtime 12d9487). P6-01의 독립 계약 검수 결과를 반영해 내부 단일 항목 텍스트/TXT/Markdown 수집, RAM stage/USER 승인/별도 producer 및 최소 권한, v12 효과·영수증 원장, 관리 파일과 원자적 DB 기록/복구/backup 경계를 결정했다. 다항목 durable job은 P6-03, 외부 export parser는 P6-04, 음성은 P6-05 이후. 코드/SQL/API/worker 미변경, 설계 검토만 수행하고 테스트 실행 없음. 정확 P6-01 Python/Architecture CI 6/7, macOS 3.13 cancelled 유지, Legacy 5/6; 이미 반복 재실행하여 추가 요청 없음. CURRENT P6-01 BLOCKED 유지, 필수 CI 성공과 reviewer 인계 이후 P6-02 착수.
+
+
+## CI 운영 개선 (2026-12-30 KST)
+
+기존 P6-01 정확 SHA의 추가 취소 job annotations에서 `Canceling since a higher priority waiting request` (python-v2/legacy dev concurrency group)를 관측했다. 이후 문서 SHA 7617c92 Python macOS에서는 별도로 hosted runner 미배정 및 `Internal server error`도 관측했다. 전자는 dev SHA/event별 concurrency 분리로 예방하고, 후자는 GitHub 실행기 상황에 의존한다. 두 workflow의 `main`/PR 취소 정책, 전체 테스트 matrix, trigger, 권한, release 및 필수 gate 유지. 관련 기록은 한 커밋에 모으며 정확 SHA의 취소 job만 선별 재실행한다. 기존 구현 SHA의 실제 CI 성공으로만 차단 해제한다. [운영 규칙](../handoff/README.md#ci-operation-exact-sha).
