@@ -638,3 +638,5 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 ### P6-02 내부 단일 항목 수집
 
 [ADR-0033](adr/0033-collector-apply.md)에 운영자 권한, RAM 승인과 내부 명령, SQLite v12 원장 및 파일·백업 장애 경계를 기록했다. 실제 임시 DB와 합성 입력으로 신규 63건 및 기존 계약 58건 통과. locked Ruff와 Pyright 통과. 실제 로그인·공개 API·UI, 다항목 worker와 자동 GC는 제공하지 않는다. 전체 회귀와 정확 SHA CI는 별도 결과에 기록한다. 독립 검수 전 P6-03 대기.
+
+[P6-02 개발 결과](../handoff/results/P6-02-cde6f69.md) — 구현 cde6f69에서 로컬 Python 3.12·3.13 각 997개, Node 203개, Chromium 14개와 wheel·Ruff·Pyright 통과. 인계 시점 정확 SHA의 Python/Architecture와 Legacy 모두 첫 실행 queued. 중복 요청 없이 원격 검증 및 독립 검수 대기.
