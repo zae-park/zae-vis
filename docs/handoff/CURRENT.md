@@ -24,3 +24,5 @@ Phase 6 설계의 C01–C10 전부. P6-02 실행 설계(원자적 ingest, 권한
 
 - F01/F02 독립 합성 207개 판정 통과. Python/Architecture 6/7 성공, macOS 3.13 취소 작업 재실행 queued. 조건부 Legacy 단계 gate의 해당 SHA 적용 승인(미실행은 성공 아님, 최종 main 전체 CI 필수). [검수 및 CI 근거](reviews/P6-01-12d9487.md).
 - 정확 SHA 필수 Python CI 완료 전 P6-02 금지. 성공 시 reviewer 최종 PASS 및 상세 실행 설계/인계 등록. 추가 코드 변경 없이 CI 상태만 확인한다.
+
+- 추가 재실행도 동일 두 macOS 작업 cancelled 확인(steps 없음). 재실행 반복 중단. 필수 Python 3.13 macOS 성공이 남아 있으며 P6-02 미착수.
