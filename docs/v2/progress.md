@@ -640,10 +640,3 @@ P5-04 최초 전체 회귀에서 새 근거 복원 시험의 백업 경로가 �
 [ADR-0033](adr/0033-collector-apply.md)에 운영자 권한, RAM 승인과 내부 명령, SQLite v12 원장 및 파일·백업 장애 경계를 기록했다. 실제 임시 DB와 합성 입력으로 신규 63건 및 기존 계약 58건 통과. locked Ruff와 Pyright 통과. 실제 로그인·공개 API·UI, 다항목 worker와 자동 GC는 제공하지 않는다. 전체 회귀와 정확 SHA CI는 별도 결과에 기록한다. 독립 검수 전 P6-03 대기.
 
 [P6-02 개발 결과](../handoff/results/P6-02-cde6f69.md) — 구현 cde6f69에서 로컬 Python 3.12·3.13 각 997개, Node 203개, Chromium 14개와 wheel·Ruff·Pyright 통과. 인계 시점 정확 SHA의 Python/Architecture와 Legacy 모두 첫 실행 queued. 중복 요청 없이 원격 검증 및 독립 검수 대기.
-
-### 참고 구현 · 자동 수집 정제와 범위 필터 (2027-01-01, 이슈 #6·#7)
-
-- 사용자 요청으로 별도 브랜치 `feat/capture-sanitize`(d2f8fd8)에 만들어 dev에 합쳤다. 별도 세션 구현이 참고할 **참고 구현**이며 P6 작업 순서(CURRENT)를 바꾸지 않는다. [설계 메모](capture-sanitize.md).
-- `domain/sanitize.py`(비밀 마스킹·제어 문자 제거·크기 등급 자르기·`Sanitized` 봉인), `domain/capture_scope.py`와 `infrastructure/capture_scope.py`(`.zaevis.toml` marker, ignore, 링크 이탈, `capture.off`). 수집 경로·DB·migration·공개 계약에는 연결하지 않았다. P6-02 `collector_input.screen`(직접 입력은 거절)과 별개로, 자동 수집은 가리고 통과시킨다.
-- 테스트: 신규 50개, 로컬 전체 백엔드 1,037 passed / 10 skipped(Linux, Python 3.13). Ruff·Pyright 0건. 브랜치 d2f8fd8의 python-v2 workflow_dispatch [53173650074](https://github.com/zae-park/zae-vis/actions/runs/53173650074) 성공(ubuntu·macos·windows × 3.12·3.13, architecture). 독립 검수는 받지 않았다.
-- 다음: 이슈 #7 2번 묶음(세션 시작 자동 주입, A7·C5). 연결 단계의 남은 일은 설계 메모 끝에 적었다.
