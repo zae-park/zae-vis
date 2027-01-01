@@ -124,10 +124,12 @@ def render_asset(asset: KnowledgeAsset, revision: AssetRevision) -> str:
     return "\n".join(front)
 
 
-def _write(directory: int, name: str, data: bytes) -> None:
-    fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600, dir_fd=directory)
-    with os.fdopen(fd, "wb") as f:
+def _write(path: Path, data: bytes) -> None:
+    """Exclusive create: never follows or replaces an existing entry. 0600 where modes exist."""
+    with path.open("xb") as f:
         f.write(data)
+    if os.name == "posix":
+        path.chmod(0o600)
 
 
 def export_markdown(
@@ -143,42 +145,40 @@ def export_markdown(
     if target.exists() or target.is_symlink():
         raise FileExistsError("export into a new directory")
     rows, skipped = executor.read(actor, scope, lambda s: _collect(s, scope, include_archived))
+    # The directory is created here and now (it must not exist), so everything below it is ours.
     target.mkdir(mode=0o700, parents=False)
+    if os.name == "posix":
+        target.chmod(0o700)
     exported: list[ExportedAsset] = []
-    root = os.open(target, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0))
-    try:
-        made: dict[str, int] = {}
-        for asset, revision in sorted(rows, key=lambda r: (r[0].type_id, str(r[0].id))):
-            if not _TYPE.fullmatch(asset.type_id):
-                raise ValueError("unexpected type id")
-            if asset.type_id not in made:
-                os.mkdir(asset.type_id, 0o700, dir_fd=root)
-                made[asset.type_id] = os.open(asset.type_id, os.O_RDONLY | os.O_DIRECTORY, dir_fd=root)
-            data = render_asset(asset, revision).encode()
-            _write(made[asset.type_id], f"{asset.id}.md", data)
-            exported.append(ExportedAsset(f"{asset.type_id}/{asset.id}.md", asset.id, revision.revision, hashlib.sha256(data).hexdigest()))
-        for fd in made.values():
-            os.close(fd)
-        index = [
-            "# zaevis 지식 사본",
-            "",
-            f"- 범위: workspace {scope.workspace_id}" + (f" · project {scope.project_id}" if scope.project_id else ""),
-            f"- 만든 시각: {generated_at.isoformat()}",
-            f"- 지식 {len(exported)}개" + (f" · 보관된 것 {skipped}개 제외" if skipped else ""),
-            "- 읽기 전용 사본입니다. 고쳐도 정본에는 반영되지 않습니다.",
-            "",
-            *(f"- [{e.path}]({e.path}) · {e.revision}판" for e in exported),
-            "",
-        ]
-        _write(root, "index.md", "\n".join(index).encode())
-        manifest = {
-            "format": "zaevis-markdown-export",
-            "version": 1,
-            "generated_at": generated_at.isoformat(),
-            "scope": {"workspace_id": str(scope.workspace_id), "project_id": str(scope.project_id) if scope.project_id else None},
-            "files": [{"path": e.path, "asset_id": str(e.asset_id), "revision": e.revision, "sha256": e.sha256} for e in exported],
-        }
-        _write(root, "manifest.json", (json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode())
-    finally:
-        os.close(root)
+    made: set[str] = set()
+    for asset, revision in sorted(rows, key=lambda r: (r[0].type_id, str(r[0].id))):
+        if not _TYPE.fullmatch(asset.type_id):
+            raise ValueError("unexpected type id")
+        folder = target / asset.type_id
+        if asset.type_id not in made:
+            folder.mkdir(mode=0o700)
+            made.add(asset.type_id)
+        data = render_asset(asset, revision).encode()
+        _write(folder / f"{asset.id}.md", data)
+        exported.append(ExportedAsset(f"{asset.type_id}/{asset.id}.md", asset.id, revision.revision, hashlib.sha256(data).hexdigest()))
+    index = [
+        "# zaevis 지식 사본",
+        "",
+        f"- 범위: workspace {scope.workspace_id}" + (f" · project {scope.project_id}" if scope.project_id else ""),
+        f"- 만든 시각: {generated_at.isoformat()}",
+        f"- 지식 {len(exported)}개" + (f" · 보관된 것 {skipped}개 제외" if skipped else ""),
+        "- 읽기 전용 사본입니다. 고쳐도 정본에는 반영되지 않습니다.",
+        "",
+        *(f"- [{e.path}]({e.path}) · {e.revision}판" for e in exported),
+        "",
+    ]
+    _write(target / "index.md", "\n".join(index).encode())
+    manifest = {
+        "format": "zaevis-markdown-export",
+        "version": 1,
+        "generated_at": generated_at.isoformat(),
+        "scope": {"workspace_id": str(scope.workspace_id), "project_id": str(scope.project_id) if scope.project_id else None},
+        "files": [{"path": e.path, "asset_id": str(e.asset_id), "revision": e.revision, "sha256": e.sha256} for e in exported],
+    }
+    _write(target / "manifest.json", (json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode())
     return ExportReport(target, tuple(exported), skipped)
