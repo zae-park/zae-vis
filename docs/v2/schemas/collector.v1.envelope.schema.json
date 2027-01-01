@@ -1,0 +1,381 @@
+{
+  "$defs": {
+    "Item": {
+      "additionalProperties": false,
+      "properties": {
+        "branch": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$",
+          "title": "Branch",
+          "type": "string"
+        },
+        "content": {
+          "maxLength": 65536,
+          "minLength": 1,
+          "title": "Content",
+          "type": "string"
+        },
+        "conversation": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$",
+          "title": "Conversation",
+          "type": "string"
+        },
+        "digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "external_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "External Id"
+        },
+        "kind": {
+          "enum": [
+            "message",
+            "memory",
+            "rule",
+            "document",
+            "tool-result",
+            "summary",
+            "observation"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "locator": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Locator"
+            },
+            {
+              "const": "whole",
+              "type": "string"
+            }
+          ],
+          "title": "Locator"
+        },
+        "missing_attachment": {
+          "title": "Missing Attachment",
+          "type": "boolean"
+        },
+        "observed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "const": "unknown",
+              "type": "string"
+            }
+          ],
+          "title": "Observed At"
+        },
+        "order": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "origin": {
+          "enum": [
+            "original",
+            "derived",
+            "report"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Parent"
+        },
+        "reported_actor": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reported Actor"
+        },
+        "role": {
+          "enum": [
+            "user",
+            "assistant",
+            "tool",
+            "unknown"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "size": {
+          "exclusiveMinimum": 0,
+          "maximum": 1048576,
+          "title": "Size",
+          "type": "integer"
+        },
+        "source_digest": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Digest"
+        },
+        "source_locator": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Locator"
+            },
+            {
+              "const": "whole",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Locator"
+        },
+        "source_version": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$",
+          "title": "Source Version",
+          "type": "string"
+        },
+        "tool": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool"
+        },
+        "tool_version": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool Version"
+        }
+      },
+      "required": [
+        "external_id",
+        "source_version",
+        "kind",
+        "role",
+        "reported_actor",
+        "observed_at",
+        "conversation",
+        "branch",
+        "order",
+        "parent",
+        "content",
+        "size",
+        "digest",
+        "locator",
+        "origin",
+        "source_digest",
+        "missing_attachment"
+      ],
+      "title": "Item",
+      "type": "object"
+    },
+    "Locator": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "end": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "End",
+          "type": "integer"
+        },
+        "start": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "digest"
+      ],
+      "title": "Locator",
+      "type": "object"
+    },
+    "Target": {
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "format": "uuid",
+          "title": "Project",
+          "type": "string"
+        },
+        "workspace": {
+          "format": "uuid",
+          "title": "Workspace",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace",
+        "project"
+      ],
+      "title": "Target",
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/zae-park/zae-vis/blob/dev/docs/v2/schemas/collector.v1.envelope.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Untrusted, transient portable input. No service principal or authority here.",
+  "properties": {
+    "adapter": {
+      "const": "manual",
+      "title": "Adapter",
+      "type": "string"
+    },
+    "adapter_version": {
+      "const": "1",
+      "title": "Adapter Version",
+      "type": "string"
+    },
+    "channel": {
+      "enum": [
+        "paste",
+        "selected-file",
+        "agent-submit",
+        "observation"
+      ],
+      "title": "Channel",
+      "type": "string"
+    },
+    "format": {
+      "enum": [
+        "portable-json",
+        "markdown",
+        "txt"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "format_version": {
+      "const": "1",
+      "title": "Format Version",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/Item"
+      },
+      "maxItems": 64,
+      "minItems": 1,
+      "title": "Items",
+      "type": "array"
+    },
+    "media_type": {
+      "enum": [
+        "application/json",
+        "text/markdown",
+        "text/plain"
+      ],
+      "title": "Media Type",
+      "type": "string"
+    },
+    "product": {
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$",
+      "title": "Product",
+      "type": "string"
+    },
+    "source_instance": {
+      "format": "uuid",
+      "title": "Source Instance",
+      "type": "string"
+    },
+    "target": {
+      "$ref": "#/$defs/Target"
+    },
+    "task_ref": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Task Ref"
+    },
+    "version": {
+      "const": "collector.v1",
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "format",
+    "format_version",
+    "media_type",
+    "product",
+    "source_instance",
+    "adapter",
+    "adapter_version",
+    "channel",
+    "target",
+    "task_ref",
+    "items"
+  ],
+  "title": "Envelope",
+  "type": "object",
+  "x-zaevis-not-covered": [
+    "secret screening of labels and content (ports/collector.py screened)",
+    "item digests and locators matching the bytes they describe",
+    "total UTF-8 size of all items (1 MiB) and per-string limits beyond maxLength",
+    "duplicate JSON keys and nesting depth (checked by the parser before validation)",
+    "producer registration of product and source_instance (server side)"
+  ],
+  "x-zaevis-stability": "stable"
+}
