@@ -172,12 +172,21 @@ def test_event_parsing_is_bounded_and_tolerant() -> None:
     assert read_event(io.StringIO('{"hook_event_name": "x", "pad": "' + "a" * 70000 + '"}')) is None
 
 
+@posix
 def test_print_settings_is_a_claude_code_hook_snippet() -> None:
     out = io.StringIO()
     assert main(["print-settings", "--config", "/home/u/.zaevis-v2/session-hook.json"], stdout=out) == 0
     snippet = json.loads(out.getvalue())
     hook = snippet["hooks"]["SessionStart"][0]["hooks"][0]
-    assert hook["type"] == "command" and hook["command"].startswith("zaevis-hook session-start --config /")
+    assert hook == {
+        "type": "command",
+        "command": "zaevis-hook session-start --config /home/u/.zaevis-v2/session-hook.json",
+        "timeout": 10,
+    }
+    spaced = io.StringIO()
+    main(["print-settings", "--config", "/home/Jane Doe/hook.json"], stdout=spaced)
+    command = json.loads(spaced.getvalue())["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+    assert command.endswith("--config '/home/Jane Doe/hook.json'"), "paths with spaces stay one argument"
 
 
 @posix

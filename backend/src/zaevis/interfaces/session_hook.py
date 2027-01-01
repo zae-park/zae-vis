@@ -24,6 +24,7 @@ import argparse
 import asyncio
 import json
 import os
+import shlex
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -181,7 +182,7 @@ def output(text: str) -> str:
 
 def claude_code_settings(config: Path) -> str:
     """The snippet to add to a project's .claude/settings.local.json (not written for you)."""
-    command = f"zaevis-hook session-start --config {config}"
+    command = f"zaevis-hook session-start --config {shlex.quote(str(config))}"
     return json.dumps(
         {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": command, "timeout": 10}]}]}},
         indent=2,
